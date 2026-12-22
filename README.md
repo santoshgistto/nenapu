@@ -20,6 +20,10 @@ Create the first admin account:
 ./nenapu superuser upsert you@example.com 'a-long-password'
 ```
 
+## Accounts
+
+Public sign-up is closed: nobody can register themselves. An admin creates each account from the admin dashboard at `/_/` (collection `users`, "New record"). Every new account gets its own private "Personal" space automatically.
+
 ## Data and backup
 
 Everything Nenapu stores lives in the `pb_data/` folder next to the binary: the database and every uploaded file. To back up, stop the server and copy that folder. To restore, put it back.
