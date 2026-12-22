@@ -75,7 +75,7 @@ cd server && go test ./...
 ```
 server/      Go server (PocketBase embedded as a library)
 scripts/     build scripts
-app/         Flutter app for Android, iOS, web and macOS (not yet added)
+app/         Flutter app for Android, iOS, web and macOS (in progress)
 ```
 
 ## Built on
