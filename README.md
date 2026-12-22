@@ -4,9 +4,32 @@ Nenapu (ನೆನಪು, "memory") is a self-hosted photo and video library. The
 
 This repository currently contains the server foundation: accounts, a private space per account, photo and video upload with duplicate rejection, and albums. The mobile, web and desktop apps come next.
 
+## Download
+
+Every change to the server is built automatically. To get the latest binaries without installing Go:
+
+1. Open the repository's **Actions** tab and choose the **Server** workflow.
+2. Open the newest run with a green tick.
+3. Under **Artifacts**, download `nenapu-binaries` and unzip it.
+
+Tagged versions are also published under **Releases**, where each binary downloads directly.
+
+| File | Machine |
+|---|---|
+| `nenapu-linux-arm64` | Raspberry Pi 4/5 (64-bit OS) |
+| `nenapu-linux-amd64` | Intel/AMD mini PC running Linux |
+| `nenapu-darwin-arm64` | Apple Silicon Mac |
+
+After downloading, make the file runnable. On a Mac, also clear the download quarantine, because the binary is not signed by Apple:
+
+```sh
+chmod +x nenapu-darwin-arm64
+xattr -d com.apple.quarantine nenapu-darwin-arm64   # macOS only
+```
+
 ## Run
 
-Download or build the binary for your machine, then:
+With the binary for your machine (renamed to `nenapu` here):
 
 ```sh
 ./nenapu serve --http 0.0.0.0:8090
