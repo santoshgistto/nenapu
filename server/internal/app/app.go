@@ -5,6 +5,9 @@ package app
 import (
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+
+	"nenapu/server/internal/spaces"
+	_ "nenapu/server/migrations"
 )
 
 // New returns a fully wired, not yet started, Nenapu server.
@@ -17,4 +20,5 @@ func New() *pocketbase.PocketBase {
 // Register attaches Nenapu's hooks and routes to app. It is shared by the
 // real server and by the test app so both behave the same.
 func Register(app core.App) {
+	spaces.Register(app)
 }
