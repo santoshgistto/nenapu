@@ -1,0 +1,20 @@
+// Package app wires the Nenapu server: PocketBase plus Nenapu's own
+// migrations, hooks and routes.
+package app
+
+import (
+	"ganigeorgiev.com/pocketbase/pocketbase"
+	"ganigeorgiev.com/pocketbase/pocketbase/core"
+)
+
+// New returns a fully wired, not yet started, Nenapu server.
+func New() *pocketbase.PocketBase {
+	pb := pocketbase.New()
+	Register(pb)
+	return pb
+}
+
+// Register attaches Nenapu's hooks and routes to app. It is shared by the
+// real server and by the test app so both behave the same.
+func Register(app core.App) {
+}
