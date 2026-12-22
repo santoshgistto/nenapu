@@ -9,8 +9,11 @@ import (
 // Register attaches the asset behaviour to app:
 //   - a new asset always starts unindexed, whatever the client sent;
 //   - a new asset is placed in its owner's personal space, in the same
-//     transaction as the asset itself.
+//     transaction as the asset itself;
+//   - clients can ask whether they already hold a file (see ExistsPath).
 func Register(app core.App) {
+	registerExists(app)
+
 	app.OnRecordCreateRequest("assets").BindFunc(func(e *core.RecordRequestEvent) error {
 		e.Record.Set("index_state", IndexPending)
 		return e.Next()
