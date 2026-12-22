@@ -1,0 +1,6 @@
+pb_data/
+dist/
+/server/nenapu
+.superpowers/
+.DS_Store
+*.log
