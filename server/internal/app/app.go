@@ -8,6 +8,7 @@ import (
 
 	"nenapu/server/internal/assets"
 	"nenapu/server/internal/spaces"
+	"nenapu/server/internal/web"
 	_ "nenapu/server/migrations"
 )
 
@@ -23,4 +24,5 @@ func New() *pocketbase.PocketBase {
 func Register(app core.App) {
 	spaces.Register(app)
 	assets.Register(app)
+	web.Register(app)
 }
