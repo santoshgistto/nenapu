@@ -6,6 +6,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
+	"nenapu/server/internal/assets"
 	"nenapu/server/internal/spaces"
 	_ "nenapu/server/migrations"
 )
@@ -21,4 +22,5 @@ func New() *pocketbase.PocketBase {
 // real server and by the test app so both behave the same.
 func Register(app core.App) {
 	spaces.Register(app)
+	assets.Register(app)
 }
