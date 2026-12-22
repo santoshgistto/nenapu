@@ -1,5 +1,5 @@
 pb_data/
-dist/
+/dist/
 /server/nenapu
 .superpowers/
 .DS_Store
