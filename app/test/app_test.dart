@@ -2,14 +2,29 @@ import 'package:material_ui/material_ui.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:go_router/go_router.dart';
+import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/app.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/router.dart';
+import 'package:pocketbase/pocketbase.dart';
+
+import 'fake_server.dart';
 
 class _SignedInAuth extends AuthController {
+  final _server = FakeServer();
+  NenapuClient? _client;
+
   @override
   AuthState build() =>
       const SignedIn(userId: 'u1', serverUrl: 'https://photos.example.com');
+
+  @override
+  NenapuClient get client => _client ??= NenapuClient(
+    'https://photos.example.com',
+    authStore: AuthStore()
+      ..save(FakeServer.token, RecordModel.fromJson({'id': FakeServer.userId})),
+    httpClientFactory: _server.client,
+  );
 }
 
 Future<ProviderContainer> _pump(WidgetTester t, {bool signedIn = false}) async {
