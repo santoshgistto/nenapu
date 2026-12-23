@@ -30,6 +30,168 @@ class FakeServer {
   /// Asset records, as the server would return them, newest first.
   final assets = <Map<String, dynamic>>[];
 
+  /// Albums and their contents, as the server would store them.
+  final albums = <Map<String, dynamic>>[];
+  final albumAssets = <Map<String, dynamic>>[];
+
+  static const personalSpaceId = 'space1234567890';
+  int _nextId = 1;
+
+  /// Adds an album directly, as if it had been created earlier.
+  Map<String, dynamic> addAlbum(String name, {String cover = ''}) {
+    final album = <String, dynamic>{
+      'id': 'alb${_nextId++}',
+      'collectionId': 'pbc_albums',
+      'collectionName': 'albums',
+      'space': personalSpaceId,
+      'name': name,
+      'cover': cover,
+      'created_by': userId,
+      'created':
+          '2026-12-22 10:00:${(_nextId).toString().padLeft(2, '0')}.000Z',
+    };
+    albums.add(album);
+    return album;
+  }
+
+  /// Puts an asset in an album directly.
+  void addToAlbum(String albumId, String assetId) {
+    albumAssets.add({
+      'id': 'aa${_nextId++}',
+      'collectionId': 'pbc_album_assets',
+      'collectionName': 'album_assets',
+      'album': albumId,
+      'asset': assetId,
+      'created':
+          '2026-12-22 11:00:${(_nextId).toString().padLeft(2, '0')}.000Z',
+    });
+  }
+
+  Map<String, dynamic>? _assetById(String id) {
+    for (final a in assets) {
+      if (a['id'] == id) return a;
+    }
+    return null;
+  }
+
+  http.Response _list(List<Map<String, dynamic>> items) => _json(200, {
+    'page': 1,
+    'perPage': 1000,
+    'totalItems': items.length,
+    'totalPages': 1,
+    'items': items,
+  });
+
+  /// Albums, their contents and spaces. Returns null for other paths.
+  http.Response? _collections(http.Request request) {
+    final segments = request.url.pathSegments;
+    if (segments.length < 4 ||
+        segments[1] != 'collections' ||
+        segments[3] != 'records') {
+      return null;
+    }
+    final collection = segments[2];
+    final id = segments.length > 4 ? segments[4] : null;
+    final query = request.url.queryParameters;
+    final filter = query['filter'] ?? '';
+    final expand = query['expand'] ?? '';
+    final body = request.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(request.body) as Map<String, dynamic>;
+    String? filtered(String field) =>
+        RegExp('$field = ["\']([^"\']+)["\']').firstMatch(filter)?.group(1);
+
+    if (collection == 'spaces' && request.method == 'GET') {
+      return _list([
+        {
+          'id': personalSpaceId,
+          'collectionName': 'spaces',
+          'name': 'Personal',
+          'kind': 'personal',
+          'owner': userId,
+        },
+      ]);
+    }
+
+    if (collection == 'albums') {
+      Map<String, dynamic> withCover(Map<String, dynamic> album) {
+        final cover = _assetById(album['cover'] as String? ?? '');
+        if (!expand.contains('cover') || cover == null) return album;
+        return {
+          ...album,
+          'expand': {'cover': cover},
+        };
+      }
+
+      if (request.method == 'POST') {
+        if (body['space'] != personalSpaceId || body['created_by'] != userId) {
+          return _json(400, {
+            'status': 400,
+            'message': 'Failed to create record.',
+          });
+        }
+        return _json(200, addAlbum(body['name'] as String));
+      }
+      if (id == null) {
+        final sorted = [...albums]
+          ..sort(
+            (a, b) =>
+                (b['created'] as String).compareTo(a['created'] as String),
+          );
+        return _list(sorted.map(withCover).toList());
+      }
+      final index = albums.indexWhere((a) => a['id'] == id);
+      if (index < 0) {
+        return _json(404, {'status': 404, 'message': 'Not found.'});
+      }
+      if (request.method == 'DELETE') {
+        albums.removeAt(index);
+        albumAssets.removeWhere((l) => l['album'] == id);
+        return http.Response('', 204);
+      }
+      if (request.method == 'PATCH') {
+        albums[index] = {...albums[index], ...body};
+      }
+      return _json(200, withCover(albums[index]));
+    }
+
+    if (collection == 'album_assets') {
+      if (request.method == 'POST') {
+        final duplicate = albumAssets.any(
+          (l) => l['album'] == body['album'] && l['asset'] == body['asset'],
+        );
+        if (duplicate || _assetById(body['asset'] as String) == null) {
+          return _json(400, {
+            'status': 400,
+            'message': 'Failed to create record.',
+          });
+        }
+        addToAlbum(body['album'] as String, body['asset'] as String);
+        return _json(200, albumAssets.last);
+      }
+      if (request.method == 'DELETE') {
+        albumAssets.removeWhere((l) => l['id'] == id);
+        return http.Response('', 204);
+      }
+      final album = filtered('album');
+      final asset = filtered('asset');
+      final items = albumAssets
+          .where((l) => album == null || l['album'] == album)
+          .where((l) => asset == null || l['asset'] == asset)
+          .map((l) {
+            final expanded = _assetById(l['asset'] as String);
+            if (!expand.contains('asset') || expanded == null) return l;
+            return {
+              ...l,
+              'expand': {'asset': expanded},
+            };
+          })
+          .toList();
+      return _list(items);
+    }
+    return null;
+  }
+
   /// File tokens handed out so far; each new one is different.
   int tokensIssued = 0;
 
@@ -118,6 +280,8 @@ class FakeServer {
     if (path == '/api/nenapu/assets/exists') {
       return _json(200, {'exists': false, 'id': ''});
     }
+    final collectionResponse = _collections(request);
+    if (collectionResponse != null) return collectionResponse;
     if (path == '/api/files/token') {
       tokensIssued++;
       final exp =
