@@ -1,0 +1,60 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nenapu/src/api/nenapu_client.dart';
+import 'package:nenapu/src/app.dart';
+import 'package:nenapu/src/auth/auth_controller.dart';
+import 'package:pocketbase/pocketbase.dart';
+
+import 'fake_server.dart';
+
+/// A session that is already signed in to [server].
+class SignedInAuth extends AuthController {
+  SignedInAuth(this.server);
+
+  final FakeServer server;
+  NenapuClient? _client;
+
+  @override
+  AuthState build() => const SignedIn(
+    userId: FakeServer.userId,
+    serverUrl: 'https://photos.example.com',
+  );
+
+  @override
+  NenapuClient get client => _client ??= NenapuClient(
+    'https://photos.example.com',
+    authStore: AuthStore()
+      ..save(FakeServer.token, RecordModel.fromJson({'id': FakeServer.userId})),
+    httpClientFactory: server.client,
+  );
+}
+
+/// A container signed in to [server], with any extra [overrides].
+ProviderContainer signedInContainer(
+  FakeServer server, {
+  List<Override> overrides = const [],
+}) {
+  final container = ProviderContainer(
+    overrides: [
+      authControllerProvider.overrideWith(() => SignedInAuth(server)),
+      ...overrides,
+    ],
+  );
+  addTearDown(container.dispose);
+  return container;
+}
+
+/// Pumps the whole app, signed in to [server].
+Future<ProviderContainer> pumpSignedInApp(
+  WidgetTester t,
+  FakeServer server, {
+  List<Override> overrides = const [],
+}) async {
+  final container = signedInContainer(server, overrides: overrides);
+  await t.pumpWidget(
+    UncontrolledProviderScope(container: container, child: const NenapuApp()),
+  );
+  await t.pumpAndSettle();
+  return container;
+}
