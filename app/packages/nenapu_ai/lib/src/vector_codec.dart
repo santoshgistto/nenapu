@@ -2,8 +2,6 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'dart:typed_data';
 
-import 'vector_math.dart';
-
 /// The number of values in a SigLIP 2 base vector.
 const vectorLength = 768;
 
