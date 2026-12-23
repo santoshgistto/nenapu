@@ -9,6 +9,7 @@ import 'auth/sign_in_screen.dart';
 import 'backup/backup_screen.dart';
 import 'home_shell.dart';
 import 'library/timeline_screen.dart';
+import 'search/search_screen.dart';
 import 'viewer/viewer_screen.dart';
 
 /// Route paths. Build links with the helpers, never by hand.
@@ -17,6 +18,7 @@ abstract final class Routes {
   static const timeline = '/';
   static const albums = '/albums';
   static const backup = '/backup';
+  static const search = '/search';
 
   static String asset(String id) => '/asset/$id';
   static String album(String id) => '/albums/$id';
@@ -79,6 +81,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             ],
           ),
         ],
+      ),
+      GoRoute(
+        path: Routes.search,
+        builder: (context, state) => const SearchScreen(),
       ),
       // The viewer covers the whole screen, so it sits outside the shell.
       GoRoute(

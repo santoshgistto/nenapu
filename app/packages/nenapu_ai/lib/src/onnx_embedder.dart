@@ -9,18 +9,24 @@ import 'vector_math.dart';
 
 /// [Embedder] backed by the SigLIP 2 models running in ONNX Runtime.
 ///
-/// The image model is required. The text model is optional: it is a
-/// separate, larger download that only search needs, so an embedder
-/// built without it can still index pictures.
+/// Each side is optional, because each is a separate download: the
+/// indexer loads only the image model, and search only the text model
+/// with its tokenizer. Asking for a side that was not loaded throws.
 class OnnxEmbedder implements Embedder {
-  OnnxEmbedder({required this._image, this._text, this._tokenizer});
+  OnnxEmbedder({this._image, this._text, this._tokenizer});
 
-  final SiglipImageModel _image;
+  final SiglipImageModel? _image;
   final SiglipTextModel? _text;
   final SentencePieceBpe? _tokenizer;
 
   @override
-  Future<Float32List> image(Float32List input) => _image.embed(input);
+  Future<Float32List> image(Float32List input) {
+    final model = _image;
+    if (model == null) {
+      throw UnsupportedError('The image model has not been loaded.');
+    }
+    return model.embed(input);
+  }
 
   @override
   Future<Float32List> text(String query) {
@@ -41,7 +47,7 @@ class OnnxEmbedder implements Embedder {
 
   @override
   Future<void> close() async {
-    await _image.close();
+    await _image?.close();
     await _text?.close();
   }
 }

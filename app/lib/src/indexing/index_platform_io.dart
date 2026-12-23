@@ -5,6 +5,7 @@ import 'package:nenapu_ai/nenapu_ai.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../search/search_model_source.dart';
 import 'image_model_source.dart';
 
 /// Whether this device can index photos. Phones only, for now.
@@ -12,29 +13,68 @@ bool get indexSupported => Platform.isAndroid || Platform.isIOS;
 
 ImageModelSource createImageModelSource() => _DeviceModel();
 
-/// Keeps the model in the app's private storage, where the phone does
-/// not clear it to free space.
+SearchModelSource createSearchModelSource() => _DeviceSearchModel();
+
+ModelStore? _sharedStore;
+
+/// Models live in the app's private storage, where the phone does not
+/// clear them to free space.
+Future<ModelStore> _openStore() async {
+  final existing = _sharedStore;
+  if (existing != null) return existing;
+  final support = await getApplicationSupportDirectory();
+  final dir = Directory(p.join(support.path, 'models'));
+  await dir.create(recursive: true);
+  return _sharedStore = ModelStore(dir, http.Client());
+}
+
 class _DeviceModel implements ImageModelSource {
-  ModelStore? _store;
-
-  Future<ModelStore> _open() async {
-    final existing = _store;
-    if (existing != null) return existing;
-    final support = await getApplicationSupportDirectory();
-    final dir = Directory(p.join(support.path, 'models'));
-    await dir.create(recursive: true);
-    return _store = ModelStore(dir, http.Client());
-  }
-
   @override
-  Future<bool> downloaded() async => (await _open()).has(ModelCatalog.image);
+  Future<bool> downloaded() async =>
+      (await _openStore()).has(ModelCatalog.image);
 
   @override
   Future<Embedder> load({
     void Function(int received, int total)? onProgress,
   }) async {
-    final store = await _open();
+    final store = await _openStore();
     final file = await store.ensure(ModelCatalog.image, onProgress: onProgress);
     return OnnxEmbedder(image: await SiglipImageModel.load(file.path));
+  }
+}
+
+class _DeviceSearchModel implements SearchModelSource {
+  @override
+  int get downloadBytes =>
+      ModelCatalog.tokenizer.bytes + ModelCatalog.text.bytes;
+
+  @override
+  Future<bool> downloaded() async {
+    final store = await _openStore();
+    return await store.has(ModelCatalog.tokenizer) &&
+        await store.has(ModelCatalog.text);
+  }
+
+  @override
+  Future<Embedder> load({
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final store = await _openStore();
+    // The small file first, so the count never runs backwards.
+    final tokenizer = await store.ensure(
+      ModelCatalog.tokenizer,
+      onProgress: (received, _) => onProgress?.call(received, downloadBytes),
+    );
+    final text = await store.ensure(
+      ModelCatalog.text,
+      onProgress: (received, _) => onProgress?.call(
+        ModelCatalog.tokenizer.bytes + received,
+        downloadBytes,
+      ),
+    );
+    return OnnxEmbedder(
+      text: await SiglipTextModel.load(text.path),
+      tokenizer: SentencePieceBpe.load(await tokenizer.readAsBytes()),
+    );
   }
 }
