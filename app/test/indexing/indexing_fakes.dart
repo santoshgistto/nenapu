@@ -27,9 +27,14 @@ class FakeEmbedder implements Embedder {
     return Float32List(vectorLength)..[0] = 1;
   }
 
+  /// The searches that were embedded, as typed.
+  final queries = <String>[];
+
   @override
-  Future<Float32List> text(String query) async =>
-      Float32List(vectorLength)..[0] = 1;
+  Future<Float32List> text(String query) async {
+    queries.add(query);
+    return Float32List(vectorLength)..[0] = 1;
+  }
 
   @override
   Future<void> close() async => closed = true;

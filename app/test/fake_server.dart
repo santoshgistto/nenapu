@@ -37,6 +37,18 @@ class FakeServer {
   /// Vectors stored through the embeddings collection.
   final embeddings = <Map<String, dynamic>>[];
 
+  /// What search answers with: asset ids, best first.
+  List<String> searchResults = [];
+
+  /// How many photos search says it covered.
+  int searchIndexed = 0;
+
+  /// When set, search answers with a server error.
+  bool searchFails = false;
+
+  /// The bodies of the search requests received.
+  final searches = <Map<String, dynamic>>[];
+
   /// Asset ids whose vector the server refuses to store.
   final rejectVectorFor = <String>{};
 
@@ -317,6 +329,24 @@ class FakeServer {
       _currentFileToken = 'h.$payload.s';
       return _json(200, {'token': _currentFileToken});
     }
+    if (path == '/api/nenapu/search' && request.method == 'POST') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      searches.add(body);
+      if (searchFails) {
+        return _json(500, {'status': 500, 'message': 'Could not search.'});
+      }
+      if (body['model_id'] != 'siglip2-base-p16-224-v1' ||
+          (body['vector'] as String? ?? '').length != 4096) {
+        return _json(400, {'status': 400, 'message': 'Bad request.'});
+      }
+      return _json(200, {
+        'items': [
+          for (final (i, id) in searchResults.indexed)
+            {'asset': id, 'score': 0.3 - i * 0.01},
+        ],
+        'indexed': searchIndexed,
+      });
+    }
     if (path == '/api/collections/embeddings/records' &&
         request.method == 'POST') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
@@ -365,9 +395,14 @@ class FakeServer {
       final state = RegExp('index_state = ["\']([a-z]+)["\']')
           .firstMatch(filter)
           ?.group(1);
-      final matching = state == null
-          ? assets
-          : assets.where((a) => a['index_state'] == state).toList();
+      final ids = [
+        for (final m in RegExp('id = ["\']([^"\']+)["\']').allMatches(filter))
+          m.group(1),
+      ];
+      final matching = assets
+          .where((a) => state == null || a['index_state'] == state)
+          .where((a) => ids.isEmpty || ids.contains(a['id']))
+          .toList();
       final start = (page - 1) * perPage;
       final items = matching.skip(start).take(perPage).toList();
       return _json(200, {

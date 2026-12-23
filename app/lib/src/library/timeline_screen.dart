@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
+import '../indexing/index_controller.dart';
 import '../router.dart';
 import 'asset.dart';
 import 'asset_picture.dart';
@@ -23,7 +24,19 @@ class TimelineScreen extends ConsumerWidget {
     final client = ref.watch(nenapuClientProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Photos')),
+      appBar: AppBar(
+        title: const Text('Photos'),
+        actions: [
+          // Search runs a model on the device, so it is offered only
+          // where indexing is.
+          if (ref.watch(indexSupportedProvider))
+            IconButton(
+              tooltip: 'Search',
+              icon: const Icon(Icons.search),
+              onPressed: () => context.push(Routes.search),
+            ),
+        ],
+      ),
       body: switch (timeline) {
         AsyncData(:final value) when client != null =>
           value.assets.isEmpty
@@ -82,7 +95,7 @@ class _Grid extends ConsumerWidget {
                     ),
                     itemCount: section.assets.length,
                     itemBuilder: (context, index) =>
-                        _Tile(asset: section.assets[index], client: client),
+                        AssetTile(asset: section.assets[index], client: client),
                   ),
                 ],
               ),
@@ -134,8 +147,9 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
   bool shouldRebuild(_DayHeader oldDelegate) => oldDelegate.label != label;
 }
 
-class _Tile extends StatelessWidget {
-  const _Tile({required this.asset, required this.client});
+/// One photo or video in a grid. Tapping opens it in the viewer.
+class AssetTile extends StatelessWidget {
+  const AssetTile({super.key, required this.asset, required this.client});
 
   final Asset asset;
   final NenapuClient client;
