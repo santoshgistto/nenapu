@@ -3,6 +3,7 @@ import 'dart:typed_data';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:image/image.dart' as img;
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_media/nenapu_media.dart' show photoForEditing;
 import 'package:nenapu_media/src/editor/photo_editor_screen.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
@@ -98,6 +99,22 @@ void main() {
     final out = img.decodeJpg(opened.saved.single)!;
     expect((out.width, out.height), (4000, 3000));
     expect(opened.result, isTrue);
+  });
+
+  _testEditor('a tall photo is not enlarged on a phone screen', (t) async {
+    t.view
+      ..physicalSize = const Size(1080, 2340)
+      ..devicePixelRatio = 3;
+    addTearDown(t.view.reset);
+    final photo = (await photoForEditing(jpeg(1000, 9000)))!;
+    final opened = await _open(t, photo);
+    opened.edit();
+    opened.editor.doneEditing();
+    await _settle(t, () => opened.closed);
+
+    final out = img.decodeJpg(opened.saved.single)!;
+    expect(out.height, inInclusiveRange(8190, 8193));
+    expect(out.width, inInclusiveRange(909, 911));
   });
 
   _testEditor('done with no edits closes and saves nothing', (t) async {

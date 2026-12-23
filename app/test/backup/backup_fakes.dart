@@ -163,6 +163,7 @@ List<Override> backupOverrides({
   backupSupportedProvider.overrideWithValue(supported),
   localLibraryProvider.overrideWithValue(library),
   uploaderFactoryProvider.overrideWithValue((client) => uploader),
+  editUploaderFactoryProvider.overrideWithValue((client) => uploader),
   backupStoreProvider.overrideWith((ref) async => store),
   networkControllerProvider.overrideWith(() => FakeNetwork(onWifi)),
 ];

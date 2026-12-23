@@ -1,5 +1,6 @@
 import 'dart:typed_data';
 
+import 'package:crypto/crypto.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -56,6 +57,7 @@ void main() {
   late FakeServer server;
   late FakeUploader uploader;
   late FakeLibrary library;
+  late MemoryBackupStore store;
 
   setUp(() {
     server = FakeServer()
@@ -69,18 +71,21 @@ void main() {
         ),
       ]);
     library = FakeLibrary();
+    store = MemoryBackupStore();
     // Stores what it is sent, as the real server would.
     uploader = FakeUploader()
       ..answer = (job) {
+        final count = uploader.jobs.length;
+        final id = count == 1 ? 'edited' : 'edited$count';
         server.assets.insert(
           0,
           FakeServer.assetJson(
-            'edited',
+            id,
             takenAt: job.takenAt!.toIso8601String(),
-            created: '2026-12-23 08:00:00.000Z',
-          ),
+            created: '2026-12-23 08:00:0$count.000Z',
+          )..['sha256'] = job.sha256,
         );
-        return const UploadCreated('edited');
+        return UploadCreated(id);
       };
   });
 
@@ -96,7 +101,7 @@ void main() {
         ...backupOverrides(
           library: library,
           uploader: uploader,
-          store: MemoryBackupStore(),
+          store: store,
           supported: supported,
         ),
         photoEditorBuilderProvider.overrideWithValue(
@@ -162,6 +167,30 @@ void main() {
     await t.fling(find.byType(PageView), const Offset(-300, 0), 1000);
     await t.pumpAndSettle();
     expect(page('a1'), findsOneWidget);
+  });
+
+  testWidgets('editing an edit saves to the phone again', (t) async {
+    final photo = jpeg(40, 30);
+    final sha = sha256.convert(photo).toString();
+    server.assets.first['sha256'] = sha;
+    library
+      ..add('local1')
+      ..saved['local1'] = photo;
+    await store.addPending(['local1']);
+    await store.update(
+      BackupItem(localId: 'local1', sha256: sha, state: BackupState.done),
+    );
+    const both = 'Saved to Nenapu and this phone.';
+
+    await open(t, 'a1');
+    await tapAndWait(t, edit, find.text('fake save'));
+    await tapAndWait(t, find.text('fake save'), page('edited'));
+    expect(find.text(both), findsOneWidget);
+
+    await tapAndWait(t, edit, find.text('fake save'));
+    await tapAndWait(t, find.text('fake save'), page('edited2'));
+    expect(find.text(both), findsOneWidget);
+    expect(library.saved, hasLength(3));
   });
 
   testWidgets('a failed save keeps the editor open; closing changes nothing', (

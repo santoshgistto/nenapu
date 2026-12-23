@@ -23,6 +23,7 @@ void main() {
   late FakeUploader uploader;
   late Directory workDir;
   late EditSaver saver;
+  late MemoryBackupStore phoneStore;
   final edited = jpeg(300, 200);
 
   Asset original({String takenAt = '2024-03-03 10:00:00.000Z'}) =>
@@ -41,12 +42,15 @@ void main() {
   setUp(() async {
     library = FakeLibrary();
     uploader = FakeUploader()..answer = (_) => const UploadCreated('new1');
+    phoneStore = MemoryBackupStore();
     workDir = await Directory.systemTemp.createTemp('edit-test');
     addTearDown(() => workDir.delete(recursive: true));
     saver = EditSaver(
       uploader: uploader,
       ownerId: 'user1',
       library: library,
+      store: phoneStore,
+      exists: (sha) async => const ExistsResult(exists: true, id: 'known1'),
       workDir: workDir,
       now: () => DateTime(2026, 12, 23, 9, 5, 7),
     );
@@ -156,7 +160,36 @@ void main() {
   test('a file the server already has counts as saved', () async {
     uploader.answer = (_) => const UploadDuplicate();
     final outcome = await save();
-    expect((outcome as EditSaved).remoteId, isNull);
+    expect((outcome as EditSaved).remoteId, 'known1');
+  });
+
+  test('the copy on the phone is known as backed up', () async {
+    await save(toPhone: true);
+    final item = await phoneStore.get(library.saved.keys.single);
+    expect(item!.state, BackupState.done);
+    expect(item.remoteId, 'new1');
+    expect(item.sha256, uploader.jobs.single.sha256);
+  });
+
+  test('deleting an edit from Nenapu does not bring it back', () async {
+    await save(toPhone: true);
+    final engine = BackupEngine(
+      store: phoneStore,
+      library: library,
+      uploader: uploader,
+      ownerId: 'user1',
+      // Deleted: the server no longer has it.
+      exists: (sha) async => const ExistsResult(exists: false, id: ''),
+    );
+    await engine.scan();
+    await engine.run();
+    expect(uploader.jobs, hasLength(1));
+  });
+
+  test('a copy that did not reach the server is left for backup', () async {
+    uploader.answer = (_) => const UploadRetryable('x');
+    await save(toPhone: true);
+    expect(await phoneStore.get(library.saved.keys.single), isNull);
   });
 
   test('leaves no working files behind', () async {

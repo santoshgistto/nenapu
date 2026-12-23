@@ -1,9 +1,8 @@
+import 'dart:typed_data';
 import 'dart:ui' as ui;
 
-import 'package:flutter/foundation.dart';
-import 'package:image/image.dart' as img;
-
 import '../preview_size.dart';
+import 'encode_jpeg.dart';
 
 /// A small copy of a photo, with the size of the photo itself.
 class PhotoPreview {
@@ -36,14 +35,8 @@ Future<PhotoPreview> previewOfPhoto(
   );
   final image = (await codec.getNextFrame()).image;
   try {
-    final pixels = await image.toByteData();
     return PhotoPreview(
-      jpeg: await compute(_encode, (
-        pixels!.buffer.asUint8List(),
-        image.width,
-        image.height,
-        quality,
-      )),
+      jpeg: await encodeJpeg(image, quality: quality),
       width: fullWidth,
       height: fullHeight,
     );
@@ -53,17 +46,4 @@ Future<PhotoPreview> previewOfPhoto(
     descriptor.dispose();
     buffer.dispose();
   }
-}
-
-Uint8List _encode((Uint8List, int, int, int) job) {
-  final (pixels, width, height, quality) = job;
-  return img.encodeJpg(
-    img.Image.fromBytes(
-      width: width,
-      height: height,
-      bytes: pixels.buffer,
-      numChannels: 4,
-    ),
-    quality: quality,
-  );
 }

@@ -9,6 +9,7 @@ import 'package:nenapu_media/nenapu_media.dart';
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../backup/backup_controller.dart';
+import '../backup/backup_store.dart';
 import '../editing/edit_saver.dart';
 import '../editing/edit_source.dart';
 import '../library/asset.dart';
@@ -160,16 +161,18 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
 
     final library = ref.read(localLibraryProvider);
     final EditSource source;
-    final bool editable;
+    final Uint8List? photo;
+    final BackupStore store;
     setState(() => _opening = true);
     try {
+      store = await ref.read(backupStoreProvider.future);
       source = await loadEditSource(
         asset: asset,
         client: client,
-        store: await ref.read(backupStoreProvider.future),
+        store: store,
         library: library,
       );
-      editable = await canEditPhoto(source.bytes);
+      photo = await photoForEditing(source.bytes);
     } on Object {
       if (mounted) _say("Couldn't open this photo. Try again.");
       return;
@@ -182,15 +185,18 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
         _assets?[_index].id != asset.id) {
       return;
     }
-    if (!editable) {
+    if (photo == null) {
       _say("This photo can't be edited here.");
       return;
     }
+    final Uint8List ready = photo;
 
     final saver = EditSaver(
-      uploader: ref.read(uploaderFactoryProvider)(client),
+      uploader: ref.read(editUploaderFactoryProvider)(client),
       ownerId: auth.userId,
       library: library,
+      store: store,
+      exists: client.exists,
       workDir: Directory.systemTemp,
     );
     EditSaved? saved;
@@ -213,7 +219,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     await Navigator.of(context).push<bool>(
       MaterialPageRoute(
         fullscreenDialog: true,
-        builder: (context) => editor(context, source.bytes, save),
+        builder: (context) => editor(context, ready, save),
       ),
     );
     final result = saved;

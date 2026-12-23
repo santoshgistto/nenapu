@@ -4,7 +4,9 @@ import 'dart:typed_data';
 import 'package:nenapu_media/nenapu_media.dart';
 import 'package:path/path.dart' as p;
 
+import '../api/nenapu_client.dart';
 import '../backup/backup_engine.dart' show hashFile;
+import '../backup/backup_store.dart';
 import '../backup/uploader.dart';
 import '../library/asset.dart';
 
@@ -17,7 +19,7 @@ sealed class EditOutcome {
 class EditSaved extends EditOutcome {
   const EditSaved({required this.remoteId, required this.phoneCopyFailed});
 
-  /// The new asset's id, or null when the server already had this file.
+  /// The new asset's id, or null when it could not be found out.
   final String? remoteId;
 
   /// Whether a copy for the phone was wanted but could not be made.
@@ -38,6 +40,8 @@ class EditSaver {
     required this.uploader,
     required this.ownerId,
     required this.library,
+    required this.store,
+    required this.exists,
     required this.workDir,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
@@ -45,6 +49,12 @@ class EditSaver {
   final Uploader uploader;
   final String ownerId;
   final LocalLibrary library;
+
+  /// The backup queue, told about copies that need no backup.
+  final BackupStore store;
+
+  /// Asks the server for a file the account may already hold.
+  final Future<ExistsResult> Function(String sha256) exists;
 
   /// Where the file is kept while it is being sent.
   final Directory workDir;
@@ -54,8 +64,9 @@ class EditSaver {
   /// Named once, so trying again sends the same file name.
   late final String _filename = _name(_now());
 
-  /// Fingerprints of the edits that are already in the phone's gallery.
-  final _onPhone = <String>{};
+  /// The edits that are already in the phone's gallery: their ids
+  /// there, by fingerprint.
+  final _onPhone = <String, String>{};
 
   /// Stores [jpeg], an edited copy of [asset], on the server, and with
   /// [toPhone] in the phone's gallery too.
@@ -79,19 +90,18 @@ class EditSaver {
       await file.writeAsBytes(photo, flush: true);
       final sha = await hashFile(file);
 
-      if (toPhone && !_onPhone.contains(sha)) {
+      if (toPhone && !_onPhone.containsKey(sha)) {
         try {
-          await library.savePhoto(
+          _onPhone[sha] = await library.savePhoto(
             photo,
             filename: _filename,
             takenAt: asset.sortDate,
           );
-          _onPhone.add(sha);
         } on GallerySaveFailed {
           // The server copy matters more; the caller is told.
         }
       }
-      final onPhone = _onPhone.contains(sha);
+      final localId = _onPhone[sha];
 
       final preview = await previewOfPhoto(photo);
       final result = await uploader.upload(
@@ -112,24 +122,69 @@ class EditSaver {
         ),
       );
       return switch (result) {
-        UploadCreated(:final remoteId) => EditSaved(
-          remoteId: remoteId,
-          phoneCopyFailed: toPhone && !onPhone,
+        UploadCreated(:final remoteId) => await _stored(
+          sha,
+          remoteId,
+          localId: localId,
+          toPhone: toPhone,
         ),
-        UploadDuplicate() => EditSaved(
-          remoteId: null,
-          phoneCopyFailed: toPhone && !onPhone,
+        UploadDuplicate() => await _stored(
+          sha,
+          await _idOf(sha),
+          localId: localId,
+          toPhone: toPhone,
         ),
         UploadUnauthorized() => const EditNotSaved(
           'Your session has ended. Sign in again to save to Nenapu.',
         ),
         UploadRejected(:final reason) => EditNotSaved(reason),
         UploadRetryable() => EditNotSaved(
-          onPhone ? 'Saved to this phone, but not to Nenapu. Try again.' : "Couldn't save to Nenapu. Your edits are still here. Try again.",
+          localId != null
+              ? 'Saved to this phone, but not to Nenapu. Try again.'
+              : "Couldn't save to Nenapu. Your edits are still here. Try again.",
         ),
       };
     } finally {
       await dir.delete(recursive: true);
+    }
+  }
+
+  /// Marks the phone's copy as backed up. Otherwise backup would take
+  /// it for a new photo, and send it again after it has been deleted
+  /// from Nenapu.
+  Future<EditSaved> _stored(
+    String sha,
+    String? remoteId, {
+    required String? localId,
+    required bool toPhone,
+  }) async {
+    if (localId != null) {
+      try {
+        await store.addPending([localId]);
+        await store.update(
+          BackupItem(
+            localId: localId,
+            sha256: sha,
+            state: BackupState.done,
+            remoteId: remoteId,
+          ),
+        );
+      } on Object {
+        // Backup will ask the server about it instead.
+      }
+    }
+    return EditSaved(
+      remoteId: remoteId,
+      phoneCopyFailed: toPhone && localId == null,
+    );
+  }
+
+  Future<String?> _idOf(String sha) async {
+    try {
+      final known = await exists(sha).timeout(const Duration(seconds: 15));
+      return known.exists ? known.id : null;
+    } on Object {
+      return null;
     }
   }
 }

@@ -33,7 +33,7 @@ The build plans are in [plans/](plans/). All four are built (foundation, mobile 
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 282 Flutter tests and 30 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests and search |
+| App logic | 313 Flutter tests and 56 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 
@@ -82,6 +82,8 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 - Background uploads show no notification.
 - Edited photos keep the date and place but no other camera details, and are saved in standard colour (sRGB) and at most 8192 pixels a side.
 - An edit cannot be reopened to change it, is not linked to its original, and is not added to the original's albums.
+- If the session ends while the editor is open, the app goes to sign-in and unsaved edits are lost.
+- On Android, a backup scan at the exact moment an edited photo is written to the gallery could read half a file. Not seen, only possible in theory.
 - If an upload fails and the photo is edited further before saving again, the phone gets a second copy.
 - Shared spaces have a data model but no screens.
 

@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -15,9 +16,14 @@ import 'uploader.dart';
 /// The upload runs inside the app, so it only makes progress while the
 /// app is running.
 class HttpUploader implements Uploader {
-  HttpUploader(this._client);
+  HttpUploader(this._client, {this.stallLimit});
 
   final NenapuClient _client;
+
+  /// Gives up, as something to try again, when nothing has moved for
+  /// this long. For uploads somebody is waiting for; without it a dead
+  /// connection is waited on for as long as the system allows.
+  final Duration? stallLimit;
 
   @override
   Future<UploadResult> upload(UploadJob job) async {
@@ -28,10 +34,25 @@ class HttpUploader implements Uploader {
       return const UploadRejected('The file is no longer on this phone.');
     }
 
+    final stalled = Completer<UploadResult>();
+    Timer? timer;
+    void moved() {
+      final limit = stallLimit;
+      if (limit == null) return;
+      timer?.cancel();
+      timer = Timer(limit, () {
+        if (!stalled.isCompleted) {
+          stalled.complete(
+            const UploadRetryable('The server stopped answering.'),
+          );
+        }
+      });
+    }
+
     final request =
-        http.MultipartRequest(
-            'POST',
+        _WatchedRequest(
             Uri.parse('${_client.baseUrl}/api/collections/assets/records'),
+            onSent: moved,
           )
           ..headers['Authorization'] = _client.pb.authStore.token
           ..fields.addAll(_fields(job))
@@ -56,14 +77,26 @@ class HttpUploader implements Uploader {
     }
 
     final http.Client httpClient = _client.pb.httpClientFactory();
+    moved();
     try {
-      final response = await httpClient.send(request);
+      return await Future.any([_send(httpClient, request), stalled.future]);
+    } finally {
+      timer?.cancel();
+      // Also ends a request that was given up on.
+      httpClient.close();
+    }
+  }
+
+  static Future<UploadResult> _send(
+    http.Client client,
+    http.BaseRequest request,
+  ) async {
+    try {
+      final response = await client.send(request);
       final body = await response.stream.bytesToString();
       return _result(response.statusCode, body);
     } on Object {
       return const UploadRetryable("Couldn't reach the server.");
-    } finally {
-      httpClient.close();
     }
   }
 
@@ -129,4 +162,19 @@ class HttpUploader implements Uploader {
     }
     return UploadRetryable('The server had a problem ($status).');
   }
+}
+
+/// A form upload that reports every piece as it is sent.
+class _WatchedRequest extends http.MultipartRequest {
+  _WatchedRequest(Uri url, {required this.onSent}) : super('POST', url);
+
+  final void Function() onSent;
+
+  @override
+  http.ByteStream finalize() => http.ByteStream(
+    super.finalize().map((piece) {
+      onSent();
+      return piece;
+    }),
+  );
 }

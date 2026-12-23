@@ -2,17 +2,20 @@ import 'package:flutter/foundation.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:pro_image_editor/pro_image_editor.dart';
 
+import 'photo_for_editing.dart';
+
 /// Stores an edited photo. Answers null when it is stored, or a message
 /// for the user when it is not.
 typedef SaveEditedPhoto = Future<String?> Function(Uint8List jpeg);
 
-/// The largest side of an edited photo. Covers a 50 megapixel camera;
-/// anything larger is made smaller to fit.
-const _maxSide = 8192.0;
+/// More than a photo from [photoForEditing] ever needs, so the editor
+/// never scales the result itself: its own limit is wrong for tall
+/// photos and can enlarge them.
+const _noLimit = 2.0 * maxEditSide;
 
 const _failed = "Couldn't save this edit. Try again.";
 
-/// Edits [photo] and hands the result, a full-size JPEG, to [onSave].
+/// Edits [photo], which comes from [photoForEditing], and hands the result, a full-size JPEG, to [onSave].
 ///
 /// The route pops with true once the edit is stored, and with false
 /// when it is closed without that. While [onSave] answers with a
@@ -45,7 +48,7 @@ class _PhotoEditorScreenState extends State<PhotoEditorScreen> {
       ],
     ),
     imageGeneration: ImageGenerationConfigs(
-      maxOutputSize: Size(_maxSide, _maxSide),
+      maxOutputSize: Size(_noLimit, _noLimit),
       jpegQuality: 95,
       allowEmptyEditingCompletion: false,
       // Otherwise the full-size photo is drawn again after every change,
