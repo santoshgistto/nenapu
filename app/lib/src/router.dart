@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'auth/auth_controller.dart';
 import 'auth/sign_in_screen.dart';
 import 'home_shell.dart';
+import 'library/timeline_screen.dart';
 import 'placeholder_screen.dart';
 
 /// Route paths. Build links with the helpers, never by hand.
@@ -47,8 +48,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.timeline,
-                builder: (context, state) =>
-                    const PlaceholderScreen(title: 'Photos'),
+                builder: (context, state) => const TimelineScreen(),
               ),
             ],
           ),
