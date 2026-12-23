@@ -7,6 +7,7 @@ import 'auth/sign_in_screen.dart';
 import 'home_shell.dart';
 import 'library/timeline_screen.dart';
 import 'placeholder_screen.dart';
+import 'viewer/viewer_screen.dart';
 
 /// Route paths. Build links with the helpers, never by hand.
 abstract final class Routes {
@@ -82,7 +83,8 @@ final routerProvider = Provider<GoRouter>((ref) {
       // The viewer covers the whole screen, so it sits outside the shell.
       GoRoute(
         path: '/asset/:id',
-        builder: (context, state) => const PlaceholderScreen(title: 'Photo'),
+        builder: (context, state) =>
+            ViewerScreen(assetId: state.pathParameters['id']!),
       ),
     ],
   );

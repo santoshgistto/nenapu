@@ -55,6 +55,21 @@ class TimelineController extends AsyncNotifier<TimelineState> {
     );
   }
 
+  /// Drops an asset that has been deleted, without reloading.
+  void remove(String assetId) {
+    final current = state.value;
+    if (current == null) return;
+    state = AsyncData(
+      TimelineState(
+        assets: [
+          for (final asset in current.assets)
+            if (asset.id != assetId) asset,
+        ],
+        hasMore: current.hasMore,
+      ),
+    );
+  }
+
   /// Reloads from the first page.
   Future<void> refresh() async {
     state = await AsyncValue.guard(_firstPage);

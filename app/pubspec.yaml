@@ -40,6 +40,7 @@ dependencies:
   pocketbase: ^0.26.0
   flutter_secure_storage: ^11.2.0
   http: ^1.7.0
+  video_player: ^2.14.1
 
 dev_dependencies:
   flutter_test:
