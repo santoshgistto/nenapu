@@ -38,6 +38,9 @@ class _Library implements LocalLibrary {
   Future<LocalPermission> permission() async => LocalPermission.granted;
 
   @override
+  Future<LocalPermission> currentPermission() async => LocalPermission.granted;
+
+  @override
   Future<void> openSettings() async {}
 
   @override
@@ -68,11 +71,13 @@ class _Uploader implements Uploader {
   final script = <String, List<UploadResult>>{};
   int inFlight = 0;
   int maxInFlight = 0;
+  void Function()? onUpload;
   Duration delay = Duration.zero;
 
   @override
   Future<UploadResult> upload(UploadJob job) async {
     jobs.add(job);
+    onUpload?.call();
     inFlight++;
     if (inFlight > maxInFlight) maxInFlight = inFlight;
     await Future<void>.delayed(delay);
@@ -456,6 +461,62 @@ void main() {
     expect((await store.counts()).failed, 0);
 
     e.resume();
+    await e.run();
+    expect((await store.counts()).done, 6);
+  });
+
+  test('does nothing while somebody else holds the run lock', () async {
+    library.add('a');
+    final e = engine();
+    await e.scan();
+    await store.tryLock('background task', now);
+
+    await e.run();
+    expect(uploader.jobs, isEmpty);
+    expect(e.lastRunWasLockedOut, isTrue);
+
+    await store.unlock('background task');
+    await e.run();
+    expect(uploader.jobs, hasLength(1));
+    expect(e.lastRunWasLockedOut, isFalse);
+  });
+
+  test('releases the run lock when it finishes', () async {
+    library.add('a');
+    final e = engine();
+    await e.scan();
+    await e.run();
+    expect(await store.tryLock('someone else', now), isTrue);
+  });
+
+  test(
+    'releases the run lock even when it is paused by an expired session',
+    () async {
+      library.add('a');
+      sessionExpired = true;
+      final e = engine();
+      await e.scan();
+      await e.run();
+      expect(await store.tryLock('someone else', now), isTrue);
+    },
+  );
+
+  test('a time budget stops it taking new items', () async {
+    for (var i = 0; i < 6; i++) {
+      library.add('item$i');
+    }
+    final e = engine();
+    await e.scan();
+    // Every upload "takes" five minutes.
+    uploader.onUpload = () => now = now.add(const Duration(minutes: 5));
+
+    await e.run(budget: const Duration(minutes: 9));
+
+    expect(uploader.jobs.length, lessThan(6));
+    expect(uploader.jobs, isNotEmpty);
+    expect((await store.counts()).failed, 0);
+    expect(e.isPaused, isFalse, reason: 'running out of time is not a pause');
+
     await e.run();
     expect((await store.counts()).done, 6);
   });

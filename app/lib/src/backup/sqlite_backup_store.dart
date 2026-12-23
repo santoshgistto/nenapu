@@ -8,6 +8,15 @@ import 'backup_store.dart';
 /// phone or a desktop.
 class SqliteBackupStore implements BackupStore {
   SqliteBackupStore._(this._db) {
+    // The app and the background task each open this file, so writers
+    // must wait for each other instead of failing.
+    _db.execute('PRAGMA busy_timeout = 5000');
+    _db.execute('PRAGMA journal_mode = WAL');
+    _db.execute(
+      'CREATE TABLE IF NOT EXISTS backup_lock ('
+      'id INTEGER PRIMARY KEY CHECK (id = 1), '
+      'owner TEXT NOT NULL, expires_at INTEGER NOT NULL)',
+    );
     _db.execute('''
       CREATE TABLE IF NOT EXISTS backup_items (
         local_id        TEXT PRIMARY KEY,
@@ -156,6 +165,38 @@ class SqliteBackupStore implements BackupStore {
     return value == null
         ? null
         : DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
+  }
+
+  @override
+  Future<bool> tryLock(String owner, DateTime now) async {
+    // IMMEDIATE takes the write lock up front, so two connections
+    // cannot both read "free" and then both claim it.
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final rows = _db.select('SELECT owner, expires_at FROM backup_lock');
+      final held =
+          rows.isNotEmpty &&
+          (rows.first['expires_at'] as int) > now.millisecondsSinceEpoch;
+      if (held && rows.first['owner'] != owner) {
+        _db.execute('ROLLBACK');
+        return false;
+      }
+      _db.execute(
+        'INSERT OR REPLACE INTO backup_lock (id, owner, expires_at) '
+        'VALUES (1, ?, ?)',
+        [owner, now.add(lockLifetime).millisecondsSinceEpoch],
+      );
+      _db.execute('COMMIT');
+      return true;
+    } on Object {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
+  }
+
+  @override
+  Future<void> unlock(String owner) async {
+    _db.execute('DELETE FROM backup_lock WHERE owner = ?', [owner]);
   }
 
   @override

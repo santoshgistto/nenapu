@@ -30,6 +30,40 @@ class InvalidCredentials implements Exception {
   const InvalidCredentials();
 }
 
+/// A saved session turned back into a signed-in client.
+typedef RestoredSession = ({
+  NenapuClient client,
+  String userId,
+  String serverUrl,
+});
+
+/// Rebuilds a client from what [AuthController] saved, or returns null
+/// if [saved] cannot be read. Makes no network call.
+RestoredSession? restoreSession(
+  String saved, {
+  http.Client Function()? httpClientFactory,
+  void Function()? onUnauthorized,
+}) {
+  try {
+    final data = jsonDecode(saved) as Map<String, dynamic>;
+    final url = data['serverUrl'] as String;
+    final record = RecordModel.fromJson(data['record'] as Map<String, dynamic>);
+    final authStore = AuthStore()..save(data['token'] as String, record);
+    return (
+      client: NenapuClient(
+        url,
+        authStore: authStore,
+        httpClientFactory: httpClientFactory,
+        onUnauthorized: onUnauthorized,
+      ),
+      userId: record.id,
+      serverUrl: url,
+    );
+  } on Object {
+    return null;
+  }
+}
+
 /// How HTTP clients are made. Overridden in tests.
 final httpClientFactoryProvider = Provider<http.Client Function()?>(
   (ref) => null,
@@ -116,19 +150,18 @@ class AuthController extends Notifier<AuthState> {
     final saved = await store.read();
     if (saved == null) return;
 
-    try {
-      final data = jsonDecode(saved) as Map<String, dynamic>;
-      final url = data['serverUrl'] as String;
-      final record = RecordModel.fromJson(
-        data['record'] as Map<String, dynamic>,
-      );
-      final authStore = AuthStore()..save(data['token'] as String, record);
-      _client = _newClient(url, authStore);
-      state = SignedIn(userId: record.id, serverUrl: url);
-    } on Object {
+    final restored = restoreSession(
+      saved,
+      httpClientFactory: ref.read(httpClientFactoryProvider),
+      onUnauthorized: () => unawaited(signOut()),
+    );
+    if (restored == null) {
       // Unreadable saved data is worthless; start signed out.
       await store.clear();
+      return;
     }
+    _client = restored.client;
+    state = SignedIn(userId: restored.userId, serverUrl: restored.serverUrl);
   }
 
   Future<void> signOut() async {

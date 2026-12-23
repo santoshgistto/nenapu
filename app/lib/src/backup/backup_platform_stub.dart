@@ -1,5 +1,6 @@
 import 'dart:io';
 
+import 'background_scheduler.dart';
 import 'backup_store.dart';
 import 'local_library.dart';
 
@@ -10,11 +11,20 @@ Future<BackupStore> openBackupStore() async => MemoryBackupStore();
 
 LocalLibrary createLocalLibrary() => const _NoLibrary();
 
+BackgroundScheduler createBackgroundScheduler() =>
+    const NoBackgroundScheduler();
+
+/// Prepares background work. Nothing to do where there is none.
+Future<void> initBackgroundBackup() async {}
+
 class _NoLibrary implements LocalLibrary {
   const _NoLibrary();
 
   @override
   Future<LocalPermission> permission() async => LocalPermission.denied;
+
+  @override
+  Future<LocalPermission> currentPermission() async => LocalPermission.denied;
 
   @override
   Future<void> openSettings() async {}

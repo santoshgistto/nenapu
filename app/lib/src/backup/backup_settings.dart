@@ -30,33 +30,39 @@ class BackupSettings {
   }
 }
 
+const _enabledKey = 'backup.enabled';
+const _wifiOnlyKey = 'backup.wifiOnly';
+const _includeVideosKey = 'backup.includeVideos';
+
+/// Reads the saved settings. Usable from the background task, which has
+/// no providers; [reload] makes it see what the app saved since the
+/// background process started.
+Future<BackupSettings> loadBackupSettings({bool reload = false}) async {
+  final prefs = await SharedPreferences.getInstance();
+  if (reload) await prefs.reload();
+  const defaults = BackupSettings();
+  return BackupSettings(
+    enabled: prefs.getBool(_enabledKey) ?? defaults.enabled,
+    wifiOnly: prefs.getBool(_wifiOnlyKey) ?? defaults.wifiOnly,
+    includeVideos: prefs.getBool(_includeVideosKey) ?? defaults.includeVideos,
+  );
+}
+
 final backupSettingsProvider =
     AsyncNotifierProvider<BackupSettingsController, BackupSettings>(
       BackupSettingsController.new,
     );
 
 class BackupSettingsController extends AsyncNotifier<BackupSettings> {
-  static const _enabled = 'backup.enabled';
-  static const _wifiOnly = 'backup.wifiOnly';
-  static const _includeVideos = 'backup.includeVideos';
-
   @override
-  Future<BackupSettings> build() async {
-    final prefs = await SharedPreferences.getInstance();
-    const defaults = BackupSettings();
-    return BackupSettings(
-      enabled: prefs.getBool(_enabled) ?? defaults.enabled,
-      wifiOnly: prefs.getBool(_wifiOnly) ?? defaults.wifiOnly,
-      includeVideos: prefs.getBool(_includeVideos) ?? defaults.includeVideos,
-    );
-  }
+  Future<BackupSettings> build() => loadBackupSettings();
 
   Future<void> change(BackupSettings Function(BackupSettings) edit) async {
     final next = edit(await future);
     final prefs = await SharedPreferences.getInstance();
-    await prefs.setBool(_enabled, next.enabled);
-    await prefs.setBool(_wifiOnly, next.wifiOnly);
-    await prefs.setBool(_includeVideos, next.includeVideos);
+    await prefs.setBool(_enabledKey, next.enabled);
+    await prefs.setBool(_wifiOnlyKey, next.wifiOnly);
+    await prefs.setBool(_includeVideosKey, next.includeVideos);
     state = AsyncData(next);
   }
 }
