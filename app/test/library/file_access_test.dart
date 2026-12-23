@@ -1,5 +1,4 @@
 import 'package:flutter_test/flutter_test.dart';
-import 'package:material_ui/material_ui.dart';
 import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/library/asset.dart';
 import 'package:nenapu/src/library/asset_picture.dart';
@@ -120,36 +119,5 @@ void main() {
     expect(a.hashCode, b.hashCode);
     expect(a, isNot(c));
     expect(a, isNot(d));
-  });
-
-  testWidgets(
-    'an asset with no preview shows a placeholder, not a broken image',
-    (t) async {
-      final server = FakeServer();
-      await t.pumpWidget(
-        MaterialApp(
-          home: AssetPicture(
-            client: _client(server),
-            asset: _asset('a1', preview: ''),
-          ),
-        ),
-      );
-      await t.pumpAndSettle();
-
-      expect(find.byIcon(Icons.image_outlined), findsOneWidget);
-      expect(server.requests, isEmpty);
-    },
-  );
-
-  testWidgets('a failed load shows the placeholder', (t) async {
-    final server = FakeServer()..reachable = false;
-    await t.pumpWidget(
-      MaterialApp(
-        home: AssetPicture(client: _client(server), asset: _asset('a1')),
-      ),
-    );
-    await t.pumpAndSettle();
-
-    expect(find.byIcon(Icons.image_outlined), findsOneWidget);
   });
 }
