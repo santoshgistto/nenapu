@@ -50,6 +50,15 @@ Create the first admin account:
 ./nenapu superuser upsert you@example.com 'a-long-password'
 ```
 
+## Search by description
+
+In the phone app, turn on **Search index** on the Backup tab. The phone then looks at each photo with a small AI model and stores a list of numbers for it on your server. After that, the search icon on the Photos tab finds photos from a description, such as "beach sunset". Descriptions in other languages work to varying degrees.
+
+- The models run on the phone. The server only compares numbers, so it stays one small program with nothing extra to install.
+- The models are downloaded from Hugging Face on first use, not bundled with the app: 186 MB for indexing, and a further 288 MB the first time you search. Both downloads follow the "Use Wi-Fi only" setting.
+- Indexing runs while the app is open.
+- The web gallery has no search yet.
+
 ## Accounts
 
 Public sign-up is closed: nobody can register themselves. An admin creates each account from the admin dashboard at `/_/` (collection `users`, "New record"). Every new account gets its own private "Personal" space automatically.
@@ -84,7 +93,7 @@ cd server && go test ./...
 
 ```
 server/      Go server (PocketBase embedded as a library)
-scripts/     build scripts
+scripts/     build scripts; scripts/ai holds checks for the AI models
 app/         Flutter app for Android, iOS and web (macOS later)
 app/packages/nenapu_ai/   on-device AI: turns pictures and text into vectors
 docs/logo/   the logo, for light and dark backgrounds
