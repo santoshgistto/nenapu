@@ -1,11 +1,10 @@
 name: App
 
+# The repository is private, so Actions minutes are limited:
+#   - tests run on pull requests only (main gets the same code by merge);
+#   - the APK is built only when this workflow is started by hand
+#     (Actions tab > App > Run workflow, or `gh workflow run app.yml`).
 on:
-  push:
-    branches: [main]
-    paths:
-      - "app/**"
-      - ".github/workflows/app.yml"
   pull_request:
     paths:
       - "app/**"
@@ -53,6 +52,7 @@ jobs:
 
   android:
     name: Build Android APK
+    if: github.event_name == 'workflow_dispatch'
     needs: test
     runs-on: ubuntu-latest
     defaults:
