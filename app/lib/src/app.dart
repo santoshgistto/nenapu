@@ -3,8 +3,11 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'router.dart';
 
-/// Warm amber, the colour of an old photograph.
-const _seed = Color(0xFFB5651D);
+// The logo's colours.
+const _arch = Color(0xFF003F3D);
+const _hill = Color(0xFF008675);
+const _sun = Color(0xFFFF5900);
+const _ink = Color(0xFF001D1C);
 
 class NenapuApp extends ConsumerWidget {
   const NenapuApp({super.key});
@@ -24,6 +27,14 @@ class NenapuApp extends ConsumerWidget {
 ThemeData _theme(Brightness brightness) {
   return ThemeData(
     useMaterial3: true,
-    colorScheme: ColorScheme.fromSeed(seedColor: _seed, brightness: brightness),
+    colorScheme: ColorScheme.fromSeed(
+      seedColor: _hill,
+      brightness: brightness,
+      // The dark green is too dark to use on a dark background, so dark
+      // mode keeps the light teal made from the seed.
+      primary: brightness == Brightness.light ? _arch : null,
+    ),
+    // Dark text, because white is hard to read on the orange.
+    badgeTheme: const BadgeThemeData(backgroundColor: _sun, textColor: _ink),
   );
 }

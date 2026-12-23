@@ -39,6 +39,21 @@ Future<void> _submit(
 }
 
 void main() {
+  for (final (brightness, asset) in [
+    (Brightness.light, 'assets/logo/mark.png'),
+    (Brightness.dark, 'assets/logo/mark_dark.png'),
+  ]) {
+    testWidgets('the logo suits ${brightness.name} mode', (t) async {
+      t.platformDispatcher.platformBrightnessTestValue = brightness;
+      addTearDown(t.platformDispatcher.clearPlatformBrightnessTestValue);
+      await _pump(t, FakeServer());
+
+      final logo = t.widget<Image>(find.byType(Image));
+      expect((logo.image as AssetImage).assetName, asset);
+      expect(t.takeException(), isNull);
+    });
+  }
+
   testWidgets('a correct sign-in opens the app', (t) async {
     final container = await _pump(t, FakeServer());
     await _submit(t);
