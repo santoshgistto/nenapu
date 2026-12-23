@@ -6,11 +6,13 @@ on:
     tags: ["v*"]
     paths:
       - "server/**"
+      - "app/**"
       - "scripts/build.sh"
       - ".github/workflows/server.yml"
   pull_request:
     paths:
       - "server/**"
+      - "app/**"
       - "scripts/build.sh"
       - ".github/workflows/server.yml"
   workflow_dispatch:
@@ -49,8 +51,19 @@ jobs:
         with:
           go-version-file: server/go.mod
           cache-dependency-path: server/go.sum
+      # The web gallery is compiled into the binaries, so Flutter is
+      # needed here too. Keep the version in step with app.yml.
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: 3.50.4
+          cache: true
       - name: Build
         run: scripts/build.sh
+      # build.sh falls back to a placeholder page when the web build is
+      # missing. A published binary must never ship that way.
+      - name: Check the web gallery was bundled
+        run: test -f server/internal/web/dist/main.dart.js
       - name: Checksums
         working-directory: dist
         run: sha256sum nenapu-* > SHA256SUMS
