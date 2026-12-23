@@ -2,7 +2,7 @@
 
 As of 2026-12-23, after PR #84. The design is in [design.md](design.md).
 
-Three build plans (foundation, mobile app, AI indexing) are finished. They are kept as history outside this repository; where they differ from this page, this page and the code are right.
+The build plans are in [plans/](plans/). Three are finished (foundation, mobile app, AI indexing) and kept as history; where they differ from this page, this page and the code are right. The media package and photo editor plan is not built yet.
 
 ## What works
 
