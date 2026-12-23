@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'dart:math' as math;
 import 'dart:typed_data';
 
 import 'vector_math.dart';
@@ -13,13 +14,19 @@ String encodeVector(Float32List vector) {
   if (vector.length != vectorLength) {
     throw ArgumentError('Expected $vectorLength values, got ${vector.length}');
   }
-  final unit = normalized(vector);
+  // Scale exactly as the Go server does (float32 scale, float32
+  // multiply), so both sides store the same bytes.
   var sum = 0.0;
-  for (final value in unit) {
+  for (final value in vector) {
     sum += value * value;
   }
   if (sum == 0) {
     throw ArgumentError('A vector of all zeros has no direction.');
+  }
+  final scale = Float32List(1)..[0] = 1 / math.sqrt(sum);
+  final unit = Float32List(vectorLength);
+  for (var i = 0; i < vectorLength; i++) {
+    unit[i] = vector[i] * scale[0];
   }
   final bytes = ByteData(vectorLength * 4);
   for (var i = 0; i < vectorLength; i++) {
