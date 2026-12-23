@@ -38,6 +38,9 @@ class _Library implements LocalLibrary {
   Future<LocalPermission> permission() async => LocalPermission.granted;
 
   @override
+  Future<void> openSettings() async {}
+
+  @override
   Stream<LocalItem> items({DateTime? modifiedAfter}) =>
       Stream.fromIterable(items_.values);
 

@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/app.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
+import 'package:nenapu/src/auth/session_store.dart';
 import 'package:pocketbase/pocketbase.dart';
 
 import 'fake_server.dart';
@@ -38,6 +39,7 @@ ProviderContainer signedInContainer(
   final container = ProviderContainer(
     overrides: [
       authControllerProvider.overrideWith(() => SignedInAuth(server)),
+      sessionStoreProvider.overrideWithValue(MemorySessionStore()),
       ...overrides,
     ],
   );

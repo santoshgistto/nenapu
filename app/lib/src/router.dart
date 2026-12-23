@@ -6,9 +6,9 @@ import 'albums/album_screen.dart';
 import 'albums/albums_screen.dart';
 import 'auth/auth_controller.dart';
 import 'auth/sign_in_screen.dart';
+import 'backup/backup_screen.dart';
 import 'home_shell.dart';
 import 'library/timeline_screen.dart';
-import 'placeholder_screen.dart';
 import 'viewer/viewer_screen.dart';
 
 /// Route paths. Build links with the helpers, never by hand.
@@ -74,8 +74,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.backup,
-                builder: (context, state) =>
-                    const PlaceholderScreen(title: 'Backup'),
+                builder: (context, state) => const BackupScreen(),
               ),
             ],
           ),
