@@ -2,6 +2,7 @@ import 'dart:async';
 
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
+import 'package:nenapu_media/nenapu_media.dart';
 import 'package:workmanager/workmanager.dart';
 
 import '../api/nenapu_client.dart';
@@ -12,7 +13,6 @@ import 'backup_platform.dart' as platform;
 import 'backup_settings.dart';
 import 'backup_store.dart';
 import 'http_uploader.dart';
-import 'local_library.dart';
 import 'uploader.dart';
 import 'workmanager_scheduler.dart';
 
@@ -58,7 +58,7 @@ class BackgroundBackup {
   factory BackgroundBackup.onDevice() => BackgroundBackup(
     loadSettings: () => loadBackupSettings(reload: true),
     session: const SecureSessionStore(),
-    library: platform.createLocalLibrary(),
+    library: createLocalLibrary(),
     isUnmetered: () async {
       final results = await Connectivity().checkConnectivity();
       return results.contains(ConnectivityResult.wifi) ||

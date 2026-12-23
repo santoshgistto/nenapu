@@ -1,6 +1,7 @@
+import 'package:nenapu_media/nenapu_media.dart' show AssetKind;
 import 'package:pocketbase/pocketbase.dart';
 
-enum AssetKind { photo, video }
+export 'package:nenapu_media/nenapu_media.dart' show AssetKind;
 
 /// One photo or video stored on the server.
 class Asset {

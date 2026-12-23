@@ -7,9 +7,8 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/backup/backup_engine.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
-import 'package:nenapu/src/backup/local_library.dart';
 import 'package:nenapu/src/backup/uploader.dart';
-import 'package:nenapu/src/library/asset.dart';
+import 'package:nenapu_media/nenapu_media.dart';
 
 class _Library implements LocalLibrary {
   _Library(this.dir);

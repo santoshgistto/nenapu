@@ -6,9 +6,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:nenapu/src/backup/background_scheduler.dart';
 import 'package:nenapu/src/backup/backup_controller.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
-import 'package:nenapu/src/backup/local_library.dart';
 import 'package:nenapu/src/backup/uploader.dart';
-import 'package:nenapu/src/library/asset.dart';
+import 'package:nenapu_media/nenapu_media.dart';
 
 class FakeLibrary implements LocalLibrary {
   LocalPermission access = LocalPermission.granted;
