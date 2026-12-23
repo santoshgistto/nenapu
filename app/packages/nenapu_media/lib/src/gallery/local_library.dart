@@ -57,6 +57,14 @@ class OriginalUnavailable implements Exception {
   String toString() => 'OriginalUnavailable: $reason';
 }
 
+/// A photo could not be added to the phone's gallery.
+class GallerySaveFailed implements Exception {
+  const GallerySaveFailed();
+
+  @override
+  String toString() => 'GallerySaveFailed';
+}
+
 /// The phone's photo gallery, as far as Nenapu needs it.
 abstract class LocalLibrary {
   /// Asks the phone for access if it has not been decided yet, and
@@ -92,5 +100,15 @@ abstract class LocalLibrary {
     String localId, {
     int longEdge = 1440,
     int quality = 80,
+  });
+
+  /// Adds a photo to the gallery, dated [takenAt], and returns its id.
+  /// Nothing that is already there is changed.
+  ///
+  /// Throws [GallerySaveFailed] if the phone does not take it.
+  Future<String> savePhoto(
+    Uint8List jpeg, {
+    required String filename,
+    DateTime? takenAt,
   });
 }

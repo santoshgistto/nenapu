@@ -38,4 +38,11 @@ class _NoLibrary implements LocalLibrary {
     int longEdge = 1440,
     int quality = 80,
   }) async => const [];
+
+  @override
+  Future<String> savePhoto(
+    Uint8List jpeg, {
+    required String filename,
+    DateTime? takenAt,
+  }) => throw const GallerySaveFailed();
 }

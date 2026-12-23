@@ -61,8 +61,32 @@ class FakeLibrary implements LocalLibrary {
   @override
   Future<LocalItem?> item(String localId) async => entries[localId];
 
+  /// Photos added with [savePhoto], by their new id.
+  final saved = <String, Uint8List>{};
+
+  /// When set, [savePhoto] fails.
+  bool refusesPhotos = false;
+
+  @override
+  Future<String> savePhoto(
+    Uint8List jpeg, {
+    required String filename,
+    DateTime? takenAt,
+  }) async {
+    if (refusesPhotos) throw const GallerySaveFailed();
+    final id = 'saved-${saved.length + 1}';
+    saved[id] = jpeg;
+    add(id);
+    return id;
+  }
+
   @override
   Future<File> original(String localId) async {
+    final photo = saved[localId];
+    if (photo != null) {
+      final dir = await Directory.systemTemp.createTemp('nenapu-fake');
+      return File('${dir.path}/$localId.jpg')..writeAsBytesSync(photo);
+    }
     final file = File('${Directory.systemTemp.path}/nenapu-fake-$localId');
     if (!file.existsSync()) file.writeAsStringSync('bytes of $localId');
     return file;
