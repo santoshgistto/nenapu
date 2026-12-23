@@ -5,6 +5,7 @@ import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/app.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/auth/session_store.dart';
+import 'package:nenapu/src/library/asset_picture.dart';
 import 'package:pocketbase/pocketbase.dart';
 
 import 'fake_server.dart';
@@ -40,6 +41,10 @@ ProviderContainer signedInContainer(
     overrides: [
       authControllerProvider.overrideWith(() => SignedInAuth(server)),
       sessionStoreProvider.overrideWithValue(MemorySessionStore()),
+      // No disk cache in tests: load images directly.
+      assetImageBuilderProvider.overrideWithValue(
+        (client, asset, size, token) => AssetImageProvider(client, asset, size),
+      ),
       ...overrides,
     ],
   );

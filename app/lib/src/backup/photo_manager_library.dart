@@ -120,11 +120,32 @@ class PhotoManagerLibrary implements LocalLibrary {
     final entity = await AssetEntity.fromId(localId);
     if (entity == null) return const [];
     final (width, height) = previewSize(entity.width, entity.height, longEdge);
-    final bytes = await entity.thumbnailDataWithSize(
-      ThumbnailSize(width, height),
-      format: ThumbnailFormat.jpeg,
-      quality: quality,
-    );
+    var bytes = await _thumbnail(entity, ThumbnailSize(width, height), quality);
+    // Some videos cannot produce a large frame; a small one still
+    // beats no picture at all.
+    if (bytes == null || bytes.isEmpty) {
+      bytes = await _thumbnail(
+        entity,
+        const ThumbnailSize.square(512),
+        quality,
+      );
+    }
     return bytes ?? const [];
+  }
+
+  static Future<List<int>?> _thumbnail(
+    AssetEntity entity,
+    ThumbnailSize size,
+    int quality,
+  ) async {
+    try {
+      return await entity.thumbnailDataWithSize(
+        size,
+        format: ThumbnailFormat.jpeg,
+        quality: quality,
+      );
+    } on Object {
+      return null;
+    }
   }
 }

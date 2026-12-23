@@ -315,6 +315,8 @@ class _VideoPageState extends ConsumerState<_VideoPage> {
           asset: widget.asset,
           size: AssetImageSize.preview,
           fit: BoxFit.contain,
+          // A video with no picture is a black page, like any player.
+          fallback: const ColoredBox(color: Colors.black),
         ),
         Center(
           child: IconButton.filled(

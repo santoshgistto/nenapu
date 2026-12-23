@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/app.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
+import 'package:nenapu/src/library/asset_picture.dart';
 import 'package:nenapu/src/router.dart';
 import 'package:pocketbase/pocketbase.dart';
 
@@ -31,6 +32,9 @@ Future<ProviderContainer> _pump(WidgetTester t, {bool signedIn = false}) async {
   final container = ProviderContainer(
     overrides: [
       if (signedIn) authControllerProvider.overrideWith(_SignedInAuth.new),
+      assetImageBuilderProvider.overrideWithValue(
+        (client, asset, size, token) => AssetImageProvider(client, asset, size),
+      ),
     ],
   );
   addTearDown(container.dispose);
