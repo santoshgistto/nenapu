@@ -2,6 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import 'asset.dart';
 import 'asset_repository.dart';
+import 'timeline.dart';
 
 class TimelineState {
   const TimelineState({required this.assets, required this.hasMore});
@@ -47,10 +48,36 @@ class TimelineController extends AsyncNotifier<TimelineState> {
   Future<void> _nextPage(TimelineState current) async {
     final page = await ref.read(assetRepositoryProvider).list(page: _page + 1);
     _page++;
+    // Photos may have been added or removed while the page was loading.
+    current = state.value ?? current;
+    // Photos added since the first page shift the later ones along, so a
+    // page can start with some that are already here.
+    final known = {for (final asset in current.assets) asset.id};
     state = AsyncData(
       TimelineState(
-        assets: [...current.assets, ...page.items],
+        assets: [
+          ...current.assets,
+          for (final asset in page.items)
+            if (!known.contains(asset.id)) asset,
+        ],
         hasMore: page.hasMore,
+      ),
+    );
+  }
+
+  /// Adds a photo that was just stored on the server, in its place,
+  /// without reloading. One that belongs after everything loaded so far
+  /// is left for the page that will bring it.
+  void insert(Asset asset) {
+    final current = state.value;
+    if (current == null || current.assets.any((a) => a.id == asset.id)) return;
+    final at = current.assets.indexWhere((a) => newestFirst(asset, a) <= 0);
+    if (at < 0 && current.hasMore) return;
+    state = AsyncData(
+      TimelineState(
+        assets: [...current.assets]
+          ..insert(at < 0 ? current.assets.length : at, asset),
+        hasMore: current.hasMore,
       ),
     );
   }

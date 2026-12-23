@@ -96,6 +96,8 @@ Santosh is the first user. It is built as a general product from day one, so it 
 
 **Accounts.** Public sign-up is closed. An admin creates each account in the PocketBase dashboard.
 
+**App code.** Two parts of the app are Flutter packages of their own, in `app/packages/`: `nenapu_ai` (on-device AI, section 6) and `nenapu_media` (the phone's gallery, previews, video playback and the photo editor). Neither knows anything about the server, accounts or backup.
+
 ## 5. Data model (PocketBase collections)
 
 Built:
@@ -156,7 +158,10 @@ One Flutter codebase, app identifier `com.santosh.nenapu`. Android 10 or newer; 
 | Desktop: macOS first (Windows and Linux later) | Folder upload | Yes, same models, faster than phones | Yes |
 | Web | Manual upload (not built yet) | No | No (dates, places, people, albums only) |
 
-Editor: `pro_image_editor` (BSD 3-Clause; supports all six Flutter platforms). Edits are saved as a new asset; the original is never overwritten.
+**Photo editor (built, Android and iOS).** Opened from the viewer: crop and rotate, light and colour, filters, draw, text. Built on `pro_image_editor` (BSD 3-Clause, pinned to an exact version).
+- Saving makes a new full-size JPEG with the original's date and place, which sits next to the original in the timeline. The original is never overwritten.
+- When the original is still in this phone's gallery, the copy is added there too (`Pictures/Nenapu`). When it is only on the server, the copy goes to the server only.
+- The app adds photos to the phone's gallery but never changes or deletes one.
 
 ## 8. Build order
 
@@ -165,7 +170,7 @@ Editor: `pro_image_editor` (BSD 3-Clause; supports all six Flutter platforms). E
 3. **Web gallery.** *Browse, viewer and albums are built and served by the binary. Upload from the browser is not built.*
 4. **Mobile indexing:** ONNX Runtime, the models, vector upload, catch-up indexing from previews. *Image indexing with SigLIP 2 is built and has run on an Android phone. Face models are not built.*
 5. **Server smarts:** search, people, memories, highlights, cleanup. *Search is built. The rest is not.*
-6. **Slideshow and editor.**
+6. **Slideshow and editor.** *The photo editor is built, not yet run on a phone. The slideshow is not.*
 7. **macOS desktop app:** gallery, folder upload, indexing.
 8. **Later:** shared spaces UI, folder import, S3, Windows and Linux desktop, auto-edit.
 

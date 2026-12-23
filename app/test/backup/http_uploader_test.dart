@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -219,5 +220,50 @@ void main() {
     final result = await uploader(() async => json(200, {'id': 'r'}))
         .upload(job());
     expect(result, isA<UploadRejected>());
+  });
+
+  group('with a stall limit', () {
+    HttpUploader limited(
+      Future<http.StreamedResponse> Function(http.ByteStream body) answer,
+    ) => HttpUploader(
+      NenapuClient(
+        'http://192.168.1.20:8090',
+        httpClientFactory: () =>
+            MockClient.streaming((request, body) => answer(body)),
+      ),
+      stallLimit: const Duration(milliseconds: 200),
+    );
+
+    test('a server that stops answering can be tried again', () async {
+      final result = await limited(
+        (body) => Completer<http.StreamedResponse>().future,
+      ).upload(job());
+      expect(result, isA<UploadRetryable>());
+    });
+
+    test('an answer that stops half way can be tried again', () async {
+      final result = await limited((body) async {
+        await body.drain<void>();
+        return http.StreamedResponse(StreamController<List<int>>().stream, 200);
+      }).upload(job());
+      expect(result, isA<UploadRetryable>());
+    });
+
+    test('a slow upload that keeps moving is not cut off', () async {
+      // Sent in 64 KB pieces.
+      original.writeAsBytesSync(List.filled(12 * 64 * 1024, 7));
+      final watch = Stopwatch()..start();
+      final result = await limited((body) async {
+        await for (final _ in body) {
+          await Future<void>.delayed(const Duration(milliseconds: 40));
+        }
+        return http.StreamedResponse(
+          Stream.value(utf8.encode('{"id":"new1"}')),
+          200,
+        );
+      }).upload(job());
+      expect(watch.elapsedMilliseconds, greaterThan(300));
+      expect(result, isA<UploadCreated>());
+    });
   });
 }

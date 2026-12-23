@@ -6,10 +6,10 @@
 library;
 
 export 'src/asset_kind.dart' show AssetKind;
-export 'src/editor/can_edit.dart' show canEditPhoto;
 export 'src/editor/photo_details.dart' show withPhotoDetails;
 export 'src/editor/photo_editor_screen.dart'
     show PhotoEditorScreen, SaveEditedPhoto;
+export 'src/editor/photo_for_editing.dart' show photoForEditing;
 export 'src/editor/photo_preview.dart' show PhotoPreview, previewOfPhoto;
 export 'src/gallery/gallery_platform.dart' show createLocalLibrary;
 export 'src/gallery/local_library.dart'

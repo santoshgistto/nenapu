@@ -41,6 +41,13 @@ final uploaderFactoryProvider = Provider<Uploader Function(NenapuClient)>(
   (ref) => HttpUploader.new,
 );
 
+/// Builds the uploader for an edit, which somebody is waiting for: it
+/// gives up when the connection has gone quiet.
+final editUploaderFactoryProvider = Provider<Uploader Function(NenapuClient)>(
+  (ref) =>
+      (client) => HttpUploader(client, stallLimit: const Duration(seconds: 60)),
+);
+
 /// Whether the phone is on Wi-Fi (or wired), as opposed to mobile data.
 final networkControllerProvider = NotifierProvider<NetworkController, bool>(
   NetworkController.new,

@@ -1,8 +1,8 @@
 # Nenapu: status
 
-As of 2026-12-23, after PR #84. The design is in [design.md](design.md).
+As of 2026-12-23, after the photo editor (issue #93). The design is in [design.md](design.md).
 
-The build plans are in [plans/](plans/). Three are finished (foundation, mobile app, AI indexing) and kept as history; where they differ from this page, this page and the code are right. The media package and photo editor plan is not built yet.
+The build plans are in [plans/](plans/). All four are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The last one still needs its check on a phone.
 
 ## What works
 
@@ -16,6 +16,7 @@ The build plans are in [plans/](plans/). Three are finished (foundation, mobile 
 **App** (Flutter 3.50.4, `com.santosh.nenapu`, Android 10+, iOS 16+)
 - Sign-in by server address, with https-then-http fallback for home-network addresses.
 - Timeline, viewer (photos and videos), albums.
+- Photo editor (Edit in the viewer, not on web): crop and rotate, light and colour, filters, draw, text. Saves a new full-size JPEG to Nenapu, and to the phone's gallery when the original is on the phone.
 - Backup of the phone gallery: SHA-256 check, preview creation, upload, retry with backoff, Wi-Fi only option, count of items waiting (shown on the Backup tab and as a badge).
 - Background backup on Android through WorkManager.
 - Search index (Backup tab switch, off by default): indexes photos on the phone with SigLIP 2 while the app is open.
@@ -24,13 +25,15 @@ The build plans are in [plans/](plans/). Three are finished (foundation, mobile 
 
 **AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding.
 
+**Media package** (`app/packages/nenapu_media`): gallery access, previews, video playback, photo editor.
+
 ## How each part was checked
 
 | Part | Checked how |
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 282 Flutter tests and 30 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests and search |
+| App logic | 313 Flutter tests and 56 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 
@@ -39,6 +42,7 @@ The build plans are in [plans/](plans/). Three are finished (foundation, mobile 
 - Search quality on a real library, and whether the order of results is good.
 - Indexing speed on a phone, and battery and heat while it runs.
 - Background backup actually being started by Android while the app is closed (issue #51).
+- The photo editor on a phone: the five tools, saving to the gallery, HEIC photos, and memory use with the largest photos.
 - Anything on iOS.
 - The arm64 and macOS binaries with the web gallery inside (they build; nobody has run them).
 - The release-on-tag workflow.
@@ -62,6 +66,7 @@ The build plans are in [plans/](plans/). Three are finished (foundation, mobile 
 | Vector uploads wait for Wi-Fi | Off Wi-Fi, photos on the phone are still indexed and their 4 KB vectors uploaded; model and picture downloads wait | Avoids a local queue of vectors |
 | Phone test picks the image model file | Half precision used without the measurements | Indexing and search ran on the phone; full precision gives the same vectors if a switch is ever needed |
 | Web session in secure storage | Browser local storage on web | Secure storage fails on a plain http address |
+| Editor draws the photo again after each change (its default) | Drawn once, on Save | Saves memory with large photos |
 
 Other choices made while building: Riverpod 3 and go_router for app structure; uploads run two at a time; a failed item is retried after 1, 5 and 30 minutes, then every 2 hours, up to 8 attempts; the search model is freed when the search screen closes.
 
@@ -75,6 +80,11 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 - Uploads do not resume part-way; an interrupted file starts again.
 - No repair pass for items that reached the server without a preview.
 - Background uploads show no notification.
+- Edited photos keep the date and place but no other camera details, and are saved in standard colour (sRGB) and at most 8192 pixels a side.
+- An edit cannot be reopened to change it, is not linked to its original, and is not added to the original's albums.
+- If the session ends while the editor is open, the app goes to sign-in and unsaved edits are lost.
+- On Android, a backup scan at the exact moment an edited photo is written to the gallery could read half a file. Not seen, only possible in theory.
+- If an upload fails and the photo is edited further before saving again, the phone gets a second copy.
 - Shared spaces have a data model but no screens.
 
 ## Working pattern

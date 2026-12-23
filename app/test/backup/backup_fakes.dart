@@ -87,6 +87,9 @@ class FakeLibrary implements LocalLibrary {
       final dir = await Directory.systemTemp.createTemp('nenapu-fake');
       return File('${dir.path}/$localId.jpg')..writeAsBytesSync(photo);
     }
+    if (!entries.containsKey(localId)) {
+      throw const OriginalUnavailable('Not on this phone.');
+    }
     final file = File('${Directory.systemTemp.path}/nenapu-fake-$localId');
     if (!file.existsSync()) file.writeAsStringSync('bytes of $localId');
     return file;
@@ -104,8 +107,19 @@ class FakeUploader implements Uploader {
   final uploaded = <String>[];
   final rejected = <String, String>{};
 
+  /// Every job received, and the bytes of its original at that moment.
+  final jobs = <UploadJob>[];
+  final originals = <List<int>>[];
+
+  /// When set, decides how each upload ends.
+  UploadResult Function(UploadJob job)? answer;
+
   @override
   Future<UploadResult> upload(UploadJob job) async {
+    jobs.add(job);
+    originals.add(await job.original.readAsBytes());
+    final custom = answer;
+    if (custom != null) return custom(job);
     final reason = rejected[job.localId];
     if (reason != null) return UploadRejected(reason);
     uploaded.add(job.localId);
@@ -149,6 +163,7 @@ List<Override> backupOverrides({
   backupSupportedProvider.overrideWithValue(supported),
   localLibraryProvider.overrideWithValue(library),
   uploaderFactoryProvider.overrideWithValue((client) => uploader),
+  editUploaderFactoryProvider.overrideWithValue((client) => uploader),
   backupStoreProvider.overrideWith((ref) async => store),
   networkControllerProvider.overrideWith(() => FakeNetwork(onWifi)),
 ];

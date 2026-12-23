@@ -1,3 +1,6 @@
+import 'dart:io';
+import 'dart:typed_data';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -5,6 +8,10 @@ import 'package:nenapu_media/nenapu_media.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
+import '../backup/backup_controller.dart';
+import '../backup/backup_store.dart';
+import '../editing/edit_saver.dart';
+import '../editing/edit_source.dart';
 import '../library/asset.dart';
 import '../library/asset_picture.dart';
 import '../library/asset_repository.dart';
@@ -20,6 +27,29 @@ final videoPlayerBuilderProvider = Provider<VideoPlayerBuilder>(
   (ref) =>
       (context, url) => NetworkVideo(url: url),
 );
+
+/// Builds the screen that edits a photo. Swapped in tests, where drawing
+/// a real edit takes too long.
+typedef PhotoEditorBuilder = Widget Function(
+  BuildContext context,
+  Uint8List photo,
+  SaveEditedPhoto onSave,
+);
+
+final photoEditorBuilderProvider = Provider<PhotoEditorBuilder>(
+  (ref) =>
+      (context, photo, onSave) =>
+          PhotoEditorScreen(photo: photo, onSave: onSave),
+);
+
+/// Tells the user where an edit went.
+@visibleForTesting
+String savedMessage({required bool toPhone, required bool phoneCopyFailed}) {
+  if (phoneCopyFailed) {
+    return "Saved to Nenapu. Couldn't save a copy to this phone.";
+  }
+  return toPhone ? 'Saved to Nenapu and this phone.' : 'Saved to Nenapu.';
+}
 
 const _zoomedScale = 2.5;
 
@@ -39,6 +69,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   PageController? _pages;
   int _index = 0;
   bool _zoomed = false;
+
+  /// Whether a photo is being fetched for the editor.
+  bool _opening = false;
 
   @override
   void initState() {
@@ -117,6 +150,113 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     if (mounted) _close();
   }
 
+  void _say(String message) => ScaffoldMessenger.of(context)
+    ..hideCurrentSnackBar()
+    ..showSnackBar(SnackBar(content: Text(message)));
+
+  Future<void> _edit(Asset asset) async {
+    final client = ref.read(nenapuClientProvider);
+    final auth = ref.read(authControllerProvider);
+    if (_opening || client == null || auth is! SignedIn) return;
+
+    final library = ref.read(localLibraryProvider);
+    final EditSource source;
+    final Uint8List? photo;
+    final BackupStore store;
+    setState(() => _opening = true);
+    try {
+      store = await ref.read(backupStoreProvider.future);
+      source = await loadEditSource(
+        asset: asset,
+        client: client,
+        store: store,
+        library: library,
+      );
+      photo = await photoForEditing(source.bytes);
+    } on Object {
+      if (mounted) _say("Couldn't open this photo. Try again.");
+      return;
+    } finally {
+      if (mounted) setState(() => _opening = false);
+    }
+    // The user may have gone back or swiped on in the meantime.
+    if (!mounted ||
+        ModalRoute.of(context)?.isCurrent == false ||
+        _assets?[_index].id != asset.id) {
+      return;
+    }
+    if (photo == null) {
+      _say("This photo can't be edited here.");
+      return;
+    }
+    final Uint8List ready = photo;
+
+    final saver = EditSaver(
+      uploader: ref.read(editUploaderFactoryProvider)(client),
+      ownerId: auth.userId,
+      library: library,
+      store: store,
+      exists: client.exists,
+      workDir: Directory.systemTemp,
+    );
+    EditSaved? saved;
+    Future<String?> save(Uint8List jpeg) async {
+      final outcome = await saver.save(
+        asset: asset,
+        jpeg: jpeg,
+        toPhone: source.onThisPhone,
+      );
+      switch (outcome) {
+        case EditSaved():
+          saved = outcome;
+          return null;
+        case EditNotSaved(:final message):
+          return message;
+      }
+    }
+
+    final editor = ref.read(photoEditorBuilderProvider);
+    await Navigator.of(context).push<bool>(
+      MaterialPageRoute(
+        fullscreenDialog: true,
+        builder: (context) => editor(context, ready, save),
+      ),
+    );
+    final result = saved;
+    if (result == null || !mounted) return;
+    _say(
+      savedMessage(
+        toPhone: source.onThisPhone,
+        phoneCopyFailed: result.phoneCopyFailed,
+      ),
+    );
+    await _showEdited(result.remoteId, original: asset);
+  }
+
+  /// Puts the new photo in the timeline and in front of the user, just
+  /// before its original.
+  Future<void> _showEdited(String? id, {required Asset original}) async {
+    final timeline = ref.read(timelineControllerProvider.notifier);
+    final Asset edited;
+    try {
+      if (id == null) throw const FileUnavailable(404);
+      edited = await ref.read(assetRepositoryProvider).get(id);
+    } on Object {
+      // It is saved; only showing it did not work.
+      await timeline.refresh();
+      return;
+    }
+    if (!mounted) return;
+    timeline.insert(edited);
+    final assets = [...?_assets];
+    final at = assets.indexWhere((a) => a.id == original.id);
+    if (at < 0) return;
+    setState(() {
+      _assets = assets..insert(at, edited);
+      _zoomed = false;
+    });
+  }
+
   void _showDetails(Asset asset) {
     showModalBottomSheet<void>(
       context: context,
@@ -130,6 +270,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final assets = _assets;
     final client = ref.watch(nenapuClientProvider);
     final current = assets == null ? null : assets[_index];
+    // Phones only, like backup: a browser has no way to upload yet.
+    final canEdit = ref.watch(backupSupportedProvider);
 
     return Scaffold(
       backgroundColor: Colors.black,
@@ -144,6 +286,20 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
         ),
         actions: [
           if (current != null) ...[
+            if (current.kind == AssetKind.photo && canEdit)
+              _opening
+                  ? const Padding(
+                      padding: EdgeInsets.all(14),
+                      child: SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      ),
+                    )
+                  : IconButton(
+                      tooltip: 'Edit',
+                      icon: const Icon(Icons.edit_outlined),
+                      onPressed: () => _edit(current),
+                    ),
             IconButton(
               tooltip: 'Details',
               icon: const Icon(Icons.info_outline),
