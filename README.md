@@ -6,11 +6,13 @@ This repository contains the server (accounts, a private space per account, phot
 
 ## Download
 
-Every change to the server is built automatically. To get the latest binaries without installing Go:
+Binaries are built on request, to keep GitHub Actions usage low. To get them without installing Go:
 
 1. Open the repository's **Actions** tab and choose the **Server** workflow.
-2. Open the newest run with a green tick.
-3. Under **Artifacts**, download `nenapu-binaries` and unzip it.
+2. Click **Run workflow** on `main` and wait for the green tick.
+3. Open that run and, under **Artifacts**, download `nenapu-binaries` and unzip it.
+
+The Android app works the same way: run the **App** workflow by hand and download `nenapu-android`.
 
 Tagged versions are also published under **Releases**, where each binary downloads directly.
 
