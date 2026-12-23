@@ -182,11 +182,15 @@ class SentencePieceBpe {
 /// The ids to give the SigLIP 2 text model for a typed [query]: the
 /// text is lowercased, cut to 63 ids, ended with the end id (1) and
 /// padded with 0 to exactly 64.
-List<int> siglipInput(SentencePieceBpe tokenizer, String query) {
+Int64List siglipInput(SentencePieceBpe tokenizer, String query) {
   const length = 64;
   final ids = tokenizer.encode(query.toLowerCase());
   final cut = ids.length > length - 1 ? ids.sublist(0, length - 1) : ids;
-  return [...cut, 1, ...List.filled(length - 1 - cut.length, 0)];
+  return Int64List.fromList([
+    ...cut,
+    1,
+    ...List.filled(length - 1 - cut.length, 0),
+  ]);
 }
 
 /// Decodes UTF-8 without dropping byte-order marks. Dart's own decoder

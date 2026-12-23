@@ -1,5 +1,6 @@
 import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nenapu_ai/nenapu_ai.dart';
@@ -69,7 +70,7 @@ void main() {
   group('siglipInput', () {
     test('lowercases, ends with the end id and pads with 0 to 64', () {
       final input = siglipInput(tokenizer, 'A Cat');
-      expect(input, isA<List<int>>());
+      expect(input, isA<Int64List>());
       expect(input.length, 64);
       expect(input.sublist(0, 3), [235250, 4401, 1]);
       expect(input.sublist(3).every((id) => id == 0), isTrue);
