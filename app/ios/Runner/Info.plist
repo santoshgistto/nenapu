@@ -73,6 +73,8 @@
 	</dict>
 	<key>NSLocalNetworkUsageDescription</key>
 	<string>Nenapu connects to your photo server on your home network.</string>
+	<key>NSPhotoLibraryAddUsageDescription</key>
+	<string>Nenapu saves photos you edit to your gallery.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>Nenapu backs up your photos and videos to your own server.</string>
 </dict>

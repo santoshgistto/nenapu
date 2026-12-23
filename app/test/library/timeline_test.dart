@@ -18,9 +18,16 @@ Asset _asset(
   String takenAt, {
   String kind = 'photo',
   double duration = 0,
+  String created = '2026-12-21 08:00:00.000Z',
 }) => Asset.fromRecord(
   RecordModel.fromJson(
-    FakeServer.assetJson(id, takenAt: takenAt, kind: kind, duration: duration),
+    FakeServer.assetJson(
+      id,
+      takenAt: takenAt,
+      created: created,
+      kind: kind,
+      duration: duration,
+    ),
   ),
 );
 
@@ -68,8 +75,95 @@ Future<ProviderContainer> _pumpApp(WidgetTester t, FakeServer server) async {
 }
 
 void main() {
+  group('insert', () {
+    Future<TimelineController> loaded(ProviderContainer container) async {
+      await container.read(timelineControllerProvider.future);
+      return container.read(timelineControllerProvider.notifier);
+    }
+
+    List<String> ids(ProviderContainer container) => [
+      for (final a
+          in container.read(timelineControllerProvider).requireValue.assets)
+        a.id,
+    ];
+
+    FakeServer server({int count = 3}) => FakeServer()
+      ..assets.addAll([
+        for (var i = 0; i < count; i++)
+          FakeServer.assetJson(
+            'p$i',
+            takenAt: DateTime.utc(
+              2026,
+              12,
+              20,
+            ).subtract(Duration(hours: i)).toIso8601String(),
+          ),
+      ]);
+
+    test('puts an edited copy directly before its original', () async {
+      final container = _container(server());
+      final timeline = await loaded(container);
+      timeline.insert(
+        _asset(
+          'edit',
+          DateTime.utc(2026, 12, 19, 23).toIso8601String(),
+          created: '2026-12-23 08:00:00.000Z',
+        ),
+      );
+      expect(ids(container), ['p0', 'edit', 'p1', 'p2']);
+    });
+
+    test(
+      'adds the oldest photo at the end when everything is loaded',
+      () async {
+        final container = _container(server());
+        (await loaded(container)).insert(_asset('old', '2001-01-01 00:00:00Z'));
+        expect(ids(container).last, 'old');
+      },
+    );
+
+    test('leaves out a photo that a later page will bring', () async {
+      final container = _container(server(count: 201));
+      (await loaded(container)).insert(_asset('old', '2001-01-01 00:00:00Z'));
+      expect(ids(container), isNot(contains('old')));
+    });
+
+    test('the next page brings nothing twice', () async {
+      final fake = server(count: 201);
+      final container = _container(fake);
+      final timeline = await loaded(container);
+      final edit = FakeServer.assetJson(
+        'edit',
+        takenAt: DateTime.utc(2026, 12, 20).toIso8601String(),
+        created: '2026-12-23 08:00:00.000Z',
+      );
+      fake.assets.insert(0, edit);
+      timeline.insert(Asset.fromRecord(RecordModel.fromJson(edit)));
+      await timeline.loadMore();
+
+      expect(ids(container), hasLength(202));
+      expect(ids(container).toSet(), hasLength(202));
+    });
+  });
+
   group('groupByDay', () {
     DateTime same(DateTime d) => d;
+
+    test('photos of the same moment: the latest upload comes first', () {
+      // Enough of them that an unstable sort would mix them up.
+      final assets = [
+        for (var i = 0; i < 60; i++)
+          _asset(
+            'a$i',
+            '2026-12-20 09:00:00.000Z',
+            created: DateTime.utc(2026, 12, 21, 0, i).toIso8601String(),
+          ),
+      ]..shuffle();
+      final section = groupByDay(assets, toLocal: same).single;
+      expect(section.assets.map((a) => a.id), [
+        for (var i = 59; i >= 0; i--) 'a$i',
+      ]);
+    });
 
     test(
       'groups by day, newest day first, newest asset first within a day',

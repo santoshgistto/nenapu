@@ -11,6 +11,13 @@ class TimelineSection {
   final List<Asset> assets;
 }
 
+/// The timeline's order: newest first, and for photos of the same
+/// moment (an edit and its original) the latest upload first.
+int newestFirst(Asset a, Asset b) {
+  final byDate = b.sortDate.compareTo(a.sortDate);
+  return byDate != 0 ? byDate : b.created.compareTo(a.created);
+}
+
 /// Groups [assets] into calendar days, newest day first and newest asset
 /// first within each day.
 ///
@@ -21,7 +28,7 @@ List<TimelineSection> groupByDay(
   DateTime Function(DateTime)? toLocal,
 }) {
   final convert = toLocal ?? (DateTime d) => d.toLocal();
-  final sorted = [...assets]..sort((a, b) => b.sortDate.compareTo(a.sortDate));
+  final sorted = [...assets]..sort(newestFirst);
 
   final sections = <TimelineSection>[];
   for (final asset in sorted) {
