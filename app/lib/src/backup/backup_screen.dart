@@ -236,6 +236,24 @@ class _Progress extends StatelessWidget {
               Expanded(child: Text(label)),
             ],
           ),
+          if (status.waiting > 0) ...[
+            const SizedBox(height: 12),
+            Row(
+              children: [
+                Icon(
+                  Icons.hourglass_empty,
+                  size: 18,
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Text(
+                    '${withThousands(status.waiting)} waiting to back up',
+                  ),
+                ),
+              ],
+            ),
+          ],
           if (status.permission == LocalPermission.limited) ...[
             const SizedBox(height: 12),
             Row(
