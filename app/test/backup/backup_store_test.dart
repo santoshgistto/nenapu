@@ -179,6 +179,51 @@ void _contract(String name, BackupStore Function() create) {
       );
     });
 
+    test('only one owner holds the run lock at a time', () async {
+      expect(await store.tryLock('app', t0), isTrue);
+      expect(await store.tryLock('background', t0), isFalse);
+
+      await store.unlock('app');
+      expect(await store.tryLock('background', t0), isTrue);
+    });
+
+    test('the lock holder can renew it', () async {
+      expect(await store.tryLock('app', t0), isTrue);
+      expect(
+        await store.tryLock('app', t0.add(const Duration(seconds: 30))),
+        isTrue,
+      );
+      expect(
+        await store.tryLock('background', t0.add(const Duration(minutes: 2))),
+        isFalse,
+        reason: 'renewed at 30s, so still held at 2 minutes',
+      );
+    });
+
+    test('a lock that was never released expires', () async {
+      expect(await store.tryLock('crashed', t0), isTrue);
+      expect(
+        await store.tryLock(
+          'app',
+          t0.add(const Duration(minutes: 1, seconds: 59)),
+        ),
+        isFalse,
+      );
+      expect(
+        await store.tryLock(
+          'app',
+          t0.add(const Duration(minutes: 2, seconds: 1)),
+        ),
+        isTrue,
+      );
+    });
+
+    test('unlocking somebody else\'s lock does nothing', () async {
+      expect(await store.tryLock('app', t0), isTrue);
+      await store.unlock('background');
+      expect(await store.tryLock('background', t0), isFalse);
+    });
+
     test('handles thousands of items', () async {
       final ids = [for (var i = 0; i < 5000; i++) 'item$i'];
       expect(await store.addPending(ids), 5000);
@@ -191,6 +236,28 @@ void _contract(String name, BackupStore Function() create) {
 void main() {
   _contract('MemoryBackupStore', MemoryBackupStore.new);
   _contract('SqliteBackupStore', SqliteBackupStore.inMemory);
+
+  test('two connections to the same file share the run lock', () async {
+    final dir = await Directory.systemTemp.createTemp('nenapu');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/backup.db';
+    final app = SqliteBackupStore.open(path);
+    final background = SqliteBackupStore.open(path);
+    addTearDown(app.close);
+    addTearDown(background.close);
+    final now = DateTime.utc(2026, 12, 23);
+
+    expect(await app.tryLock('app', now), isTrue);
+    expect(await background.tryLock('background', now), isFalse);
+    await app.addPending(['a']);
+    expect(
+      (await background.get('a')),
+      isNotNull,
+      reason: 'both see the same queue',
+    );
+    await app.unlock('app');
+    expect(await background.tryLock('background', now), isTrue);
+  });
 
   test('SqliteBackupStore keeps its data across reopening', () async {
     final dir = await Directory.systemTemp.createTemp('nenapu');

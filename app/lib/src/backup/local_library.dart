@@ -62,6 +62,10 @@ abstract class LocalLibrary {
   /// reports what the app may see.
   Future<LocalPermission> permission();
 
+  /// Reports what the app may see without ever asking. For background
+  /// work, which must not put a prompt on the screen.
+  Future<LocalPermission> currentPermission();
+
   /// Opens the phone's settings page for this app, where photo access
   /// can be changed.
   Future<void> openSettings();

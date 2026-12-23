@@ -54,6 +54,13 @@ class PhotoManagerLibrary implements LocalLibrary {
       permissionFromState(await PhotoManager.requestPermissionExtend());
 
   @override
+  Future<LocalPermission> currentPermission() async => permissionFromState(
+    await PhotoManager.getPermissionState(
+      requestOption: const PermissionRequestOption(),
+    ),
+  );
+
+  @override
   Future<void> openSettings() => PhotoManager.openSetting();
 
   @override

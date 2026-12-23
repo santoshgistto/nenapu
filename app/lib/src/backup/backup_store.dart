@@ -124,8 +124,22 @@ abstract class BackupStore {
   /// The earliest time after [now] at which a waiting item comes due.
   Future<DateTime?> nextAttemptAfter(DateTime now);
 
+  /// Claims the right to work through the queue, so the app and the
+  /// background task never send the same item at the same moment.
+  ///
+  /// Returns false while another [owner] holds a lock that has not
+  /// expired. The holder calls this again to renew it; a lock that is
+  /// never released (a crash, a kill) expires after [lockLifetime].
+  Future<bool> tryLock(String owner, DateTime now);
+
+  /// Gives the lock up, if [owner] holds it.
+  Future<void> unlock(String owner);
+
   Future<void> close();
 }
+
+/// How long a run lock lasts without being renewed.
+const lockLifetime = Duration(minutes: 2);
 
 bool _isSettled(BackupState state) =>
     state == BackupState.done || state == BackupState.skipped;
@@ -134,6 +148,22 @@ bool _isSettled(BackupState state) =>
 /// database.
 class MemoryBackupStore implements BackupStore {
   final _items = <String, BackupItem>{};
+  String? _lockOwner;
+  DateTime? _lockExpires;
+
+  @override
+  Future<bool> tryLock(String owner, DateTime now) async {
+    final held = _lockOwner != null && _lockExpires!.isAfter(now);
+    if (held && _lockOwner != owner) return false;
+    _lockOwner = owner;
+    _lockExpires = now.add(lockLifetime);
+    return true;
+  }
+
+  @override
+  Future<void> unlock(String owner) async {
+    if (_lockOwner == owner) _lockOwner = null;
+  }
 
   @override
   Future<int> addPending(Iterable<String> localIds) async {

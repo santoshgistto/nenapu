@@ -7,6 +7,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../library/timeline_controller.dart';
+import 'background_scheduler.dart';
 import 'backup_engine.dart';
 import 'backup_platform.dart' as platform;
 import 'backup_settings.dart';
@@ -29,6 +30,11 @@ final backupStoreProvider = FutureProvider<BackupStore>((ref) async {
   ref.onDispose(store.close);
   return store;
 });
+
+/// Arranges backup while the app is closed.
+final backgroundSchedulerProvider = Provider<BackgroundScheduler>(
+  (ref) => platform.createBackgroundScheduler(),
+);
 
 /// Builds the uploader for a signed-in client.
 final uploaderFactoryProvider = Provider<Uploader Function(NenapuClient)>(
@@ -146,6 +152,10 @@ class BackupController extends Notifier<BackupStatus> {
   Timer? _retryTimer;
   Future<void> _queue = Future.value();
 
+  /// What was last asked of the background scheduler, so it is only
+  /// asked again when the answer changes.
+  String? _scheduled;
+
   @override
   BackupStatus build() {
     if (!ref.watch(backupSupportedProvider)) {
@@ -200,14 +210,19 @@ class BackupController extends Notifier<BackupStatus> {
     if (!ref.mounted) return;
     await _refresh(store);
 
+    final client = ref.read(nenapuClientProvider);
+    final auth = ref.read(authControllerProvider);
+    final signedIn = client != null && auth is SignedIn;
+    await _scheduleBackground(
+      settings.enabled && signedIn ? settings.wifiOnly : null,
+    );
+
     if (!settings.enabled) {
       _engine?.pause();
       state = state.copyWith(phase: BackupPhase.off);
       return;
     }
 
-    final client = ref.read(nenapuClientProvider);
-    final auth = ref.read(authControllerProvider);
     if (client == null || auth is! SignedIn) {
       _engine?.pause();
       state = state.copyWith(phase: BackupPhase.sessionEnded);
@@ -262,9 +277,33 @@ class BackupController extends Notifier<BackupStatus> {
           : BackupPhase.upToDate,
     );
 
+    if (engine.lastRunWasLockedOut && ref.mounted) {
+      // The background task is at work; look again shortly.
+      _retryTimer = Timer(const Duration(seconds: 20), evaluate);
+      return;
+    }
     final next = await store.nextAttemptAfter(DateTime.now());
     if (next != null && ref.mounted) {
       _retryTimer = Timer(next.difference(DateTime.now()), evaluate);
+    }
+  }
+
+  /// Keeps background backup in step: on with the given network rule, or
+  /// off when [wifiOnly] is null.
+  Future<void> _scheduleBackground(bool? wifiOnly) async {
+    final wanted = wifiOnly == null ? 'off' : 'on:$wifiOnly';
+    if (_scheduled == wanted) return;
+    _scheduled = wanted;
+    final scheduler = ref.read(backgroundSchedulerProvider);
+    try {
+      if (wifiOnly == null) {
+        await scheduler.cancel();
+      } else {
+        await scheduler.schedule(unmeteredOnly: wifiOnly);
+      }
+    } on Object {
+      // Backup still works while the app is open; try again next time.
+      _scheduled = null;
     }
   }
 

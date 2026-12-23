@@ -76,6 +76,16 @@ class BackupEngine {
   final bool includeVideos;
   final DateTime Function() _now;
 
+  /// Identifies this engine as a holder of the queue's run lock.
+  final String _owner =
+      'engine-${identityHashCode(Object())}-'
+      '${DateTime.now().microsecondsSinceEpoch}';
+
+  /// Whether the last [run] did nothing because another engine (the app
+  /// or the background task) was already working through the queue.
+  bool get lastRunWasLockedOut => _lockedOut;
+  bool _lockedOut = false;
+
   final _progress = StreamController<BackupProgress>.broadcast();
   final _current = <String>{};
   Future<void>? _running;
@@ -110,14 +120,28 @@ class BackupEngine {
   /// Works through everything that is due now, then returns. Items
   /// waiting to be retried are left for a later call. Calls that overlap
   /// share one pass.
-  Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
+  ///
+  /// With a [budget], no new items are started once that much time has
+  /// passed; what is left waits for the next call.
+  Future<void> run({Duration? budget}) =>
+      _running ??= _run(budget).whenComplete(() => _running = null);
 
-  Future<void> _run() async {
-    await store.resetInterrupted();
-    while (!_paused) {
-      final batch = await store.due(_now(), limit: concurrency);
-      if (batch.isEmpty) break;
-      await Future.wait(batch.map(_process));
+  Future<void> _run(Duration? budget) async {
+    _lockedOut = !await store.tryLock(_owner, _now());
+    if (_lockedOut) return;
+    try {
+      final deadline = budget == null ? null : _now().add(budget);
+      await store.resetInterrupted();
+      while (!_paused) {
+        if (deadline != null && !_now().isBefore(deadline)) break;
+        final batch = await store.due(_now(), limit: concurrency);
+        if (batch.isEmpty) break;
+        await Future.wait(batch.map(_process));
+        // Still working: keep the lock from expiring.
+        await store.tryLock(_owner, _now());
+      }
+    } finally {
+      await store.unlock(_owner);
     }
     await _emit(running: false);
   }

@@ -1,6 +1,7 @@
 import 'dart:io';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:nenapu/src/backup/background_scheduler.dart';
 import 'package:nenapu/src/backup/backup_controller.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/backup/local_library.dart';
@@ -32,6 +33,9 @@ class FakeLibrary implements LocalLibrary {
     permissionRequests++;
     return access;
   }
+
+  @override
+  Future<LocalPermission> currentPermission() async => access;
 
   @override
   Future<void> openSettings() async => settingsOpened++;
@@ -71,6 +75,18 @@ class FakeUploader implements Uploader {
   }
 }
 
+class FakeScheduler implements BackgroundScheduler {
+  /// Every call, as "schedule(unmetered)" / "schedule(any)" / "cancel".
+  final calls = <String>[];
+
+  @override
+  Future<void> schedule({required bool unmeteredOnly}) async =>
+      calls.add(unmeteredOnly ? 'schedule(unmetered)' : 'schedule(any)');
+
+  @override
+  Future<void> cancel() async => calls.add('cancel');
+}
+
 class FakeNetwork extends NetworkController {
   FakeNetwork(this.initial);
 
@@ -89,7 +105,9 @@ List<Override> backupOverrides({
   required BackupStore store,
   bool onWifi = true,
   bool supported = true,
+  FakeScheduler? scheduler,
 }) => [
+  backgroundSchedulerProvider.overrideWithValue(scheduler ?? FakeScheduler()),
   backupSupportedProvider.overrideWithValue(supported),
   localLibraryProvider.overrideWithValue(library),
   uploaderFactoryProvider.overrideWithValue((client) => uploader),
