@@ -1,5 +1,7 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_secure_storage/flutter_secure_storage.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 /// Where the signed-in session is kept between launches.
 abstract class SessionStore {
@@ -25,6 +27,33 @@ class SecureSessionStore implements SessionStore {
   Future<void> clear() => _storage.delete(key: _key);
 }
 
+/// Keeps the session in the browser's local storage.
+///
+/// The keychain store cannot be used in a browser: there it works only
+/// on https or localhost, and a home server is usually opened on a
+/// plain http address.
+class BrowserSessionStore implements SessionStore {
+  const BrowserSessionStore();
+
+  static const _key = 'nenapu.session';
+
+  @override
+  Future<String?> read() async =>
+      (await SharedPreferences.getInstance()).getString(_key);
+
+  @override
+  Future<void> write(String value) async =>
+      (await SharedPreferences.getInstance()).setString(_key, value);
+
+  @override
+  Future<void> clear() async =>
+      (await SharedPreferences.getInstance()).remove(_key);
+}
+
+/// The store for this kind of device.
+SessionStore defaultSessionStore({required bool web}) =>
+    web ? const BrowserSessionStore() : const SecureSessionStore();
+
 /// Keeps the session in memory only. For tests.
 class MemorySessionStore implements SessionStore {
   String? value;
@@ -40,5 +69,5 @@ class MemorySessionStore implements SessionStore {
 }
 
 final sessionStoreProvider = Provider<SessionStore>(
-  (ref) => const SecureSessionStore(),
+  (ref) => defaultSessionStore(web: kIsWeb),
 );
