@@ -10,7 +10,9 @@ environment:
 dependencies:
   flutter:
     sdk: flutter
+  crypto: ^3.0.8
   flutter_onnxruntime: ^1.10.0
+  http: ^1.7.0
   image: ^4.14.0
 
 dev_dependencies:
