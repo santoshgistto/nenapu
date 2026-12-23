@@ -1,0 +1,19 @@
+name: nenapu_ai
+description: "On-device AI for Nenapu: turns pictures and text into vectors."
+version: 0.1.0
+publish_to: none
+
+environment:
+  sdk: ^3.14.0
+  flutter: ">=3.50.0"
+
+dependencies:
+  flutter:
+    sdk: flutter
+  flutter_onnxruntime: ^1.10.0
+  image: ^4.14.0
+
+dev_dependencies:
+  flutter_test:
+    sdk: flutter
+  flutter_lints: ^6.0.0

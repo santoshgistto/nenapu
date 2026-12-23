@@ -1,0 +1,9 @@
+/// On-device AI for Nenapu: turns pictures and text into vectors.
+///
+/// This package knows nothing about Nenapu's server, accounts or
+/// backup. Bytes or text go in, vectors come out.
+library;
+
+export 'src/image_input.dart' show NotAPicture, imageInput, imageInputLength;
+export 'src/image_model.dart' show SiglipImageModel;
+export 'src/vector_math.dart' show cosine, normalized;

@@ -79,6 +79,7 @@ cd server && go test ./...
 server/      Go server (PocketBase embedded as a library)
 scripts/     build scripts
 app/         Flutter app for Android, iOS and web (macOS later)
+app/packages/nenapu_ai/   on-device AI: turns pictures and text into vectors
 ```
 
 ## Built on

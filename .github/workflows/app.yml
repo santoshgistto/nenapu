@@ -40,6 +40,16 @@ jobs:
         run: flutter analyze
       - name: Test
         run: flutter test
+      # The AI code is its own package inside the app folder.
+      - name: Format (nenapu_ai)
+        working-directory: app/packages/nenapu_ai
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze (nenapu_ai)
+        working-directory: app/packages/nenapu_ai
+        run: flutter analyze
+      - name: Test (nenapu_ai)
+        working-directory: app/packages/nenapu_ai
+        run: flutter test
 
   android:
     name: Build Android APK
