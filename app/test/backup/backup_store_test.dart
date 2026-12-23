@@ -40,6 +40,24 @@ void _contract(String name, BackupStore Function() create) {
       expect(item.remoteId, isNull);
     });
 
+    test('localIdForSha finds a backed-up item by its hash', () async {
+      await store.addPending(['a', 'b', 'c']);
+      await store.update(
+        (await store.get('a'))!.copyWith(sha256: 'h1', state: BackupState.done),
+      );
+      await store.update(
+        (await store.get('b'))!
+            .copyWith(sha256: 'h2', state: BackupState.skipped),
+      );
+      // Hashed but not sent yet: the server cannot hold it from here.
+      await store.update((await store.get('c'))!.copyWith(sha256: 'h3'));
+
+      expect(await store.localIdForSha('h1'), 'a');
+      expect(await store.localIdForSha('h2'), 'b');
+      expect(await store.localIdForSha('h3'), isNull);
+      expect(await store.localIdForSha('nope'), isNull);
+    });
+
     test('get returns null for an unknown item', () async {
       expect(await store.get('nope'), isNull);
     });

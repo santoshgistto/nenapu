@@ -34,6 +34,19 @@ class FakeServer {
   final albums = <Map<String, dynamic>>[];
   final albumAssets = <Map<String, dynamic>>[];
 
+  /// Vectors stored through the embeddings collection.
+  final embeddings = <Map<String, dynamic>>[];
+
+  /// Asset ids whose vector the server refuses to store.
+  final rejectVectorFor = <String>{};
+
+  /// Bytes served for the search-index rendition, by asset id. An
+  /// asset without an entry answers 404 for that rendition.
+  final indexThumbs = <String, List<int>>{};
+
+  /// Asset ids whose search-index rendition was requested, in order.
+  final indexThumbRequests = <String>[];
+
   static const personalSpaceId = 'space1234567890';
   int _nextId = 1;
 
@@ -257,6 +270,15 @@ class FakeServer {
       if (token == null || token != _currentFileToken) {
         return _json(404, {'status': 404, 'message': 'Not found.'});
       }
+      if (request.url.queryParameters['thumb'] == '448x448f') {
+        final assetId = request.url.pathSegments[3];
+        indexThumbRequests.add(assetId);
+        final bytes = indexThumbs[assetId];
+        if (bytes == null) {
+          return _json(404, {'status': 404, 'message': 'Not found.'});
+        }
+        return http.Response.bytes(bytes, 200);
+      }
       return http.Response.bytes(fileBytes, 200);
     }
     if (path == '/api/health') {
@@ -295,16 +317,64 @@ class FakeServer {
       _currentFileToken = 'h.$payload.s';
       return _json(200, {'token': _currentFileToken});
     }
+    if (path == '/api/collections/embeddings/records' &&
+        request.method == 'POST') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final asset = _assetById(body['asset'] as String? ?? '');
+      Map<String, dynamic> refusal(String field, String code) => {
+        'status': 400,
+        'message': 'Failed to create record.',
+        'data': {
+          field: {'code': code, 'message': 'Invalid value.'},
+        },
+      };
+      if (asset == null || rejectVectorFor.contains(asset['id'])) {
+        return _json(400, {
+          'status': 400,
+          'message': 'Failed to create record.',
+          'data': <String, dynamic>{},
+        });
+      }
+      if ((body['vector'] as String? ?? '').length != 4096) {
+        return _json(400, refusal('vector', 'validation_invalid_vector'));
+      }
+      if (embeddings.any(
+        (e) => e['asset'] == asset['id'] && e['model_id'] == body['model_id'],
+      )) {
+        return _json(400, refusal('asset', 'validation_not_unique'));
+      }
+      final record = {
+        'id': 'emb${_nextId++}',
+        'collectionId': 'pbc_embeddings',
+        'collectionName': 'embeddings',
+        'asset': asset['id'],
+        'model_id': body['model_id'],
+        'vector': body['vector'],
+        'created': '2026-12-23 11:00:00.000Z',
+      };
+      embeddings.add(record);
+      if (body['model_id'] == 'siglip2-base-p16-224-v1') {
+        asset['index_state'] = 'done';
+      }
+      return _json(200, record);
+    }
     if (path == '/api/collections/assets/records' && request.method == 'GET') {
       final page = int.parse(request.url.queryParameters['page'] ?? '1');
       final perPage = int.parse(request.url.queryParameters['perPage'] ?? '30');
+      final filter = request.url.queryParameters['filter'] ?? '';
+      final state = RegExp('index_state = ["\']([a-z]+)["\']')
+          .firstMatch(filter)
+          ?.group(1);
+      final matching = state == null
+          ? assets
+          : assets.where((a) => a['index_state'] == state).toList();
       final start = (page - 1) * perPage;
-      final items = assets.skip(start).take(perPage).toList();
+      final items = matching.skip(start).take(perPage).toList();
       return _json(200, {
         'page': page,
         'perPage': perPage,
-        'totalItems': assets.length,
-        'totalPages': (assets.length / perPage).ceil(),
+        'totalItems': matching.length,
+        'totalPages': (matching.length / perPage).ceil(),
         'items': items,
       });
     }

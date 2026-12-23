@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'background_scheduler.dart';
 import 'backup_store.dart';
@@ -34,6 +35,10 @@ class _NoLibrary implements LocalLibrary {
 
   @override
   Future<LocalItem?> item(String localId) async => null;
+
+  @override
+  Future<Uint8List?> rendition(String localId, {int longEdge = 448}) async =>
+      null;
 
   @override
   Future<File> original(String localId) =>

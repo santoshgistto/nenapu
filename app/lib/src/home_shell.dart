@@ -3,6 +3,7 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 
 import 'backup/backup_controller.dart';
+import 'indexing/index_controller.dart';
 
 /// The signed-in frame: the current section above a bottom bar with
 /// Photos, Albums and Backup.
@@ -17,6 +18,9 @@ class HomeShell extends ConsumerWidget {
   @override
   Widget build(BuildContext context, WidgetRef ref) {
     final backup = ref.watch(backupControllerProvider);
+    // Keeps indexing going on every tab, without redrawing this frame
+    // for each photo.
+    ref.listen(indexControllerProvider, (_, _) {});
     final waiting = backup.isActive ? backup.waiting : 0;
 
     Widget withWaiting(Widget icon) => Badge(

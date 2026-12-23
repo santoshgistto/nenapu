@@ -1,4 +1,6 @@
+import 'dart:convert';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:nenapu/src/backup/background_scheduler.dart';
@@ -39,6 +41,19 @@ class FakeLibrary implements LocalLibrary {
 
   @override
   Future<void> openSettings() async => settingsOpened++;
+
+  /// When set, [rendition] returns null for every item.
+  bool unreadable = false;
+
+  /// Local ids whose rendition was asked for, in order.
+  final renditionCalls = <String>[];
+
+  @override
+  Future<Uint8List?> rendition(String localId, {int longEdge = 448}) async {
+    renditionCalls.add(localId);
+    if (unreadable || !entries.containsKey(localId)) return null;
+    return Uint8List.fromList(utf8.encode('local:$localId'));
+  }
 
   @override
   Stream<LocalItem> items({DateTime? modifiedAfter}) =>

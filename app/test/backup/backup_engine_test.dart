@@ -1,5 +1,6 @@
 import 'dart:async';
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:crypto/crypto.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -36,6 +37,10 @@ class _Library implements LocalLibrary {
 
   @override
   Future<LocalPermission> permission() async => LocalPermission.granted;
+
+  @override
+  Future<Uint8List?> rendition(String localId, {int longEdge = 448}) async =>
+      null;
 
   @override
   Future<LocalPermission> currentPermission() async => LocalPermission.granted;

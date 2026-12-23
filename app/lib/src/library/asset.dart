@@ -16,6 +16,7 @@ class Asset {
     required this.lon,
     required this.originalFile,
     required this.previewFile,
+    this.sha256 = '',
   });
 
   factory Asset.fromRecord(RecordModel record) {
@@ -37,6 +38,7 @@ class Asset {
       lon: record.getDoubleValue('lon'),
       originalFile: record.getStringValue('original'),
       previewFile: record.getStringValue('preview'),
+      sha256: record.getStringValue('sha256'),
     );
   }
 
@@ -62,6 +64,9 @@ class Asset {
   /// was uploaded.
   final String originalFile;
   final String previewFile;
+
+  /// Lowercase hex SHA-256 of the original file.
+  final String sha256;
 
   /// Where this asset belongs in the timeline.
   DateTime get sortDate => takenAt ?? created;
