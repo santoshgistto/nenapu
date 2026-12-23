@@ -1,0 +1,163 @@
+import 'package:sqlite3/sqlite3.dart';
+
+import 'backup_store.dart';
+
+/// The backup queue in a SQLite file on the phone.
+///
+/// Not available in a browser; import it only from code that runs on a
+/// phone or a desktop.
+class SqliteBackupStore implements BackupStore {
+  SqliteBackupStore._(this._db) {
+    _db.execute('''
+      CREATE TABLE IF NOT EXISTS backup_items (
+        local_id        TEXT PRIMARY KEY,
+        sha256          TEXT,
+        state           TEXT NOT NULL DEFAULT 'pending',
+        attempts        INTEGER NOT NULL DEFAULT 0,
+        next_attempt_at INTEGER,
+        error           TEXT,
+        remote_id       TEXT
+      )
+    ''');
+    _db.execute(
+      'CREATE INDEX IF NOT EXISTS backup_items_state '
+      'ON backup_items (state, next_attempt_at)',
+    );
+  }
+
+  /// Opens (creating if needed) the queue stored at [path].
+  factory SqliteBackupStore.open(String path) =>
+      SqliteBackupStore._(sqlite3.open(path));
+
+  /// A queue that lives only as long as the process. For tests.
+  factory SqliteBackupStore.inMemory() =>
+      SqliteBackupStore._(sqlite3.openInMemory());
+
+  final Database _db;
+
+  static BackupItem _fromRow(Row row) {
+    final next = row['next_attempt_at'] as int?;
+    return BackupItem(
+      localId: row['local_id'] as String,
+      sha256: row['sha256'] as String?,
+      state: BackupState.values.byName(row['state'] as String),
+      attempts: row['attempts'] as int,
+      nextAttemptAt: next == null
+          ? null
+          : DateTime.fromMillisecondsSinceEpoch(next, isUtc: true),
+      error: row['error'] as String?,
+      remoteId: row['remote_id'] as String?,
+    );
+  }
+
+  @override
+  Future<int> addPending(Iterable<String> localIds) async {
+    final before = _count('1 = 1');
+    final insert = _db.prepare(
+      'INSERT OR IGNORE INTO backup_items (local_id) VALUES (?)',
+    );
+    _db.execute('BEGIN');
+    try {
+      for (final id in localIds) {
+        insert.execute([id]);
+      }
+      _db.execute('COMMIT');
+    } on Object {
+      _db.execute('ROLLBACK');
+      rethrow;
+    } finally {
+      insert.close();
+    }
+    return _count('1 = 1') - before;
+  }
+
+  @override
+  Future<BackupItem?> get(String localId) async {
+    final rows = _db.select('SELECT * FROM backup_items WHERE local_id = ?', [
+      localId,
+    ]);
+    return rows.isEmpty ? null : _fromRow(rows.first);
+  }
+
+  @override
+  Future<List<BackupItem>> due(DateTime now, {required int limit}) async {
+    final rows = _db.select(
+      "SELECT * FROM backup_items WHERE state = 'pending' "
+      'AND (next_attempt_at IS NULL OR next_attempt_at <= ?) '
+      'ORDER BY rowid LIMIT ?',
+      [now.millisecondsSinceEpoch, limit],
+    );
+    return rows.map(_fromRow).toList();
+  }
+
+  @override
+  Future<void> update(BackupItem item) async {
+    _db.execute(
+      'UPDATE backup_items SET sha256 = ?, state = ?, attempts = ?, '
+      'next_attempt_at = ?, error = ?, remote_id = ? WHERE local_id = ?',
+      [
+        item.sha256,
+        item.state.name,
+        item.attempts,
+        item.nextAttemptAt?.millisecondsSinceEpoch,
+        item.error,
+        item.remoteId,
+        item.localId,
+      ],
+    );
+  }
+
+  int _count(String where) =>
+      _db
+              .select('SELECT COUNT(*) AS n FROM backup_items WHERE $where')
+              .first['n']
+          as int;
+
+  @override
+  Future<BackupCounts> counts() async => BackupCounts(
+    total: _count('1 = 1'),
+    done: _count("state IN ('done', 'skipped')"),
+    failed: _count("state = 'failed'"),
+  );
+
+  @override
+  Future<List<BackupItem>> failed() async => _db
+      .select(
+        "SELECT * FROM backup_items WHERE state = 'failed' ORDER BY rowid",
+      )
+      .map(_fromRow)
+      .toList();
+
+  @override
+  Future<void> retryFailed() async {
+    _db.execute(
+      "UPDATE backup_items SET state = 'pending', attempts = 0, "
+      "error = NULL, next_attempt_at = NULL WHERE state = 'failed'",
+    );
+  }
+
+  @override
+  Future<void> resetInterrupted() async {
+    _db.execute(
+      "UPDATE backup_items SET state = 'pending' "
+      "WHERE state IN ('hashing', 'uploading')",
+    );
+  }
+
+  @override
+  Future<DateTime?> nextAttemptAfter(DateTime now) async {
+    final value =
+        _db.select(
+              "SELECT MIN(next_attempt_at) AS at FROM backup_items "
+              "WHERE state = 'pending' AND next_attempt_at > ?",
+              [now.millisecondsSinceEpoch],
+            ).first['at']
+            as int?;
+    return value == null
+        ? null
+        : DateTime.fromMillisecondsSinceEpoch(value, isUtc: true);
+  }
+
+  @override
+  Future<void> close() async => _db.close();
+}

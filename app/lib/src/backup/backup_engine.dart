@@ -1,0 +1,275 @@
+import 'dart:async';
+import 'dart:io';
+
+import 'package:crypto/crypto.dart';
+
+import '../api/nenapu_client.dart';
+import '../library/asset.dart';
+import 'backup_store.dart';
+import 'local_library.dart';
+import 'uploader.dart';
+
+/// The SHA-256 of [file] as lowercase hex, read as a stream so a large
+/// video is never held in memory.
+Future<String> hashFile(File file) async =>
+    (await sha256.bind(file.openRead()).first).toString();
+
+/// A snapshot of how the backup is going.
+class BackupProgress {
+  const BackupProgress({
+    required this.total,
+    required this.done,
+    required this.failed,
+    required this.running,
+    required this.current,
+  });
+
+  final int total;
+  final int done;
+  final int failed;
+
+  /// Whether the engine is working through the queue right now.
+  final bool running;
+
+  /// Gallery ids of the items being worked on.
+  final Set<String> current;
+
+  int get remaining => total - done - failed;
+}
+
+/// Works through the backup queue: fingerprint each item, skip what the
+/// server already has, upload the rest, and retry what fails.
+class BackupEngine {
+  BackupEngine({
+    required this.store,
+    required this.library,
+    required this.uploader,
+    required this.exists,
+    required this.ownerId,
+    this.includeVideos = true,
+    DateTime Function()? now,
+  }) : _now = now ?? DateTime.now;
+
+  /// How many items are sent at the same time.
+  static const concurrency = 2;
+
+  /// An item is given up on after this many failed tries.
+  static const maxAttempts = 8;
+
+  /// How long to wait after the first, second and third failure. Later
+  /// failures wait [_laterWait].
+  static const _waits = [
+    Duration(minutes: 1),
+    Duration(minutes: 5),
+    Duration(minutes: 30),
+  ];
+  static const _laterWait = Duration(hours: 2);
+
+  final BackupStore store;
+  final LocalLibrary library;
+  final Uploader uploader;
+
+  /// Asks the server whether the account already holds a file.
+  final Future<ExistsResult> Function(String sha256) exists;
+
+  final String ownerId;
+  final bool includeVideos;
+  final DateTime Function() _now;
+
+  final _progress = StreamController<BackupProgress>.broadcast();
+  final _current = <String>{};
+  Future<void>? _running;
+  bool _paused = false;
+
+  Stream<BackupProgress> get progress => _progress.stream;
+
+  /// True after [pause], or after the server rejected the session.
+  bool get isPaused => _paused;
+
+  /// Stops taking new items. Items already being sent finish.
+  void pause() => _paused = true;
+
+  /// Allows [run] to work again.
+  void resume() => _paused = false;
+
+  /// Adds gallery items that are not yet in the queue.
+  Future<void> scan() async {
+    final batch = <String>[];
+    await for (final item in library.items()) {
+      if (!includeVideos && item.kind == AssetKind.video) continue;
+      batch.add(item.localId);
+      if (batch.length >= 500) {
+        await store.addPending(batch);
+        batch.clear();
+      }
+    }
+    await store.addPending(batch);
+    await _emit(running: _running != null);
+  }
+
+  /// Works through everything that is due now, then returns. Items
+  /// waiting to be retried are left for a later call. Calls that overlap
+  /// share one pass.
+  Future<void> run() => _running ??= _run().whenComplete(() => _running = null);
+
+  Future<void> _run() async {
+    await store.resetInterrupted();
+    while (!_paused) {
+      final batch = await store.due(_now(), limit: concurrency);
+      if (batch.isEmpty) break;
+      await Future.wait(batch.map(_process));
+    }
+    await _emit(running: false);
+  }
+
+  Future<void> _process(BackupItem item) async {
+    _current.add(item.localId);
+    await _emit(running: true);
+    try {
+      await _backUp(item);
+    } on Object catch (error) {
+      // Nothing an item does may stop the queue.
+      await _retryLater(item, 'Something went wrong: $error');
+    } finally {
+      _current.remove(item.localId);
+      await _emit(running: true);
+    }
+  }
+
+  Future<void> _backUp(BackupItem queued) async {
+    var item = queued;
+    final local = await library.item(item.localId);
+    if (local == null) {
+      await store.update(item.copyWith(state: BackupState.skipped));
+      return;
+    }
+
+    item = item.copyWith(state: BackupState.hashing);
+    await store.update(item);
+
+    final File original;
+    try {
+      original = await library.original(item.localId);
+    } on OriginalUnavailable catch (e) {
+      await store.update(
+        item.copyWith(state: BackupState.failed, error: e.reason),
+      );
+      return;
+    }
+
+    final sha = item.sha256 ?? await hashFile(original);
+    item = item.copyWith(sha256: sha);
+
+    final ExistsResult known;
+    try {
+      known = await exists(sha);
+    } on Unauthorized {
+      await _sessionEnded(item);
+      return;
+    } on Object {
+      await _retryLater(item, "Couldn't reach the server.");
+      return;
+    }
+    if (known.exists) {
+      await _done(item, known.id);
+      return;
+    }
+
+    item = item.copyWith(state: BackupState.uploading);
+    await store.update(item);
+
+    List<int>? preview;
+    try {
+      preview = await library.preview(item.localId);
+    } on Object {
+      // A missing preview is better than a missing backup.
+      preview = null;
+    }
+
+    final result = await uploader.upload(
+      UploadJob(
+        localId: item.localId,
+        ownerId: ownerId,
+        sha256: sha,
+        kind: local.kind,
+        takenAt: local.takenAt,
+        width: local.width,
+        height: local.height,
+        duration: local.duration,
+        lat: local.lat,
+        lon: local.lon,
+        original: original,
+        preview: preview,
+      ),
+    );
+    switch (result) {
+      case UploadCreated(:final remoteId):
+        await _done(item, remoteId);
+      case UploadDuplicate():
+        await _done(item, item.remoteId);
+      case UploadUnauthorized():
+        await _sessionEnded(item);
+      case UploadRetryable(:final reason):
+        await _retryLater(item, reason);
+      case UploadRejected(:final reason):
+        await store.update(
+          item.copyWith(state: BackupState.failed, error: reason),
+        );
+    }
+  }
+
+  Future<void> _done(BackupItem item, String? remoteId) => store.update(
+    item.copyWith(
+      state: BackupState.done,
+      remoteId: remoteId,
+      error: null,
+      nextAttemptAt: null,
+    ),
+  );
+
+  /// The session is over: stop, and leave the item exactly as waiting.
+  Future<void> _sessionEnded(BackupItem item) {
+    _paused = true;
+    return store.update(item.copyWith(state: BackupState.pending));
+  }
+
+  Future<void> _retryLater(BackupItem item, String reason) {
+    final attempts = item.attempts + 1;
+    if (attempts >= maxAttempts) {
+      return store.update(
+        item.copyWith(
+          state: BackupState.failed,
+          attempts: attempts,
+          error: reason,
+          nextAttemptAt: null,
+        ),
+      );
+    }
+    final wait = attempts <= _waits.length ? _waits[attempts - 1] : _laterWait;
+    return store.update(
+      item.copyWith(
+        state: BackupState.pending,
+        attempts: attempts,
+        error: reason,
+        nextAttemptAt: _now().add(wait),
+      ),
+    );
+  }
+
+  Future<void> _emit({required bool running}) async {
+    if (_progress.isClosed) return;
+    final counts = await store.counts();
+    if (_progress.isClosed) return;
+    _progress.add(
+      BackupProgress(
+        total: counts.total,
+        done: counts.done,
+        failed: counts.failed,
+        running: running,
+        current: {..._current},
+      ),
+    );
+  }
+
+  Future<void> dispose() => _progress.close();
+}

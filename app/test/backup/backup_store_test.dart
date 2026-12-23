@@ -1,0 +1,211 @@
+import 'dart:io';
+
+import 'package:flutter_test/flutter_test.dart';
+import 'package:nenapu/src/backup/backup_store.dart';
+import 'package:nenapu/src/backup/sqlite_backup_store.dart';
+
+/// Every store must behave the same, so the same tests run against each.
+void _contract(String name, BackupStore Function() create) {
+  group(name, () {
+    late BackupStore store;
+    final t0 = DateTime.utc(2026, 12, 22, 12);
+
+    setUp(() => store = create());
+    tearDown(() => store.close());
+
+    test(
+      'addPending adds new items once and leaves known ones alone',
+      () async {
+        await store.addPending(['a', 'b']);
+        final a = (await store.get('a'))!;
+        await store.update(a.copyWith(state: BackupState.done, remoteId: 'r1'));
+
+        final added = await store.addPending(['a', 'b', 'c']);
+
+        expect(added, 1);
+        expect((await store.get('a'))!.state, BackupState.done);
+        expect((await store.get('a'))!.remoteId, 'r1');
+        expect((await store.get('c'))!.state, BackupState.pending);
+      },
+    );
+
+    test('a new item starts pending with no attempts', () async {
+      await store.addPending(['a']);
+      final item = (await store.get('a'))!;
+      expect(item.state, BackupState.pending);
+      expect(item.attempts, 0);
+      expect(item.sha256, isNull);
+      expect(item.nextAttemptAt, isNull);
+      expect(item.error, isNull);
+      expect(item.remoteId, isNull);
+    });
+
+    test('get returns null for an unknown item', () async {
+      expect(await store.get('nope'), isNull);
+    });
+
+    test(
+      'due returns pending items whose time has come, oldest first',
+      () async {
+        await store.addPending(['a', 'b', 'c', 'd']);
+        await store.update(
+          (await store.get('b'))!
+              .copyWith(nextAttemptAt: t0.add(const Duration(minutes: 5))),
+        );
+        await store.update(
+          (await store.get('c'))!
+              .copyWith(nextAttemptAt: t0.subtract(const Duration(minutes: 1))),
+        );
+        await store.update(
+          (await store.get('d'))!.copyWith(state: BackupState.done),
+        );
+
+        final due = await store.due(t0, limit: 10);
+        expect(due.map((i) => i.localId), ['a', 'c']);
+        expect((await store.due(t0, limit: 1)).map((i) => i.localId), ['a']);
+      },
+    );
+
+    test('update round-trips every field', () async {
+      await store.addPending(['a']);
+      final changed = (await store.get('a'))!.copyWith(
+        sha256: 'f' * 64,
+        state: BackupState.failed,
+        attempts: 3,
+        nextAttemptAt: t0,
+        error: 'no space',
+        remoteId: 'r9',
+      );
+      await store.update(changed);
+
+      final read = (await store.get('a'))!;
+      expect(read.sha256, 'f' * 64);
+      expect(read.state, BackupState.failed);
+      expect(read.attempts, 3);
+      expect(read.nextAttemptAt, t0);
+      expect(read.error, 'no space');
+      expect(read.remoteId, 'r9');
+    });
+
+    test('copyWith can clear the error and the retry time', () async {
+      await store.addPending(['a']);
+      await store.update(
+        (await store.get('a'))!.copyWith(error: 'x', nextAttemptAt: t0),
+      );
+      await store.update(
+        (await store.get('a'))!.copyWith(error: null, nextAttemptAt: null),
+      );
+      final read = (await store.get('a'))!;
+      expect(read.error, isNull);
+      expect(read.nextAttemptAt, isNull);
+    });
+
+    test('counts', () async {
+      await store.addPending(['a', 'b', 'c', 'd', 'e']);
+      await store.update(
+        (await store.get('a'))!.copyWith(state: BackupState.done),
+      );
+      await store.update(
+        (await store.get('b'))!.copyWith(state: BackupState.done),
+      );
+      await store.update(
+        (await store.get('c'))!.copyWith(state: BackupState.failed),
+      );
+      await store.update(
+        (await store.get('d'))!.copyWith(state: BackupState.uploading),
+      );
+
+      final counts = await store.counts();
+      expect(counts.total, 5);
+      expect(counts.done, 2);
+      expect(counts.failed, 1);
+      expect(counts.remaining, 2);
+    });
+
+    test(
+      'failed lists failed items; retryFailed makes them pending again',
+      () async {
+        await store.addPending(['a', 'b']);
+        await store.update(
+          (await store.get('a'))!
+              .copyWith(state: BackupState.failed, attempts: 8, error: 'boom'),
+        );
+
+        expect((await store.failed()).map((i) => i.localId), ['a']);
+
+        await store.retryFailed();
+        final a = (await store.get('a'))!;
+        expect(a.state, BackupState.pending);
+        expect(a.attempts, 0);
+        expect(a.error, isNull);
+        expect(await store.failed(), isEmpty);
+      },
+    );
+
+    test('resetInterrupted returns half-done items to pending', () async {
+      await store.addPending(['a', 'b', 'c']);
+      await store.update(
+        (await store.get('a'))!.copyWith(state: BackupState.hashing),
+      );
+      await store.update(
+        (await store.get('b'))!.copyWith(state: BackupState.uploading),
+      );
+      await store.update(
+        (await store.get('c'))!.copyWith(state: BackupState.done),
+      );
+
+      await store.resetInterrupted();
+
+      expect((await store.get('a'))!.state, BackupState.pending);
+      expect((await store.get('b'))!.state, BackupState.pending);
+      expect((await store.get('c'))!.state, BackupState.done);
+    });
+
+    test('nextAttemptAfter gives the earliest waiting retry', () async {
+      await store.addPending(['a', 'b', 'c']);
+      expect(await store.nextAttemptAfter(t0), isNull);
+
+      await store.update(
+        (await store.get('a'))!
+            .copyWith(nextAttemptAt: t0.add(const Duration(minutes: 30))),
+      );
+      await store.update(
+        (await store.get('b'))!
+            .copyWith(nextAttemptAt: t0.add(const Duration(minutes: 5))),
+      );
+      expect(
+        await store.nextAttemptAfter(t0),
+        t0.add(const Duration(minutes: 5)),
+      );
+    });
+
+    test('handles thousands of items', () async {
+      final ids = [for (var i = 0; i < 5000; i++) 'item$i'];
+      expect(await store.addPending(ids), 5000);
+      expect((await store.counts()).total, 5000);
+      expect(await store.due(t0, limit: 50), hasLength(50));
+    });
+  });
+}
+
+void main() {
+  _contract('MemoryBackupStore', MemoryBackupStore.new);
+  _contract('SqliteBackupStore', SqliteBackupStore.inMemory);
+
+  test('SqliteBackupStore keeps its data across reopening', () async {
+    final dir = await Directory.systemTemp.createTemp('nenapu');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/backup.db';
+
+    final first = SqliteBackupStore.open(path);
+    await first.addPending(['a']);
+    await first.update(
+      (await first.get('a'))!.copyWith(state: BackupState.done, remoteId: 'r1'),
+    );
+    await first.close();
+
+    final second = SqliteBackupStore.open(path);
+    addTearDown(second.close);
+    expect((await second.get('a'))!.remoteId, 'r1');
+  });
+}

@@ -1,0 +1,80 @@
+import 'dart:io';
+
+import '../library/asset.dart';
+
+/// What the phone lets the app see of its photo gallery.
+enum LocalPermission {
+  /// Everything.
+  granted,
+
+  /// Only the photos the user picked (iOS "Selected Photos").
+  limited,
+
+  /// Nothing.
+  denied,
+}
+
+/// A photo or video in the phone's gallery.
+class LocalItem {
+  const LocalItem({
+    required this.localId,
+    required this.kind,
+    required this.takenAt,
+    required this.width,
+    required this.height,
+    required this.duration,
+    required this.lat,
+    required this.lon,
+    required this.modifiedAt,
+  });
+
+  final String localId;
+  final AssetKind kind;
+  final DateTime? takenAt;
+  final int width;
+  final int height;
+
+  /// Zero for photos.
+  final Duration duration;
+
+  /// 0, 0 when the item has no location.
+  final double lat;
+  final double lon;
+
+  final DateTime modifiedAt;
+}
+
+/// The original file could not be read, for example because it lives
+/// in iCloud and could not be downloaded.
+class OriginalUnavailable implements Exception {
+  const OriginalUnavailable(this.reason);
+
+  /// Written for the user.
+  final String reason;
+
+  @override
+  String toString() => 'OriginalUnavailable: $reason';
+}
+
+/// The phone's photo gallery, as far as backup needs it.
+abstract class LocalLibrary {
+  Future<LocalPermission> permission();
+
+  /// Every item, or only those changed after [modifiedAfter].
+  Stream<LocalItem> items({DateTime? modifiedAfter});
+
+  /// One item, or null if it is no longer on the phone.
+  Future<LocalItem?> item(String localId);
+
+  /// The file exactly as the camera wrote it.
+  ///
+  /// Throws [OriginalUnavailable] if it cannot be read.
+  Future<File> original(String localId);
+
+  /// A JPEG preview of the item.
+  Future<List<int>> preview(
+    String localId, {
+    int longEdge = 1440,
+    int quality = 80,
+  });
+}
