@@ -62,6 +62,45 @@ void main() {
     }
   });
 
+  group('serverUrlCandidates', () {
+    test('a bare home-network address tries https, then http', () {
+      expect(serverUrlCandidates('192.168.1.20:8090'), [
+        'https://192.168.1.20:8090',
+        'http://192.168.1.20:8090',
+      ]);
+      expect(serverUrlCandidates('localhost:8090'), [
+        'https://localhost:8090',
+        'http://localhost:8090',
+      ]);
+      expect(serverUrlCandidates('raspberrypi.local'), [
+        'https://raspberrypi.local',
+        'http://raspberrypi.local',
+      ]);
+    });
+
+    test('a bare public address is https only', () {
+      expect(serverUrlCandidates('photos.example.com'), [
+        'https://photos.example.com',
+      ]);
+    });
+
+    test('a typed scheme is respected exactly', () {
+      expect(serverUrlCandidates('https://192.168.1.20:8090'), [
+        'https://192.168.1.20:8090',
+      ]);
+      expect(serverUrlCandidates('http://192.168.1.20:8090'), [
+        'http://192.168.1.20:8090',
+      ]);
+    });
+
+    test('http to a public address is still refused', () {
+      expect(
+        () => serverUrlCandidates('http://photos.example.com'),
+        throwsA(ServerCheckFailure.insecureNotAllowed),
+      );
+    });
+  });
+
   test('the address rules use no dart:io, so they work in a browser', () {
     final source = File('lib/src/api/server_url.dart').readAsStringSync();
     expect(source.contains("import 'dart:io'"), isFalse);
