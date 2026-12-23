@@ -97,6 +97,7 @@ scripts/     build scripts; scripts/ai holds checks for the AI models
 app/         Flutter app for Android, iOS and web (macOS later)
 app/packages/nenapu_ai/   on-device AI: turns pictures and text into vectors
 docs/        design.md (what Nenapu is and why) and status.md (what works today)
+docs/plans/  the step-by-step build plans, finished and upcoming
 docs/logo/   the logo, for light and dark backgrounds
 ```
 
