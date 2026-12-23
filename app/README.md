@@ -2,7 +2,7 @@
 
 The Flutter app for Android, iOS, web and macOS. One codebase; the web build is embedded in the server binary.
 
-Requires Flutter 3.50 or newer.
+Requires Flutter 3.50 or newer (Dart 3.14).
 
 ```sh
 flutter pub get
