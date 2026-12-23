@@ -41,6 +41,10 @@ dependencies:
   flutter_secure_storage: ^11.2.0
   http: ^1.7.0
   video_player: ^2.14.1
+  crypto: ^3.0.8
+  sqlite3: ^3.9.3
+  path_provider: ^2.1.7
+  path: ^1.9.1
 
 dev_dependencies:
   flutter_test:
