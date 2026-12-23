@@ -104,6 +104,19 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      Align(
+                        alignment: AlignmentDirectional.centerStart,
+                        child: Image.asset(
+                          theme.brightness == Brightness.dark
+                              ? 'assets/logo/mark_dark.png'
+                              : 'assets/logo/mark.png',
+                          width: 104,
+                          height: 84,
+                          // The heading below already says the name.
+                          excludeFromSemantics: true,
+                        ),
+                      ),
+                      const SizedBox(height: 24),
                       Text(
                         'Sign in to Nenapu',
                         style: theme.textTheme.headlineMedium,

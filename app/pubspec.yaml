@@ -76,9 +76,10 @@ flutter:
   # the material Icons class.
   uses-material-design: true
 
-  # Test picture and reference vectors for the throwaway model test
-  # screen (lib/src/ai_spike). Remove together with that screen.
   assets:
+    - assets/logo/
+    # Test picture and reference vectors for the throwaway model test
+    # screen (lib/src/ai_spike). Remove together with that screen.
     - assets/ai_spike/
 
   # An image asset can refer to one or more resolution-specific "variants", see
