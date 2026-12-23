@@ -1,3 +1,5 @@
+import 'dart:io';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nenapu/src/api/server_url.dart';
 
@@ -33,6 +35,9 @@ void main() {
       'http://127.0.0.1:8090',
       'http://raspberrypi.local:8090',
       'http://[::1]:8090',
+      'http://[fd12:3456:789a::1]:8090',
+      'http://[fe80::1]:8090',
+      'http://169.254.10.10:8090',
     ]) {
       expect(normalizeServerUrl(address), address, reason: address);
     }
@@ -44,6 +49,10 @@ void main() {
       'http://8.8.8.8:8090',
       'http://172.32.0.1',
       'http://192.169.1.1',
+      'http://[2001:db8::1]:8090',
+      'http://10.0.0.5.example.com',
+      'http://256.1.1.1',
+      'http://local',
     ]) {
       expect(
         () => normalizeServerUrl(address),
@@ -51,6 +60,11 @@ void main() {
         reason: address,
       );
     }
+  });
+
+  test('the address rules use no dart:io, so they work in a browser', () {
+    final source = File('lib/src/api/server_url.dart').readAsStringSync();
+    expect(source.contains("import 'dart:io'"), isFalse);
   });
 
   test('empty or unusable addresses are refused as unreachable', () {
