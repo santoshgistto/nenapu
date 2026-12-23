@@ -1,0 +1,98 @@
+import 'dart:io';
+
+import 'package:flutter_riverpod/misc.dart' show Override;
+import 'package:nenapu/src/backup/backup_controller.dart';
+import 'package:nenapu/src/backup/backup_store.dart';
+import 'package:nenapu/src/backup/local_library.dart';
+import 'package:nenapu/src/backup/uploader.dart';
+import 'package:nenapu/src/library/asset.dart';
+
+class FakeLibrary implements LocalLibrary {
+  LocalPermission access = LocalPermission.granted;
+  final entries = <String, LocalItem>{};
+  int settingsOpened = 0;
+  int permissionRequests = 0;
+
+  void add(String id, {AssetKind kind = AssetKind.photo}) {
+    entries[id] = LocalItem(
+      localId: id,
+      kind: kind,
+      takenAt: DateTime.utc(2026, 12, 20, 10),
+      width: 4000,
+      height: 3000,
+      duration: Duration.zero,
+      lat: 0,
+      lon: 0,
+      modifiedAt: DateTime.utc(2026, 12, 20, 10),
+    );
+  }
+
+  @override
+  Future<LocalPermission> permission() async {
+    permissionRequests++;
+    return access;
+  }
+
+  @override
+  Future<void> openSettings() async => settingsOpened++;
+
+  @override
+  Stream<LocalItem> items({DateTime? modifiedAfter}) =>
+      Stream.fromIterable(entries.values.toList());
+
+  @override
+  Future<LocalItem?> item(String localId) async => entries[localId];
+
+  @override
+  Future<File> original(String localId) async {
+    final file = File('${Directory.systemTemp.path}/nenapu-fake-$localId');
+    if (!file.existsSync()) file.writeAsStringSync('bytes of $localId');
+    return file;
+  }
+
+  @override
+  Future<List<int>> preview(
+    String localId, {
+    int longEdge = 1440,
+    int quality = 80,
+  }) async => const [1, 2, 3];
+}
+
+class FakeUploader implements Uploader {
+  final uploaded = <String>[];
+  final rejected = <String, String>{};
+
+  @override
+  Future<UploadResult> upload(UploadJob job) async {
+    final reason = rejected[job.localId];
+    if (reason != null) return UploadRejected(reason);
+    uploaded.add(job.localId);
+    return UploadCreated('remote-${job.localId}');
+  }
+}
+
+class FakeNetwork extends NetworkController {
+  FakeNetwork(this.initial);
+
+  final bool initial;
+
+  @override
+  bool build() => initial;
+
+  void set(bool onWifi) => state = onWifi;
+}
+
+/// Overrides that replace everything backup needs from the phone.
+List<Override> backupOverrides({
+  required FakeLibrary library,
+  required FakeUploader uploader,
+  required BackupStore store,
+  bool onWifi = true,
+  bool supported = true,
+}) => [
+  backupSupportedProvider.overrideWithValue(supported),
+  localLibraryProvider.overrideWithValue(library),
+  uploaderFactoryProvider.overrideWithValue((client) => uploader),
+  backupStoreProvider.overrideWith((ref) async => store),
+  networkControllerProvider.overrideWith(() => FakeNetwork(onWifi)),
+];

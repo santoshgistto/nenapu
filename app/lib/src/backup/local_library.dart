@@ -58,7 +58,13 @@ class OriginalUnavailable implements Exception {
 
 /// The phone's photo gallery, as far as backup needs it.
 abstract class LocalLibrary {
+  /// Asks the phone for access if it has not been decided yet, and
+  /// reports what the app may see.
   Future<LocalPermission> permission();
+
+  /// Opens the phone's settings page for this app, where photo access
+  /// can be changed.
+  Future<void> openSettings();
 
   /// Every item, or only those changed after [modifiedAfter].
   Stream<LocalItem> items({DateTime? modifiedAfter});

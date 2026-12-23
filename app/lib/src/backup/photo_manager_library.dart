@@ -54,6 +54,9 @@ class PhotoManagerLibrary implements LocalLibrary {
       permissionFromState(await PhotoManager.requestPermissionExtend());
 
   @override
+  Future<void> openSettings() => PhotoManager.openSetting();
+
+  @override
   Stream<LocalItem> items({DateTime? modifiedAfter}) async* {
     final count = await PhotoManager.getAssetCount(type: RequestType.common);
     for (var page = 0; page * _pageSize < count; page++) {
