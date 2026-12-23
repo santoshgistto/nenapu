@@ -9,5 +9,6 @@ export 'src/image_model.dart' show SiglipImageModel;
 export 'src/model_catalog.dart' show ModelCatalog, ModelFile;
 export 'src/model_store.dart'
     show ModelCheckFailed, ModelDownloadFailed, ModelStore;
+export 'src/vector_codec.dart' show encodeVector, vectorLength;
 export 'src/sentencepiece.dart' show SentencePieceBpe, siglipInput;
 export 'src/vector_math.dart' show cosine, normalized;

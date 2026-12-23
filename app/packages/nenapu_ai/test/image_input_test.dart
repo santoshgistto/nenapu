@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'dart:typed_data';
 
@@ -98,5 +99,34 @@ void main() {
     test('rejects vectors of different lengths', () {
       expect(() => cosine(Float32List(2), Float32List(3)), throwsArgumentError);
     });
+  });
+
+  test('encodeVector matches the server encoding for a shared fixture', () {
+    // The same vector and the encoding the Go server produced for it
+    // (server/cmd-fixture, since removed).
+    final fixtures = jsonDecode(
+      File('test/fixtures/vector_fixtures.json').readAsStringSync(),
+    ) as Map<String, dynamic>;
+    final raw = Float32List.sublistView(
+      base64Decode(fixtures['raw'] as String),
+    );
+    expect(encodeVector(raw), fixtures['normalized']);
+    // Normalizing an already-normalized vector may move values by one
+    // float32 rounding step, so compare direction, not exact bytes.
+    final unit = Float32List.sublistView(
+      base64Decode(fixtures['normalized'] as String),
+    );
+    final again = Float32List.sublistView(base64Decode(encodeVector(unit)));
+    expect(cosine(again, unit), closeTo(1.0, 1e-6));
+  });
+
+  test('encodeVector produces 4096 characters', () {
+    final vector = Float32List(768)..[0] = 1;
+    expect(encodeVector(vector).length, 4096);
+  });
+
+  test('a vector of the wrong size or all zeros is rejected', () {
+    expect(() => encodeVector(Float32List(10)), throwsArgumentError);
+    expect(() => encodeVector(Float32List(768)), throwsArgumentError);
   });
 }
