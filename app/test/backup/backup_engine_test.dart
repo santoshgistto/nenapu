@@ -68,6 +68,13 @@ class _Library implements LocalLibrary {
     int longEdge = 1440,
     int quality = 80,
   }) async => [1, 2, 3];
+
+  @override
+  Future<String> savePhoto(
+    Uint8List jpeg, {
+    required String filename,
+    DateTime? takenAt,
+  }) => throw UnimplementedError();
 }
 
 class _Uploader implements Uploader {

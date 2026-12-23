@@ -1,6 +1,7 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nenapu_media/nenapu_media.dart';
 import 'package:nenapu_media/src/gallery/photo_manager_library.dart';
+import 'package:nenapu_media/src/preview_size.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 void main() {

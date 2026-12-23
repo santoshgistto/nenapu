@@ -4,6 +4,7 @@ import 'dart:typed_data';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../asset_kind.dart';
+import '../preview_size.dart';
 import 'local_library.dart';
 
 /// What the app may see, from the gallery plugin's answer.
@@ -31,17 +32,6 @@ LocalItem localItemFromEntity(AssetEntity entity, {LatLng? location}) {
     lon: lon,
     modifiedAt: entity.modifiedDateTime,
   );
-}
-
-/// The pixel size of a preview: the same shape as the original, with
-/// its long edge at most [longEdge], and never enlarged.
-(int, int) previewSize(int width, int height, int longEdge) {
-  if (width <= 0 || height <= 0) return (longEdge, longEdge);
-  final long = width > height ? width : height;
-  if (long <= longEdge) return (width, height);
-  final scale = longEdge / long;
-  int scaled(int side) => (side * scale).round().clamp(1, longEdge);
-  return (scaled(width), scaled(height));
 }
 
 /// The phone's photo gallery, read through the photo_manager plugin.
@@ -153,6 +143,29 @@ class PhotoManagerLibrary implements LocalLibrary {
       );
     }
     return bytes ?? const [];
+  }
+
+  @override
+  Future<String> savePhoto(
+    Uint8List jpeg, {
+    required String filename,
+    DateTime? takenAt,
+  }) async {
+    try {
+      // No latitude or longitude here: iOS refuses to save with them.
+      // The place belongs in the file itself.
+      final entity = await PhotoManager.editor.saveImage(
+        jpeg,
+        filename: filename,
+        // Android names the file after the title.
+        title: filename,
+        relativePath: 'Pictures/Nenapu',
+        creationDate: takenAt,
+      );
+      return entity.id;
+    } on Object {
+      throw const GallerySaveFailed();
+    }
   }
 
   static Future<List<int>?> _thumbnail(
