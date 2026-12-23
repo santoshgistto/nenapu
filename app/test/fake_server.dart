@@ -14,6 +14,10 @@ class FakeServer {
   });
 
   bool reachable;
+
+  /// When set, only requests with this scheme are answered; the other
+  /// fails the way a TLS handshake against a plain-http server does.
+  String? onlyScheme;
   bool isNenapu;
   String email;
   String password;
@@ -79,6 +83,9 @@ class FakeServer {
   Future<http.Response> _handle(http.Request request) async {
     requests.add(request);
     if (!reachable) throw const SocketException('Connection refused');
+    if (onlyScheme != null && request.url.scheme != onlyScheme) {
+      throw const HandshakeException('wrong version number');
+    }
 
     final path = request.url.path;
     final authed = request.headers['Authorization'] == token;

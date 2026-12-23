@@ -38,6 +38,21 @@ String normalizeServerUrl(String input) {
   return '${uri.scheme}://$host$port$path';
 }
 
+/// The addresses to try, in order, for what the user typed.
+///
+/// A typed scheme is respected exactly. Without one, `https://` is
+/// tried first; for a home-network address `http://` follows, because a
+/// server at home usually has no certificate. A public address is never
+/// tried over plain http.
+List<String> serverUrlCandidates(String input) {
+  final text = input.trim();
+  if (text.contains('://')) return [normalizeServerUrl(text)];
+
+  final secure = normalizeServerUrl(text);
+  if (!_isHomeNetwork(Uri.parse(secure).host)) return [secure];
+  return [secure, normalizeServerUrl('http://$text')];
+}
+
 /// Whether [host] is on the home network: this machine, a `.local`
 /// name, or a private or link-local address.
 ///

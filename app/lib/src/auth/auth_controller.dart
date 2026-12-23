@@ -65,9 +65,23 @@ class AuthController extends Notifier<AuthState> {
     required String email,
     required String password,
   }) async {
-    final url = normalizeServerUrl(serverUrl);
-    final client = _newClient(url, AuthStore());
-    await client.checkServer();
+    // Find the first candidate address that is a Nenapu server. Only an
+    // unreachable address moves on to the next one: an address that
+    // answers but is not Nenapu is reported as such.
+    final candidates = serverUrlCandidates(serverUrl);
+    late String url;
+    late NenapuClient client;
+    for (final (index, candidate) in candidates.indexed) {
+      url = candidate;
+      client = _newClient(candidate, AuthStore());
+      try {
+        await client.checkServer();
+        break;
+      } on ServerCheckFailure catch (failure) {
+        final isLast = index == candidates.length - 1;
+        if (failure != ServerCheckFailure.unreachable || isLast) rethrow;
+      }
+    }
 
     final RecordAuth auth;
     try {
