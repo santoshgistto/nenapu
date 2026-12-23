@@ -8,6 +8,7 @@ import (
 
 	"nenapu/server/internal/assets"
 	"nenapu/server/internal/embeddings"
+	"nenapu/server/internal/search"
 	"nenapu/server/internal/spaces"
 	"nenapu/server/internal/web"
 	_ "nenapu/server/migrations"
@@ -26,5 +27,6 @@ func Register(app core.App) {
 	spaces.Register(app)
 	assets.Register(app)
 	embeddings.Register(app)
+	search.Register(app)
 	web.Register(app)
 }
