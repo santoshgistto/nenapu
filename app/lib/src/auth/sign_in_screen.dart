@@ -1,8 +1,24 @@
+import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../api/server_url.dart';
 import 'auth_controller.dart';
+
+/// What the server address field starts with.
+///
+/// A gallery that the server itself served already knows its server:
+/// the address the page came from. A development build is served by
+/// Flutter's own tool, whose address is not a Nenapu server.
+String initialServerAddress({
+  required bool isWeb,
+  required bool isRelease,
+  required Uri base,
+}) {
+  if (!isWeb || !isRelease) return '';
+  if (base.scheme != 'http' && base.scheme != 'https') return '';
+  return base.origin;
+}
 
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
@@ -13,7 +29,13 @@ class SignInScreen extends ConsumerStatefulWidget {
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
   final _form = GlobalKey<FormState>();
-  final _server = TextEditingController();
+  final _server = TextEditingController(
+    text: initialServerAddress(
+      isWeb: kIsWeb,
+      isRelease: kReleaseMode,
+      base: Uri.base,
+    ),
+  );
   final _email = TextEditingController();
   final _password = TextEditingController();
 

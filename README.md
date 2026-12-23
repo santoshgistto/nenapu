@@ -2,7 +2,7 @@
 
 Nenapu (ನೆನಪು, "memory") is a self-hosted photo and video library. The server is a single program with one database and one data folder, built to run on a Raspberry Pi or a small home PC.
 
-This repository currently contains the server foundation: accounts, a private space per account, photo and video upload with duplicate rejection, and albums. The mobile, web and desktop apps come next.
+This repository contains the server (accounts, a private space per account, photo and video upload with duplicate rejection, albums) and the Flutter app for Android, iOS and the web. The web gallery is built into the server binary, so there is nothing else to host.
 
 ## Download
 
@@ -35,7 +35,7 @@ With the binary for your machine (renamed to `nenapu` here):
 ./nenapu serve --http 0.0.0.0:8090
 ```
 
-Open `http://<machine>:8090/` for the web page and `http://<machine>:8090/_/` for the admin dashboard.
+Open `http://<machine>:8090/` in a browser for the web gallery and `http://<machine>:8090/_/` for the admin dashboard. The gallery is served by the binary itself and needs no internet connection.
 
 Create the first admin account:
 
@@ -55,12 +55,15 @@ Use an SSD or hard drive for `pb_data/`, not a Raspberry Pi's SD card.
 
 ## Build from source
 
-Requires Go 1.27 or newer.
+Requires Go 1.27 or newer, and Flutter 3.50 or newer for the web gallery.
 
 ```sh
 scripts/build.sh                # all targets into dist/
 scripts/build.sh linux/arm64    # Raspberry Pi only
+SKIP_WEB=1 scripts/build.sh     # without the web gallery
 ```
+
+The script builds the web gallery first and compiles it into the binaries. Without Flutter installed, or with `SKIP_WEB=1`, the binaries are still built and serve a placeholder page at `/` instead.
 
 Targets: `linux/arm64` (Raspberry Pi), `linux/amd64` (mini PC), `darwin/arm64` (Apple Silicon Mac). The binaries are static and need nothing else installed.
 
@@ -75,7 +78,7 @@ cd server && go test ./...
 ```
 server/      Go server (PocketBase embedded as a library)
 scripts/     build scripts
-app/         Flutter app for Android, iOS, web and macOS (in progress)
+app/         Flutter app for Android, iOS and web (macOS later)
 ```
 
 ## Built on
