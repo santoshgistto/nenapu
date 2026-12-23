@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import '../library/asset.dart';
 
@@ -75,6 +76,11 @@ abstract class LocalLibrary {
 
   /// One item, or null if it is no longer on the phone.
   Future<LocalItem?> item(String localId);
+
+  /// A small JPEG of the whole picture for the search index, at most
+  /// [longEdge] on its longer side. Null when the item cannot be read:
+  /// deleted, access withdrawn, or kept only in iCloud while offline.
+  Future<Uint8List?> rendition(String localId, {int longEdge = 448});
 
   /// The file exactly as the camera wrote it.
   ///

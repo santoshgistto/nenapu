@@ -115,6 +115,10 @@ abstract class BackupStore {
 
   Future<List<BackupItem>> failed();
 
+  /// The phone's item that was backed up with this SHA-256, or null if
+  /// the file did not come from this phone.
+  Future<String?> localIdForSha(String sha256);
+
   /// Gives every failed item a fresh start.
   Future<void> retryFailed();
 
@@ -204,6 +208,14 @@ class MemoryBackupStore implements BackupStore {
   @override
   Future<List<BackupItem>> failed() async =>
       _items.values.where((i) => i.state == BackupState.failed).toList();
+
+  @override
+  Future<String?> localIdForSha(String sha256) async {
+    for (final item in _items.values) {
+      if (item.sha256 == sha256 && _isSettled(item.state)) return item.localId;
+    }
+    return null;
+  }
 
   @override
   Future<void> retryFailed() async {

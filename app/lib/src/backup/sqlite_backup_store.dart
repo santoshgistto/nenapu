@@ -32,6 +32,11 @@ class SqliteBackupStore implements BackupStore {
       'CREATE INDEX IF NOT EXISTS backup_items_state '
       'ON backup_items (state, next_attempt_at)',
     );
+    // The search index looks items up by hash, once per photo.
+    _db.execute(
+      'CREATE INDEX IF NOT EXISTS backup_items_sha256 '
+      'ON backup_items (sha256)',
+    );
   }
 
   /// Opens (creating if needed) the queue stored at [path].
@@ -136,6 +141,16 @@ class SqliteBackupStore implements BackupStore {
       )
       .map(_fromRow)
       .toList();
+
+  @override
+  Future<String?> localIdForSha(String sha256) async {
+    final rows = _db.select(
+      'SELECT local_id FROM backup_items '
+      "WHERE sha256 = ? AND state IN ('done', 'skipped') LIMIT 1",
+      [sha256],
+    );
+    return rows.isEmpty ? null : rows.first['local_id'] as String;
+  }
 
   @override
   Future<void> retryFailed() async {

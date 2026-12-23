@@ -1,4 +1,5 @@
 import 'dart:io';
+import 'dart:typed_data';
 
 import 'package:photo_manager/photo_manager.dart';
 
@@ -59,6 +60,20 @@ class PhotoManagerLibrary implements LocalLibrary {
       requestOption: const PermissionRequestOption(),
     ),
   );
+
+  @override
+  Future<Uint8List?> rendition(String localId, {int longEdge = 448}) async {
+    try {
+      final entity = await AssetEntity.fromId(localId);
+      if (entity == null) return null;
+      return await entity.thumbnailDataWithSize(
+        ThumbnailSize(longEdge, longEdge),
+        quality: 90,
+      );
+    } on Object {
+      return null;
+    }
+  }
 
   @override
   Future<void> openSettings() => PhotoManager.openSetting();

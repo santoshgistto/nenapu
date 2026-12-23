@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import '../ai_spike/spike_screen.dart';
 import '../auth/auth_controller.dart';
+import '../indexing/index_card.dart';
 import 'backup_controller.dart';
 import 'backup_settings.dart';
 import 'local_library.dart';
@@ -113,6 +114,7 @@ class BackupScreen extends ConsumerWidget {
               ),
             ),
           ],
+          const IndexCard(),
           const Divider(height: 32),
           if (auth is SignedIn)
             ListTile(

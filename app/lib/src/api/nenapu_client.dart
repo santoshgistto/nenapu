@@ -64,6 +64,11 @@ class NenapuClient {
   Uri thumbUrl(Asset asset, String token) =>
       _fileUrl(asset.id, asset.previewFile, token, thumb: '300x300');
 
+  /// A small copy of [asset]'s whole preview, not cropped, for the
+  /// search index. The server offers exactly this size.
+  Uri indexUrl(Asset asset, String token) =>
+      _fileUrl(asset.id, asset.previewFile, token, thumb: '448x448f');
+
   /// The screen-sized JPEG preview of [asset].
   Uri previewUrl(Asset asset, String token) =>
       _fileUrl(asset.id, asset.previewFile, token);
