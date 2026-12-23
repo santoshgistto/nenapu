@@ -1,13 +1,12 @@
 import 'dart:convert';
 import 'dart:typed_data';
 
-// Piece types in a SentencePiece model file.
+// Piece types in a SentencePiece model file. Control (3) and byte (6)
+// pieces are never looked up by text, so they need no constant here.
 const _typeNormal = 1;
 const _typeUnknown = 2;
-const _typeControl = 3;
 const _typeUserDefined = 4;
 const _typeUnused = 5;
-const _typeByte = 6;
 
 const _space = '\u2581'; // the "lower one eighth block" that stands for a space
 
