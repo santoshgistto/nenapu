@@ -106,6 +106,15 @@ class BackupStatus {
   /// Items given up on, with their reasons.
   final List<BackupItem> failed;
 
+  /// Items on the phone that are not on the server yet.
+  int get waiting => total - done - failed.length;
+
+  /// Whether backup is switched on and able to count the gallery.
+  bool get isActive =>
+      phase != BackupPhase.unsupported &&
+      phase != BackupPhase.off &&
+      phase != BackupPhase.needsPermission;
+
   BackupStatus copyWith({
     BackupPhase? phase,
     LocalPermission? permission,
@@ -216,8 +225,15 @@ class BackupController extends Notifier<BackupStatus> {
       return;
     }
 
+    // Looking at the gallery needs no network, so it happens first:
+    // new photos are counted as waiting even when they cannot be sent.
+    final engine = _engineFor(client, auth.userId, settings, store);
+    await engine.scan();
+    if (!ref.mounted) return;
+    await _refresh(store);
+
     if (settings.wifiOnly && !ref.read(networkControllerProvider)) {
-      _engine?.pause();
+      engine.pause();
       state = state.copyWith(
         phase: BackupPhase.waitingForWifi,
         permission: permission,
@@ -225,12 +241,10 @@ class BackupController extends Notifier<BackupStatus> {
       return;
     }
 
-    final engine = _engineFor(client, auth.userId, settings, store);
     engine.resume();
     state = state.copyWith(phase: BackupPhase.running, permission: permission);
 
     final before = state.done;
-    await engine.scan();
     await engine.run();
     if (!ref.mounted) return;
     await _refresh(store);
@@ -240,11 +254,10 @@ class BackupController extends Notifier<BackupStatus> {
       ref.read(timelineControllerProvider.notifier).refresh().ignore();
     }
 
-    final remaining = state.total - state.done - state.failed.length;
     state = state.copyWith(
       phase: engine.isPaused
           ? BackupPhase.sessionEnded
-          : remaining > 0
+          : state.waiting > 0
           ? BackupPhase.retrying
           : BackupPhase.upToDate,
     );

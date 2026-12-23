@@ -140,6 +140,120 @@ void main() {
     });
   });
 
+  group('waiting count', () {
+    testWidgets('new photos are counted even while off Wi-Fi', (t) async {
+      library
+        ..add('a')
+        ..add('b')
+        ..add('c');
+      await open(t, onWifi: false, settings: on);
+
+      expect(uploader.uploaded, isEmpty);
+      expect(find.text('0 of 3 backed up'), findsOneWidget);
+      expect(find.text('3 waiting to back up'), findsOneWidget);
+      expect(find.text('Waiting for Wi-Fi'), findsOneWidget);
+    });
+
+    testWidgets('photos taken after everything was backed up show as waiting', (
+      t,
+    ) async {
+      library.add('a');
+      final container = await open(t, settings: on);
+      expect(find.text('1 of 1 backed up'), findsOneWidget);
+      expect(find.textContaining('waiting to back up'), findsNothing);
+
+      // Wi-Fi drops, then the user takes two pictures and comes back.
+      (container.read(networkControllerProvider.notifier) as FakeNetwork).set(
+        false,
+      );
+      await settle(t);
+      library
+        ..add('b')
+        ..add('c');
+      container.read(backupControllerProvider.notifier).evaluate();
+      await settle(t);
+
+      expect(find.text('1 of 3 backed up'), findsOneWidget);
+      expect(find.text('2 waiting to back up'), findsOneWidget);
+      expect(uploader.uploaded, ['a']);
+    });
+
+    testWidgets('one waiting item is worded in the singular', (t) async {
+      library.add('a');
+      await open(t, onWifi: false, settings: on);
+      expect(find.text('1 waiting to back up'), findsOneWidget);
+    });
+
+    testWidgets('the Backup tab icon carries the waiting count on every tab', (
+      t,
+    ) async {
+      library
+        ..add('a')
+        ..add('b');
+      final container = await open(t, onWifi: false, settings: on);
+      container.read(routerProvider).go(Routes.timeline);
+      await settle(t);
+
+      final badge = find.descendant(
+        of: find.byType(NavigationBar),
+        matching: find.byType(Badge),
+      );
+      expect(badge, findsOneWidget);
+      expect(
+        find.descendant(of: badge, matching: find.text('2')),
+        findsOneWidget,
+      );
+    });
+
+    testWidgets('no badge when nothing is waiting', (t) async {
+      library.add('a');
+      await open(t, settings: on);
+
+      final badges = t.widgetList<Badge>(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byType(Badge),
+        ),
+      );
+      expect(badges.every((b) => b.isLabelVisible == false), isTrue);
+    });
+
+    testWidgets('no badge while backup is turned off', (t) async {
+      library.add('a');
+      await open(t);
+
+      final badges = t.widgetList<Badge>(
+        find.descendant(
+          of: find.byType(NavigationBar),
+          matching: find.byType(Badge),
+        ),
+      );
+      expect(badges.every((b) => b.isLabelVisible == false), isTrue);
+    });
+
+    testWidgets(
+      'backup starts when the app opens, without visiting the Backup tab',
+      (t) async {
+        library.add('a');
+        SharedPreferences.setMockInitialValues(on);
+        await t.runAsync(() async {
+          await pumpSignedInApp(
+            t,
+            server,
+            overrides: backupOverrides(
+              library: library,
+              uploader: uploader,
+              store: store,
+            ),
+          );
+        });
+        await settle(t);
+
+        expect(uploader.uploaded, ['a']);
+      },
+    );
+  });
+
   group('screen', () {
     testWidgets('first visit invites turning backup on', (t) async {
       await open(t);
@@ -295,7 +409,7 @@ void main() {
 
 /// Lets real file and timer work finish, then settles the frames.
 Future<void> settle(WidgetTester t) async {
-  for (var i = 0; i < 6; i++) {
+  for (var i = 0; i < 14; i++) {
     await t.runAsync(
       () => Future<void>.delayed(const Duration(milliseconds: 40)),
     );
