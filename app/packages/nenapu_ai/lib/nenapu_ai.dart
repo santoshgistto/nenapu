@@ -6,4 +6,5 @@ library;
 
 export 'src/image_input.dart' show NotAPicture, imageInput, imageInputLength;
 export 'src/image_model.dart' show SiglipImageModel;
+export 'src/sentencepiece.dart' show SentencePieceBpe, siglipInput;
 export 'src/vector_math.dart' show cosine, normalized;
