@@ -5,6 +5,9 @@
   </picture>
 </h1>
 
+> [!WARNING]
+> Nenapu is under development. Features are missing and things may change or break between versions. Do not keep your only copy of any photo or video in it. See [what works today](docs/status.md).
+
 Nenapu (ನೆನಪು, "memory") is a self-hosted photo and video library. The server is a single program with one database and one data folder, built to run on a Raspberry Pi or a small home PC.
 
 This repository contains the server (accounts, a private space per account, photo and video upload with duplicate rejection, albums) and the Flutter app for Android, iOS and the web. The web gallery is built into the server binary, so there is nothing else to host.
