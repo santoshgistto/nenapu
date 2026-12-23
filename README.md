@@ -1,4 +1,9 @@
-# Nenapu
+<h1>
+  <picture>
+    <source media="(prefers-color-scheme: dark)" srcset="docs/logo/nenapu-logo-dark.svg">
+    <img src="docs/logo/nenapu-logo.svg" alt="Nenapu" width="360">
+  </picture>
+</h1>
 
 Nenapu (ನೆನಪು, "memory") is a self-hosted photo and video library. The server is a single program with one database and one data folder, built to run on a Raspberry Pi or a small home PC.
 
@@ -82,8 +87,17 @@ server/      Go server (PocketBase embedded as a library)
 scripts/     build scripts
 app/         Flutter app for Android, iOS and web (macOS later)
 app/packages/nenapu_ai/   on-device AI: turns pictures and text into vectors
+docs/logo/   the logo, for light and dark backgrounds
 ```
 
 ## Built on
 
 [PocketBase](https://pocketbase.io) v0.43.3, MIT licensed.
+
+## License
+
+Copyright (C) 2026 Santosh
+
+Nenapu is free software under the [GNU Affero General Public License v3.0](LICENSE) (`AGPL-3.0-only`). You may use, change and share it. If you distribute it, or let people use a changed version over a network, you must offer them the source code under the same license.
+
+Third-party code and files keep their own licenses.
