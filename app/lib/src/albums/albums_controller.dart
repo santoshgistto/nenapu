@@ -1,0 +1,46 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+
+import 'album.dart';
+import 'album_repository.dart';
+
+/// Failures are shown with a "Try again" button, so no automatic retry.
+final albumsControllerProvider =
+    AsyncNotifierProvider<AlbumsController, List<Album>>(
+      AlbumsController.new,
+      retry: (_, _) => null,
+    );
+
+/// The list of albums, kept in step with every change made to it.
+class AlbumsController extends AsyncNotifier<List<Album>> {
+  @override
+  Future<List<Album>> build() => ref.watch(albumRepositoryProvider).list();
+
+  AlbumRepository get _repo => ref.read(albumRepositoryProvider);
+
+  Future<Album> create(String name) async {
+    final album = await _repo.create(name);
+    state = AsyncData([album, ...?state.value]);
+    return album;
+  }
+
+  Future<void> rename(String id, String name) async {
+    final renamed = await _repo.rename(id, name);
+    state = AsyncData([
+      for (final album in state.value ?? const <Album>[])
+        album.id == id ? renamed : album,
+    ]);
+  }
+
+  Future<void> delete(String id) async {
+    await _repo.delete(id);
+    state = AsyncData([
+      for (final album in state.value ?? const <Album>[])
+        if (album.id != id) album,
+    ]);
+  }
+
+  /// Reloads, for when an album's cover may have changed.
+  Future<void> refresh() async {
+    state = await AsyncValue.guard(_repo.list);
+  }
+}

@@ -2,6 +2,8 @@ import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'albums/album_screen.dart';
+import 'albums/albums_screen.dart';
 import 'auth/auth_controller.dart';
 import 'auth/sign_in_screen.dart';
 import 'home_shell.dart';
@@ -57,13 +59,12 @@ final routerProvider = Provider<GoRouter>((ref) {
             routes: [
               GoRoute(
                 path: Routes.albums,
-                builder: (context, state) =>
-                    const PlaceholderScreen(title: 'Albums'),
+                builder: (context, state) => const AlbumsScreen(),
                 routes: [
                   GoRoute(
                     path: ':id',
                     builder: (context, state) =>
-                        const PlaceholderScreen(title: 'Album'),
+                        AlbumScreen(albumId: state.pathParameters['id']!),
                   ),
                 ],
               ),
