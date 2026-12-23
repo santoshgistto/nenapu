@@ -1,0 +1,76 @@
+import 'package:pocketbase/pocketbase.dart';
+
+enum AssetKind { photo, video }
+
+/// One photo or video stored on the server.
+class Asset {
+  const Asset({
+    required this.id,
+    required this.kind,
+    required this.takenAt,
+    required this.created,
+    required this.width,
+    required this.height,
+    required this.duration,
+    required this.lat,
+    required this.lon,
+    required this.originalFile,
+    required this.previewFile,
+  });
+
+  factory Asset.fromRecord(RecordModel record) {
+    return Asset(
+      id: record.id,
+      kind: record.getStringValue('kind') == 'video'
+          ? AssetKind.video
+          : AssetKind.photo,
+      takenAt: _date(record.getStringValue('taken_at')),
+      created:
+          _date(record.getStringValue('created')) ??
+          DateTime.fromMillisecondsSinceEpoch(0, isUtc: true),
+      width: record.getIntValue('width'),
+      height: record.getIntValue('height'),
+      duration: Duration(
+        milliseconds: (record.getDoubleValue('duration') * 1000).round(),
+      ),
+      lat: record.getDoubleValue('lat'),
+      lon: record.getDoubleValue('lon'),
+      originalFile: record.getStringValue('original'),
+      previewFile: record.getStringValue('preview'),
+    );
+  }
+
+  final String id;
+  final AssetKind kind;
+
+  /// When the photo was taken, if the uploader knew.
+  final DateTime? takenAt;
+
+  /// When it reached the server.
+  final DateTime created;
+
+  final int width;
+  final int height;
+
+  /// Length of a video; zero for photos.
+  final Duration duration;
+
+  final double lat;
+  final double lon;
+
+  /// File names on the server. [previewFile] is empty when no preview
+  /// was uploaded.
+  final String originalFile;
+  final String previewFile;
+
+  /// Where this asset belongs in the timeline.
+  DateTime get sortDate => takenAt ?? created;
+
+  /// The server stores "no location" as 0,0.
+  bool get hasLocation => lat != 0 || lon != 0;
+
+  bool get hasPreview => previewFile.isNotEmpty;
+}
+
+DateTime? _date(String value) =>
+    value.isEmpty ? null : DateTime.tryParse(value)?.toUtc();

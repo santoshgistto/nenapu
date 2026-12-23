@@ -1,11 +1,25 @@
+import 'dart:typed_data';
+
 import 'package:http/http.dart' as http;
 import 'package:pocketbase/pocketbase.dart';
 
+import '../library/asset.dart';
+import 'file_token.dart';
 import 'server_url.dart';
 
 /// The server rejected the session; the user has to sign in again.
 class Unauthorized implements Exception {
   const Unauthorized();
+}
+
+/// A protected file could not be downloaded.
+class FileUnavailable implements Exception {
+  const FileUnavailable(this.statusCode);
+
+  final int statusCode;
+
+  @override
+  String toString() => 'FileUnavailable($statusCode)';
 }
 
 /// Whether the signed-in account already holds a file.
@@ -25,17 +39,74 @@ class NenapuClient {
     http.Client Function()? httpClientFactory,
     AuthStore? authStore,
     this.onUnauthorized,
+    DateTime Function()? now,
   }) : pb = PocketBase(
          baseUrl,
          authStore: authStore,
          httpClientFactory: httpClientFactory,
-       );
+       ) {
+    fileTokens = FileTokenProvider(
+      () => guard(() => pb.files.getToken()),
+      now: now,
+    );
+  }
 
   final String baseUrl;
   final PocketBase pb;
 
   /// Called when any request is answered with 401.
   final void Function()? onUnauthorized;
+
+  /// Tokens for the server's protected files.
+  late final FileTokenProvider fileTokens;
+
+  /// The grid-sized square thumbnail of [asset]'s preview.
+  Uri thumbUrl(Asset asset, String token) =>
+      _fileUrl(asset.id, asset.previewFile, token, thumb: '300x300');
+
+  /// The screen-sized JPEG preview of [asset].
+  Uri previewUrl(Asset asset, String token) =>
+      _fileUrl(asset.id, asset.previewFile, token);
+
+  /// The file exactly as it was uploaded.
+  Uri originalUrl(Asset asset, String token) =>
+      _fileUrl(asset.id, asset.originalFile, token);
+
+  Uri _fileUrl(String id, String filename, String token, {String? thumb}) {
+    final base = Uri.parse(baseUrl);
+    return base.replace(
+      pathSegments: [
+        ...base.pathSegments.where((s) => s.isNotEmpty),
+        'api',
+        'files',
+        'assets',
+        id,
+        filename,
+      ],
+      queryParameters: {'thumb': ?thumb, 'token': token},
+    );
+  }
+
+  /// Downloads a protected file. [url] builds the address from a token.
+  ///
+  /// The server answers 404 for a token it no longer accepts, so one
+  /// refusal is retried with a fresh token before giving up.
+  Future<Uint8List> download(Uri Function(String token) url) async {
+    final http.Client client = pb.httpClientFactory();
+    try {
+      var response = await client.get(url(await fileTokens.token()));
+      if (response.statusCode == 404 || response.statusCode == 401) {
+        fileTokens.invalidate();
+        response = await client.get(url(await fileTokens.token()));
+      }
+      if (response.statusCode != 200) {
+        throw FileUnavailable(response.statusCode);
+      }
+      return response.bodyBytes;
+    } finally {
+      client.close();
+    }
+  }
 
   /// Confirms that [baseUrl] is a reachable Nenapu server.
   ///
