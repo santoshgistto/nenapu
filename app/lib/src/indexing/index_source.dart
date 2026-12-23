@@ -1,8 +1,9 @@
 import 'dart:typed_data';
 
+import 'package:nenapu_media/nenapu_media.dart';
+
 import '../api/nenapu_client.dart';
 import '../backup/backup_store.dart';
-import '../backup/local_library.dart';
 import '../library/asset.dart';
 
 /// The picture is only on the server, and downloads are waiting for

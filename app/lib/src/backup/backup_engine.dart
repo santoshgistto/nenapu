@@ -2,11 +2,10 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:nenapu_media/nenapu_media.dart';
 
 import '../api/nenapu_client.dart';
-import '../library/asset.dart';
 import 'backup_store.dart';
-import 'local_library.dart';
 import 'uploader.dart';
 
 /// The SHA-256 of [file] as lowercase hex, read as a stream so a large

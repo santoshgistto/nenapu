@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_media/nenapu_media.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
@@ -10,7 +11,6 @@ import '../library/asset_repository.dart';
 import '../library/timeline.dart';
 import '../library/timeline_controller.dart';
 import '../router.dart';
-import 'network_video.dart';
 
 /// Builds the widget that plays the video at a URL. Swapped in tests,
 /// where no real player exists.

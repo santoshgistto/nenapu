@@ -9,8 +9,6 @@ import 'background_backup.dart';
 import 'background_scheduler.dart';
 import 'backup_store.dart';
 import 'workmanager_scheduler.dart';
-import 'local_library.dart';
-import 'photo_manager_library.dart';
 import 'sqlite_backup_store.dart';
 
 /// Whether this device can back up its gallery. Phones only, for now.
@@ -21,8 +19,6 @@ Future<BackupStore> openBackupStore() async {
   final dir = await getApplicationSupportDirectory();
   return SqliteBackupStore.open(p.join(dir.path, 'backup.db'));
 }
-
-LocalLibrary createLocalLibrary() => const PhotoManagerLibrary();
 
 /// Background backup exists on Android only, for now.
 BackgroundScheduler createBackgroundScheduler() => Platform.isAndroid

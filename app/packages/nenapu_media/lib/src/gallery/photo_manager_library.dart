@@ -3,7 +3,7 @@ import 'dart:typed_data';
 
 import 'package:photo_manager/photo_manager.dart';
 
-import '../library/asset.dart';
+import '../asset_kind.dart';
 import 'local_library.dart';
 
 /// What the app may see, from the gallery plugin's answer.

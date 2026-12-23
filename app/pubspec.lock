@@ -484,6 +484,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  nenapu_media:
+    dependency: "direct main"
+    description:
+      path: "packages/nenapu_media"
+      relative: true
+    source: path
+    version: "0.1.0"
   nm:
     dependency: transitive
     description:
@@ -581,7 +588,7 @@ packages:
     source: hosted
     version: "7.3.0"
   photo_manager:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: photo_manager
       sha256: "2d00a785b501bf1e5f6180bbef772846e767be11d45d11112b63092ef54a419e"
@@ -858,7 +865,7 @@ packages:
     source: hosted
     version: "2.4.3"
   video_player:
-    dependency: "direct main"
+    dependency: transitive
     description:
       name: video_player
       sha256: "07ae1e03f2d4c8e2e9a75ee678f90acbc4506d4458a9c628512d119a1eee5754"

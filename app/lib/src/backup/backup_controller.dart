@@ -3,6 +3,7 @@ import 'dart:async';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nenapu_media/nenapu_media.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
@@ -13,7 +14,6 @@ import 'backup_platform.dart' as platform;
 import 'backup_settings.dart';
 import 'backup_store.dart';
 import 'http_uploader.dart';
-import 'local_library.dart';
 import 'uploader.dart';
 
 /// Whether this device can back up its gallery at all.
@@ -22,7 +22,7 @@ final backupSupportedProvider = Provider<bool>(
 );
 
 final localLibraryProvider = Provider<LocalLibrary>(
-  (ref) => platform.createLocalLibrary(),
+  (ref) => createLocalLibrary(),
 );
 
 final backupStoreProvider = FutureProvider<BackupStore>((ref) async {

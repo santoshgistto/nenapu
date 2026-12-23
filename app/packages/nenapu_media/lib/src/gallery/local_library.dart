@@ -1,7 +1,7 @@
 import 'dart:io';
 import 'dart:typed_data';
 
-import '../library/asset.dart';
+import '../asset_kind.dart';
 
 /// What the phone lets the app see of its photo gallery.
 enum LocalPermission {
@@ -57,7 +57,7 @@ class OriginalUnavailable implements Exception {
   String toString() => 'OriginalUnavailable: $reason';
 }
 
-/// The phone's photo gallery, as far as backup needs it.
+/// The phone's photo gallery, as far as Nenapu needs it.
 abstract class LocalLibrary {
   /// Asks the phone for access if it has not been decided yet, and
   /// reports what the app may see.
