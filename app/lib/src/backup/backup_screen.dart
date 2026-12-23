@@ -1,8 +1,6 @@
-import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
-import '../ai_spike/spike_screen.dart';
 import '../auth/auth_controller.dart';
 import '../indexing/index_card.dart';
 import 'backup_controller.dart';
@@ -39,13 +37,7 @@ class BackupScreen extends ConsumerWidget {
         status.phase != BackupPhase.unsupported;
 
     return Scaffold(
-      // Long press opens the throwaway model test (see ai_spike).
-      appBar: AppBar(
-        title: GestureDetector(
-          onLongPress: kIsWeb ? null : () => openSpikeScreen(context),
-          child: const Text('Backup'),
-        ),
-      ),
+      appBar: AppBar(title: const Text('Backup')),
       body: ListView(
         padding: const EdgeInsets.symmetric(vertical: 8),
         children: [
