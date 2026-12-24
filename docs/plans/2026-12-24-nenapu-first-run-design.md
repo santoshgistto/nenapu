@@ -1,6 +1,6 @@
 # Nenapu: first-run setup and accounts
 
-Date: 2026-12-24 · Status: approved by Santosh, 2026-12-24 · Issue #105 · Builds on [design.md](../design.md)
+Date: 2026-12-24 · Status: **waiting for Santosh's review**; nothing is built until then · Issue #105 · Builds on [design.md](../design.md)
 
 ## 1. What and why
 
@@ -113,7 +113,7 @@ Three risky points were tested on a copy of the server (PocketBase v0.43.3):
 | Removing an account with albums | Refused, because albums and their photos point back to the person | Its spaces go first, then its photos, then the account. Tested: nothing left behind, on disk either |
 | Hiding the dashboard | It is built into PocketBase | A check in front of it answers "not found". Tested |
 
-A deleted account could also be ended by its own owner through the API today. That is closed; only an admin removes accounts.
+People can also delete their own account through the API today. That is closed: only an admin removes accounts.
 
 ## 9. Calls made by Claude, to check while reading
 

@@ -3,8 +3,10 @@
 library;
 
 export 'src/confirm.dart';
+export 'src/frame.dart';
 export 'src/message.dart';
 export 'src/notice.dart';
+export 'src/page_column.dart';
 export 'src/photo_tile.dart';
 export 'src/section_heading.dart';
 export 'src/status_card.dart';

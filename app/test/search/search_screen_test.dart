@@ -91,7 +91,7 @@ void main() {
   }
 
   Future<void> openSearch(WidgetTester t) async {
-    await t.tap(find.byTooltip('Search'));
+    await t.tap(find.text('Describe a photo'));
     await settle(t);
   }
 
@@ -157,7 +157,9 @@ void main() {
     await type(t, 'cat');
 
     expect(
-      find.text('Nothing is indexed yet. Turn on the search index in Backup.'),
+      find.text(
+        'Nothing is indexed yet. Turn on the search index in Settings.',
+      ),
       findsOneWidget,
     );
   });
@@ -291,7 +293,7 @@ void main() {
   testWidgets('where the models cannot run there is no search icon', (t) async {
     await open(t, supported: false);
 
-    expect(find.byTooltip('Search'), findsNothing);
+    expect(find.text('Describe a photo'), findsNothing);
   });
 
   test('megabytes are whole numbers for the prompt', () {

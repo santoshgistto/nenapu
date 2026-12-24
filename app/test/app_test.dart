@@ -29,6 +29,10 @@ class _SignedInAuth extends AuthController {
 }
 
 Future<ProviderContainer> _pump(WidgetTester t, {bool signedIn = false}) async {
+  t.view
+    ..physicalSize = const Size(400, 800)
+    ..devicePixelRatio = 1;
+  addTearDown(t.view.reset);
   final container = ProviderContainer(
     overrides: [
       if (signedIn) authControllerProvider.overrideWith(_SignedInAuth.new),
@@ -58,11 +62,11 @@ void main() {
     expect(find.text('Sign in to Nenapu'), findsOneWidget);
   });
 
-  testWidgets('signed-in app opens on the timeline with three tabs', (t) async {
+  testWidgets('signed-in app opens on the timeline with two tabs', (t) async {
     await _pump(t, signedIn: true);
     expect(find.text('Sign in to Nenapu'), findsNothing);
     expect(find.byType(NavigationBar), findsOneWidget);
-    for (final label in ['Photos', 'Albums', 'Backup']) {
+    for (final label in ['Photos', 'Albums']) {
       expect(
         find.descendant(
           of: find.byType(NavigationBar),

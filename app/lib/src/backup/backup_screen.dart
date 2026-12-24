@@ -3,8 +3,6 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_media/nenapu_media.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
-import '../auth/auth_controller.dart';
-import '../indexing/index_card.dart';
 import 'backup_controller.dart';
 import 'backup_settings.dart';
 
@@ -19,8 +17,7 @@ String withThousands(int number) {
   return out.toString();
 }
 
-/// The Backup tab: turn backup on, see how it is going, change its
-/// settings, and sign out.
+/// Turn backup on, see how it is going, and change its settings.
 class BackupScreen extends ConsumerWidget {
   const BackupScreen({super.key});
 
@@ -28,7 +25,6 @@ class BackupScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final status = ref.watch(backupControllerProvider);
     final settings = ref.watch(backupSettingsProvider).value;
-    final auth = ref.watch(authControllerProvider);
     final controller = ref.read(backupControllerProvider.notifier);
     final settingsController = ref.read(backupSettingsProvider.notifier);
 
@@ -39,8 +35,7 @@ class BackupScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(title: const Text('Backup')),
-      body: ListView(
-        padding: const EdgeInsets.symmetric(vertical: 8),
+      body: PageColumn(
         children: [
           switch (status.phase) {
             BackupPhase.unsupported => const _Intro(
@@ -113,33 +108,9 @@ class BackupScreen extends ConsumerWidget {
               ),
             ),
           ],
-          const IndexCard(),
-          const Divider(height: 32),
-          if (auth is SignedIn)
-            ListTile(
-              leading: const Icon(Icons.dns_outlined),
-              title: const Text('Server'),
-              subtitle: Text(auth.serverUrl),
-            ),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Sign out'),
-            onTap: () => _signOut(context, ref),
-          ),
         ],
       ),
     );
-  }
-
-  Future<void> _signOut(BuildContext context, WidgetRef ref) async {
-    final confirmed = await askToConfirm(
-      context,
-      message: 'Sign out of Nenapu? Backup stops until you sign in again.',
-      confirm: 'Sign out',
-    );
-    if (confirmed) {
-      await ref.read(authControllerProvider.notifier).signOut();
-    }
   }
 }
 
