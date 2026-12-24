@@ -18,7 +18,9 @@ class Asset {
     required this.originalFile,
     required this.previewFile,
     this.sha256 = '',
-  });
+    this.favorite,
+    DateTime? updated,
+  }) : updated = updated ?? created;
 
   factory Asset.fromRecord(RecordModel record) {
     return Asset(
@@ -40,6 +42,10 @@ class Asset {
       originalFile: record.getStringValue('original'),
       previewFile: record.getStringValue('preview'),
       sha256: record.getStringValue('sha256'),
+      favorite: record.data.containsKey('favorite')
+          ? record.getBoolValue('favorite')
+          : null,
+      updated: _date(record.getStringValue('updated')),
     );
   }
 
@@ -68,6 +74,14 @@ class Asset {
 
   /// Lowercase hex SHA-256 of the original file.
   final String sha256;
+
+  /// Whether it was marked as a favorite when it was loaded; null when
+  /// the server is too old to know. Screens ask [FavoriteMarks], which
+  /// also knows of later changes.
+  final bool? favorite;
+
+  /// When its record last changed on the server.
+  final DateTime updated;
 
   /// Where this asset belongs in the timeline.
   DateTime get sortDate => takenAt ?? created;

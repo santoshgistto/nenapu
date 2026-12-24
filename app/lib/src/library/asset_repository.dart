@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import 'asset.dart';
+import 'timeline.dart';
 
 /// One page of the library, newest first.
 class AssetPage {
@@ -32,6 +33,22 @@ class AssetRepository {
   Future<Asset> get(String id) => _client.guard(
     () async =>
         Asset.fromRecord(await _client.pb.collection('assets').getOne(id)),
+  );
+
+  /// Every photo marked as a favorite, newest first.
+  Future<List<Asset>> favorites() => _client.guard(() async {
+    final records = await _client.pb
+        .collection('assets')
+        .getFullList(filter: 'favorite = true');
+    return records.map(Asset.fromRecord).toList()..sort(newestFirst);
+  });
+
+  Future<Asset> setFavorite(String id, bool favorite) => _client.guard(
+    () async => Asset.fromRecord(
+      await _client.pb
+          .collection('assets')
+          .update(id, body: {'favorite': favorite}),
+    ),
   );
 
   /// Deletes the server's copy. The phone's own gallery is never touched.

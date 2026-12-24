@@ -20,9 +20,14 @@ class ViewerAction {
     required this.onPressed,
     this.busy = false,
     this.color = Colors.white,
-  });
+    String? hint,
+  }) : hint = hint ?? label;
 
+  /// Written under the icon.
   final String label;
+
+  /// What pressing it does, for the tooltip and screen readers.
+  final String hint;
   final IconData icon;
   final VoidCallback onPressed;
 
@@ -77,7 +82,7 @@ class ViewerTopBar extends StatelessWidget {
               ),
               for (final action in actions)
                 IconButton(
-                  tooltip: action.label,
+                  tooltip: action.hint,
                   color: action.color,
                   icon: _icon(action),
                   onPressed: action.busy ? null : action.onPressed,
@@ -131,7 +136,7 @@ class _BottomAction extends StatelessWidget {
       button: true,
       enabled: !action.busy,
       child: Tooltip(
-        message: action.label,
+        message: action.hint,
         child: InkWell(
           onTap: action.busy ? null : action.onPressed,
           borderRadius: BorderRadius.circular(16),
@@ -143,12 +148,15 @@ class _BottomAction extends StatelessWidget {
               children: [
                 _icon(action),
                 const SizedBox(height: 4),
-                Text(
-                  action.label,
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                  style: Theme.of(context).textTheme.labelSmall
-                      ?.copyWith(color: Colors.white),
+                // The tooltip already says it.
+                ExcludeSemantics(
+                  child: Text(
+                    action.label,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: Theme.of(context).textTheme.labelSmall
+                        ?.copyWith(color: Colors.white),
+                  ),
                 ),
               ],
             ),

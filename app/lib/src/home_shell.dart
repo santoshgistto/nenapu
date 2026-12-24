@@ -5,6 +5,8 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 
 import 'backup/backup_controller.dart';
 import 'backup/backup_screen.dart' show withThousands;
+import 'favorites/favorite_marks.dart';
+import 'favorites/favorites_screen.dart';
 import 'indexing/index_controller.dart';
 import 'router.dart';
 import 'settings/account.dart';
@@ -45,7 +47,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// Null for a screen above the frame, which leaves it as it was.
   static bool? _isInside(String path) => switch (path) {
-    Routes.timeline || Routes.albums => false,
+    Routes.timeline || Routes.albums || Routes.favorites => false,
     _ when path.startsWith('${Routes.albums}/') => true,
     _ => null,
   };
@@ -75,17 +77,24 @@ class _HomeShellState extends ConsumerState<HomeShell> {
         if (!didPop) shell.goBranch(0);
       },
       child: NenapuFrame(
-        items: const [
-          FrameItem(
+        items: [
+          const FrameItem(
             label: 'Photos',
             icon: Icons.photo_library_outlined,
             selectedIcon: Icons.photo_library,
           ),
-          FrameItem(
+          const FrameItem(
             label: 'Albums',
             icon: Icons.collections_bookmark_outlined,
             selectedIcon: Icons.collections_bookmark,
           ),
+          if (ref.watch(favoritesOfferedProvider) ||
+              shell.currentIndex == FavoritesScreen.tab)
+            const FrameItem(
+              label: 'Favorites',
+              icon: Icons.favorite_border,
+              selectedIcon: Icons.favorite,
+            ),
         ],
         selected: shell.currentIndex,
         onSelected: (index) {

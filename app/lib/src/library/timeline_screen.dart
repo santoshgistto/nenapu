@@ -6,6 +6,7 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 import '../albums/add_to_album.dart';
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
+import '../favorites/favorite_button.dart';
 import '../router.dart';
 import '../tab_taps.dart';
 import 'asset_tile.dart';
@@ -52,6 +53,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
           ? SelectionBar(
               selection: _selection,
               actions: [
+                FavoriteButton(selection: _selection, assets: assets),
                 AddToAlbumButton(selection: _selection, assets: assets),
               ],
             )
