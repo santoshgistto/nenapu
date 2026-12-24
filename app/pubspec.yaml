@@ -41,6 +41,8 @@ dependencies:
     path: packages/nenapu_ai
   nenapu_media:
     path: packages/nenapu_media
+  nenapu_ui:
+    path: packages/nenapu_ui
   pocketbase: ^0.26.0
   flutter_secure_storage: ^11.2.0
   http: ^1.7.0

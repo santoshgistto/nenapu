@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
@@ -41,10 +42,30 @@ class TimelineScreen extends ConsumerWidget {
       body: switch (timeline) {
         AsyncData(:final value) when client != null =>
           value.assets.isEmpty
-              ? _Empty(onSetUp: () => context.go(Routes.backup))
+              ? MessagePage(
+                  message: Message(
+                    icon: Icons.photo_library_outlined,
+                    title: 'No photos yet',
+                    body:
+                        'Photos and videos you back up from this phone will '
+                        'appear here.',
+                    action: FilledButton(
+                      onPressed: () => context.go(Routes.backup),
+                      child: const Text('Set up backup'),
+                    ),
+                  ),
+                )
               : _Grid(state: value, client: client),
-        AsyncError() => _LoadError(
-          onRetry: () => ref.invalidate(timelineControllerProvider),
+        AsyncError() => MessagePage(
+          message: Message(
+            icon: Icons.cloud_off_outlined,
+            title: "Couldn't load your photos",
+            body: 'Check your connection and that your server is on.',
+            action: FilledButton(
+              onPressed: () => ref.invalidate(timelineControllerProvider),
+              child: const Text('Try again'),
+            ),
+          ),
         ),
         _ => const Center(child: CircularProgressIndicator()),
       },
@@ -98,11 +119,7 @@ class _GridState extends ConsumerState<_Grid> {
   Future<void> _refresh() async {
     final done = await ref.read(timelineControllerProvider.notifier).refresh();
     if (done || !mounted) return;
-    ScaffoldMessenger.of(context)
-      ..hideCurrentSnackBar()
-      ..showSnackBar(
-        const SnackBar(content: Text("Couldn't refresh your photos.")),
-      );
+    showNotice(context, "Couldn't refresh your photos.");
   }
 
   @override
@@ -182,101 +199,8 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
-  ) {
-    final theme = Theme.of(context);
-    return ColoredBox(
-      color: theme.colorScheme.surface,
-      child: Align(
-        alignment: AlignmentDirectional.centerStart,
-        child: Padding(
-          padding: const EdgeInsets.symmetric(horizontal: 16),
-          child: Text(label, style: theme.textTheme.titleSmall),
-        ),
-      ),
-    );
-  }
+  ) => SizedBox.expand(child: SectionHeading(label));
 
   @override
   bool shouldRebuild(_DayHeader oldDelegate) => oldDelegate.label != label;
-}
-
-class _Empty extends StatelessWidget {
-  const _Empty({required this.onSetUp});
-
-  final VoidCallback onSetUp;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return _Message(
-      icon: Icons.photo_library_outlined,
-      title: 'No photos yet',
-      body: "Photos and videos you back up from this phone will appear here.",
-      action: FilledButton(
-        onPressed: onSetUp,
-        child: const Text('Set up backup'),
-      ),
-      theme: theme,
-    );
-  }
-}
-
-class _LoadError extends StatelessWidget {
-  const _LoadError({required this.onRetry});
-
-  final VoidCallback onRetry;
-
-  @override
-  Widget build(BuildContext context) {
-    return _Message(
-      icon: Icons.cloud_off_outlined,
-      title: "Couldn't load your photos",
-      body: 'Check your connection and that your server is on.',
-      action: FilledButton(onPressed: onRetry, child: const Text('Try again')),
-      theme: Theme.of(context),
-    );
-  }
-}
-
-class _Message extends StatelessWidget {
-  const _Message({
-    required this.icon,
-    required this.title,
-    required this.body,
-    required this.action,
-    required this.theme,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final Widget action;
-  final ThemeData theme;
-
-  @override
-  Widget build(BuildContext context) {
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: 16),
-            Text(title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            const SizedBox(height: 24),
-            action,
-          ],
-        ),
-      ),
-    );
-  }
 }

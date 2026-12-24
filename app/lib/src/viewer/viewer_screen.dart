@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_media/nenapu_media.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
@@ -151,42 +152,25 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   }
 
   Future<void> _delete(Asset asset) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: const Text(
-          'Delete from Nenapu? The copy on this phone is not affected.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
+    final confirmed = await askToConfirm(
+      context,
+      message: 'Delete from Nenapu? The copy on this phone is not affected.',
+      confirm: 'Delete',
     );
-    if (confirmed != true || !mounted) return;
+    if (!confirmed || !mounted) return;
 
     try {
       await ref.read(assetRepositoryProvider).delete(asset.id);
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Couldn't delete. Try again.")),
-      );
+      showNotice(context, "Couldn't delete. Try again.");
       return;
     }
     ref.read(timelineControllerProvider.notifier).remove(asset.id);
     if (mounted) _close(deleted: true);
   }
 
-  void _say(String message) => ScaffoldMessenger.of(context)
-    ..hideCurrentSnackBar()
-    ..showSnackBar(SnackBar(content: Text(message)));
+  void _say(String message) => showNotice(context, message);
 
   Future<void> _edit(Asset asset) async {
     final client = ref.read(nenapuClientProvider);
@@ -496,9 +480,7 @@ class _VideoPageState extends ConsumerState<_VideoPage> {
       setState(() => _playing = widget.client.originalUrl(widget.asset, token));
     } on Object {
       if (!mounted) return;
-      ScaffoldMessenger.of(context).showSnackBar(
-        const SnackBar(content: Text("Couldn't play this video. Try again.")),
-      );
+      showNotice(context, "Couldn't play this video. Try again.");
     } finally {
       if (mounted) setState(() => _starting = false);
     }

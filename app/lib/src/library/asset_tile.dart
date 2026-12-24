@@ -1,5 +1,6 @@
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/nenapu_client.dart';
 import '../router.dart';
@@ -54,63 +55,17 @@ class AssetTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final isVideo = asset.kind == AssetKind.video;
-    return Semantics(
-      button: true,
-      label: isVideo ? 'Video' : 'Photo',
-      child: Stack(
-        key: ValueKey('tile-${asset.id}'),
-        fit: StackFit.expand,
-        children: [
-          Hero(
-            tag: source.heroTag(asset),
-            child: AssetPicture(client: client, asset: asset),
-          ),
-          if (isVideo)
-            Positioned(
-              right: 4,
-              bottom: 4,
-              child: _DurationBadge(asset.duration),
-            ),
-          // On top, so the press shows over the picture.
-          Material(
-            type: MaterialType.transparency,
-            child: InkWell(
-              onTap: () => _open(context),
-              onLongPress: onLongPress,
-            ),
-          ),
-        ],
+    return PhotoTile(
+      key: ValueKey('tile-${asset.id}'),
+      picture: Hero(
+        tag: source.heroTag(asset),
+        child: AssetPicture(client: client, asset: asset),
       ),
-    );
-  }
-}
-
-class _DurationBadge extends StatelessWidget {
-  const _DurationBadge(this.duration);
-
-  final Duration duration;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.play_arrow, size: 14, color: Colors.white),
-            Text(
-              formatDuration(duration),
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
+      videoLength: asset.kind == AssetKind.video
+          ? formatDuration(asset.duration)
+          : null,
+      onTap: () => _open(context),
+      onLongPress: onLongPress,
     );
   }
 }

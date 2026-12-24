@@ -1,0 +1,11 @@
+/// How Nenapu looks: colours, type, themes and the widgets its screens
+/// share. Knows nothing about photos, accounts or the server.
+library;
+
+export 'src/confirm.dart';
+export 'src/message.dart';
+export 'src/notice.dart';
+export 'src/photo_tile.dart';
+export 'src/section_heading.dart';
+export 'src/status_card.dart';
+export 'src/theme.dart';

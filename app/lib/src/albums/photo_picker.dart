@@ -1,8 +1,11 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../auth/auth_controller.dart';
+import '../library/asset.dart';
 import '../library/asset_picture.dart';
+import '../library/timeline.dart';
 import '../library/timeline_controller.dart';
 
 /// Lets the user tick photos from the library. Pops with the chosen
@@ -24,7 +27,6 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
   Widget build(BuildContext context) {
     final timeline = ref.watch(timelineControllerProvider);
     final client = ref.watch(nenapuClientProvider);
-    final theme = Theme.of(context);
 
     return Scaffold(
       appBar: AppBar(
@@ -41,7 +43,9 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
       body: switch (timeline) {
         AsyncData(:final value) when client != null =>
           value.assets.isEmpty
-              ? const Center(child: Text('No photos in your library yet.'))
+              ? const MessagePage(
+                  message: Message(title: 'No photos in your library yet.'),
+                )
               : NotificationListener<ScrollNotification>(
                   onNotification: (notification) {
                     final metrics = notification.metrics;
@@ -62,8 +66,14 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
                       final asset = value.assets[index];
                       final taken = widget.alreadyIn.contains(asset.id);
                       final chosen = _chosen.contains(asset.id);
-                      return GestureDetector(
+                      return PhotoTile(
                         key: ValueKey('pick-${asset.id}'),
+                        picture: AssetPicture(client: client, asset: asset),
+                        videoLength: asset.kind == AssetKind.video
+                            ? formatDuration(asset.duration)
+                            : null,
+                        chosen: chosen,
+                        note: taken ? 'In album' : null,
                         onTap: taken
                             ? null
                             : () => setState(
@@ -71,56 +81,13 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
                                     ? _chosen.remove(asset.id)
                                     : _chosen.add(asset.id),
                               ),
-                        child: Stack(
-                          fit: StackFit.expand,
-                          children: [
-                            Opacity(
-                              opacity: taken ? 0.4 : 1,
-                              child: AssetPicture(client: client, asset: asset),
-                            ),
-                            if (taken)
-                              Center(
-                                child: DecoratedBox(
-                                  decoration: BoxDecoration(
-                                    color: Colors.black54,
-                                    borderRadius: BorderRadius.circular(4),
-                                  ),
-                                  child: const Padding(
-                                    padding: EdgeInsets.symmetric(
-                                      horizontal: 6,
-                                      vertical: 2,
-                                    ),
-                                    child: Text(
-                                      'In album',
-                                      style: TextStyle(
-                                        color: Colors.white,
-                                        fontSize: 12,
-                                      ),
-                                    ),
-                                  ),
-                                ),
-                              ),
-                            if (chosen)
-                              Positioned(
-                                top: 6,
-                                right: 6,
-                                child: CircleAvatar(
-                                  radius: 12,
-                                  backgroundColor: theme.colorScheme.primary,
-                                  child: Icon(
-                                    Icons.check,
-                                    size: 16,
-                                    color: theme.colorScheme.onPrimary,
-                                  ),
-                                ),
-                              ),
-                          ],
-                        ),
                       );
                     },
                   ),
                 ),
-        AsyncError() => const Center(child: Text("Couldn't load your photos.")),
+        AsyncError() => const MessagePage(
+          message: Message(title: "Couldn't load your photos."),
+        ),
         _ => const Center(child: CircularProgressIndicator()),
       },
     );
