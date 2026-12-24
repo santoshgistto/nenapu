@@ -38,12 +38,12 @@ Files: `migrations/008_accounts.go`, `internal/accounts/{accounts,commands}.go`,
 - [x] Tests: a member cannot set any of the three fields or delete themselves, and can change name and password; a disabled account cannot sign in and its old token gets 401; migration on an empty, an old and an already migrated database.
 
 ### 2. Setup on the server
-Files: `internal/accounts/{setup,code,banner,dashboard}.go`.
-- [ ] `GET /api/nenapu/setup` → `{"needed": bool, "name": string}`, open to all.
-- [ ] `POST /api/nenapu/setup` with `code`, `server_name`, `name`, `email`, `password` → the same answer as signing in. 403 `wrong_code`, 409 `already_set_up`, 429 `too_many_tries`. The check and the account are one transaction. The server name is PocketBase's application name setting.
-- [ ] Terminal text as in the design, for: all addresses, this machine only, https with a domain, already set up. PocketBase's installer is switched off.
-- [ ] `serve --dashboard`; without it `/_` and `/_/…` are 404 and superuser sign-in is 403.
-- [ ] Tests: each answer above; the code in lower case and without the dash; two at once; the code is gone after use; no code in the log.
+Files: `internal/accounts/{setup,start,dashboard}.go`.
+- [x] `GET /api/nenapu/setup` → `{"needed": bool, "name": string}`, open to all.
+- [x] `POST /api/nenapu/setup` with `code`, `server_name`, `name`, `email`, `password` → the same answer as signing in. 403 `wrong_code`, 409 `already_set_up`, 429 `too_many_tries`. The check and the account are one transaction. The server name is PocketBase's application name setting.
+- [x] Terminal text as in the design, for: all addresses, this machine only, https with a domain, already set up. PocketBase's installer is switched off.
+- [x] `serve --dashboard`; without it `/_` and `/_/…` are 404 and superuser sign-in is 403.
+- [x] Tests: each answer above; the code in lower case and without the dash; two at once; the code is gone after use; no code in the log.
 
 ### 3. Admin routes
 Files: `internal/accounts/admin.go`.

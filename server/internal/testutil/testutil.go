@@ -7,6 +7,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 
+	"nenapu/server/internal/accounts"
 	"nenapu/server/internal/app"
 )
 
@@ -15,11 +16,17 @@ import (
 // The caller must call Cleanup.
 func NewTestApp(t testing.TB) *tests.TestApp {
 	t.Helper()
+	return NewTestAppWith(t, &accounts.Options{})
+}
+
+// NewTestAppWith is NewTestApp for a server started with opts.
+func NewTestAppWith(t testing.TB, opts *accounts.Options) *tests.TestApp {
+	t.Helper()
 	testApp, err := tests.NewTestApp(t.TempDir())
 	if err != nil {
 		t.Fatalf("new test app: %v", err)
 	}
-	app.Register(testApp)
+	app.Register(testApp, opts)
 	return testApp
 }
 

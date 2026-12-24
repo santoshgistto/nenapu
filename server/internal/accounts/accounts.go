@@ -4,7 +4,10 @@ package accounts
 
 import (
 	"crypto/rand"
+	"fmt"
 	"math/big"
+	"os"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -20,9 +23,59 @@ const (
 // alphabet has no characters that look alike when read from a screen.
 const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
-// Register attaches the account rules to app.
-func Register(app core.App) {
+// Options are chosen when the server starts.
+type Options struct {
+	// Dashboard opens PocketBase's own dashboard, for maintenance.
+	Dashboard bool
+
+	// NewCode and Now are replaced in tests.
+	NewCode func() string
+	Now     func() time.Time
+}
+
+func (o *Options) newCode() string {
+	if o.NewCode != nil {
+		return o.NewCode()
+	}
+	return NewCode()
+}
+
+func (o *Options) now() time.Time {
+	if o.Now != nil {
+		return o.Now()
+	}
+	return time.Now()
+}
+
+// Register attaches the account rules, setting up, and the start-up text
+// to app.
+func Register(app core.App, opts *Options) {
 	app.OnRecordUpdateRequest("users").BindFunc(ownPassword)
+	hideDashboard(app, opts)
+
+	s := &setup{opts: opts}
+	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		if err := s.prepare(se.App); err != nil {
+			return err
+		}
+		se.Router.GET(SetupPath, s.status)
+		se.Router.POST(SetupPath, s.create)
+
+		// Nenapu has its own way of setting up.
+		se.InstallerFunc = nil
+		if se.StartBannerFunc != nil {
+			se.StartBannerFunc = func(url string) {
+				fmt.Print(Start{
+					URL:       url,
+					Address:   homeAddress(),
+					Program:   os.Args[0],
+					Code:      s.code,
+					Dashboard: opts.Dashboard,
+				})
+			}
+		}
+		return se.Next()
+	})
 }
 
 // ownPassword lets go of a temporary password once its owner has chosen

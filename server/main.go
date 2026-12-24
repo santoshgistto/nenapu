@@ -7,7 +7,7 @@ import (
 )
 
 func main() {
-	if err := app.New().Start(); err != nil {
+	if err := app.New().Execute(); err != nil {
 		log.Fatal(err)
 	}
 }
