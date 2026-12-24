@@ -96,7 +96,7 @@ Santosh is the first user. It is built as a general product from day one, so it 
 
 **Accounts.** Public sign-up is closed. An admin creates each account in the PocketBase dashboard.
 
-**App code.** Three parts of the app are Flutter packages of their own, in `app/packages/`: `nenapu_ai` (on-device AI, section 6) and `nenapu_media` (the phone's gallery, previews, video playback and the photo editor) and `nenapu_ui` (colours, font, themes and shared widgets). None of them knows anything about the server, accounts or backup.
+**App code.** Three parts of the app are Flutter packages of their own, in `app/packages/`: `nenapu_ai` (on-device AI, section 6), `nenapu_media` (the phone's gallery, previews, video playback and the photo editor) and `nenapu_ui` (colours, font, themes and shared widgets). None of them knows anything about the server, accounts or backup.
 
 ## 5. Data model (PocketBase collections)
 
