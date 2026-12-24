@@ -62,7 +62,7 @@ In the phone app there is also the server address. "Set up a new server" on the 
 
 ## 4. Accounts
 
-For admins only, under "Server" on the Backup tab. It moves to Settings when that screen exists.
+For admins only, under "Server" in Settings.
 
 ```
 Accounts                              [ Add ]
@@ -80,7 +80,7 @@ Ravi          Turned off          0.4 GB
 - **Server name** can be changed.
 - **Storage** counts originals and previews, not the small thumbnails the server makes.
 
-Everyone, admin or not, can change their own name and password on the same screen as "Server".
+Everyone, admin or not, can change their own name and password in Settings too.
 
 **Privacy.** Admin screens show names, emails, counts and sizes, never photos. Whoever runs the machine can still read the files on disk, and the screen for adding someone says so.
 
