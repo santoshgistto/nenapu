@@ -10,10 +10,11 @@ The app works, but it looks like standard Material with Nenapu's colours. Santos
 - The app and the web gallery look like the prototype, in light and dark.
 - One package, `nenapu_ui`, holds the look and the shared widgets.
 - Wide windows get a proper layout.
+- Moving between screens feels immediate, and never loses the person's place (section 7).
 - Photos can be marked as favorites, and old photos can be reached quickly.
 
 **Not included**
-- People, Highlights, slideshow, web upload and web search. Each arrives with its own plan and takes a place already reserved here (section 7).
+- People, Highlights, slideshow, web upload and web search. Each arrives with its own plan and takes a place already reserved here (section 8).
 - Tags, and a separate Flashbacks page.
 - Restyling the photo editor.
 
@@ -122,7 +123,37 @@ On phones the logo row scrolls away and the search bar stays.
 
 **Accessibility.** Every icon button has a label. Tap areas are at least 48 by 48. Layouts hold at 200% text size. Movement is reduced when the device asks for it. Keyboard focus is visible in the web gallery.
 
-## 7. Places kept for later
+## 7. Navigation
+
+Santosh reported that tapping to move around did not feel good. The app was run to find out why, on 2026-12-24: the web gallery in Chrome against a real server with 260 photos and a simulated home network (40 ms delay, 20 Mbit/s), and the phone app's screens in Flutter tests. It was not run on a phone.
+
+**Found**
+
+| What happens | Why | Seen in |
+|---|---|---|
+| Opening a photo first shows a blank light-grey page, then the photo | The viewer ignores the small picture already on screen and waits for the large one. Its waiting colour is the theme's light grey, on a black screen | Chrome |
+| Opening an album shows an empty page with no name and a spinner, every time | The album and its photos are fetched one after the other, nothing is kept, and the name already known from the list is not used | Chrome |
+| Back on the Albums or Backup tab closes the app | Tabs have no way back to Photos | Test |
+| The timeline jumps to another place | After a backup, and on pull to refresh, everything loaded is replaced by the first 200 photos. With 600 loaded, the position moved from 26,982 to 9,740 | Test |
+| In the web gallery the address does not change for a photo or an album, so refreshing or sharing the address loses the page | Pages are opened in a way the router leaves out of the address | Chrome |
+| Tapping a photo gives no response until the next page appears | Tiles have no pressed state | Code |
+
+**Suspected, not confirmed:** taps may lag on a phone while backup runs, because files are checksummed on the same thread that draws the screen. On a PC this caused no delay. It needs a phone to confirm; the change is small and safe, so it is made anyway.
+
+**Ruled out:** tapping a photo twice quickly opens it only once. The browser's Back button returns to the right screen.
+
+**How it should work**
+- **Photos** open at once: the picture grows from its tile, on black, and sharpens when the large copy arrives. The photos on either side are fetched ahead, so swiping shows no blank page. Closing returns to the same tile.
+- **Albums** open at once with their name, and with tile-shaped placeholders until the photos arrive. The two requests run together. An album opened before shows what it had, then updates.
+- **Back** goes from any other tab to Photos first, and closes the app only from Photos.
+- **Tapping the current tab** scrolls it to the top.
+- **Refreshing** adds and removes what changed and keeps the place.
+- **Web addresses:** every photo and album has its own address, which survives a refresh.
+- **Tiles and cards** respond the moment they are pressed.
+- **Movement** is short, about 250 ms or less, and is replaced by a plain fade when the device asks for less motion. Switching tabs has no slide.
+- **Checksums** run off the drawing thread.
+
+## 8. Places kept for later
 
 | Feature | Where it goes | Issue |
 |---|---|---|
@@ -134,7 +165,7 @@ On phones the logo row scrolls away and the search bar stays.
 | Upload in the web gallery | Main button at the top of the side bar | none yet |
 | Admin screens | Settings | #105 |
 
-## 8. Server changes
+## 9. Server changes
 
 Two, both small.
 
@@ -143,28 +174,30 @@ Two, both small.
 
 An updated app on an older server hides Favorites and Years instead of showing errors.
 
-## 9. Build order
+## 10. Build order
 
 Each step is one issue, one branch and one pull request, and leaves the app usable.
 
-1. `nenapu_ui`: theme, font and shared widgets, used by the existing screens. The package's checks are added to the App workflow.
-2. Frame: navigation, header, Settings, and Backup moved out of the bar. Two items (Photos, Albums) until step 5.
-3. Photos and Albums, with columns by width, small tiles and selecting.
-4. Viewer, Search, Backup and Sign-in.
-5. Favorites, server and app. The heart in the viewer, on tiles and in selection arrives here, not in steps 3 and 4.
-6. Months and Years, server and app.
-7. Check on Santosh's phone and in a browser, from one APK built by hand.
+1. **Navigation fixes** (section 7), on today's screens, so they arrive without waiting for the new look.
+2. `nenapu_ui`: theme, font and shared widgets, used by the existing screens. The package's checks are added to the App workflow.
+3. Frame: navigation, header, Settings, and Backup moved out of the bar. Two items (Photos, Albums) until step 6.
+4. Photos and Albums, with columns by width, small tiles and selecting.
+5. Viewer, Search, Backup and Sign-in.
+6. Favorites, server and app. The heart in the viewer, on tiles and in selection arrives here, not in steps 4 and 5.
+7. Months and Years, server and app.
+8. Check on Santosh's phone and in a browser, from an APK built by hand. One earlier APK after step 1 lets him judge the navigation on its own.
 
-This plan should not delay first-run setup (issue #105), which Santosh wants first. Step 1 and #105 can be done in either order; building #105's screens after step 1 saves restyling them.
+This plan should not delay first-run setup (issue #105), which Santosh wants first. Steps 1 and 2 are small enough to come before it, and building #105's screens after step 2 saves restyling them.
 
-## 10. How it is checked
+## 11. How it is checked
 
 - Tests for each package widget in light, dark and at 200% text size; layout tests at 390, 900 and 1360 wide.
-- The app's existing tests keep passing. Those that look for the Backup tab change with step 2.
+- The app's existing tests keep passing. Those that look for the Backup tab change with step 3.
+- Tests for each navigation problem in section 7, written first and failing before the fix. The web gallery is checked in Chrome on the same simulated network.
 - Go tests for both server changes, including that one account cannot see or change another's.
-- Scrolling a library of several thousand photos on Santosh's phone, before and after step 3.
+- Scrolling a library of several thousand photos on Santosh's phone, before and after step 4.
 
-## 11. Calls made by Claude, to check while reading
+## 12. Calls made by Claude, to check while reading
 
 - Square tiles instead of the staggered grid (section 2).
 - Years as cards. The prototype shows a grid under each year, which is a very long scroll for a large library.
@@ -173,3 +206,4 @@ This plan should not delay first-run setup (issue #105), which Santosh wants fir
 - Dark colours: the prototype has none.
 - Quiet text slightly darker than in the prototype, so it stays readable on mint.
 - One favorite mark per photo, not per person.
+- Navigation fixes come first, before the new look.
