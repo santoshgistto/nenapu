@@ -47,10 +47,10 @@ Files: `internal/accounts/{setup,start,dashboard}.go`.
 
 ### 3. Admin routes
 Files: `internal/accounts/admin.go`.
-- [ ] Under `/api/nenapu/admin`, admins only (403 otherwise): `GET users` (id, name, email, admin, disabled, created, photos, bytes), `POST users` (name, email → account and temporary password), `PATCH users/{id}` (name, admin, disabled), `POST users/{id}/reset-password`, `DELETE users/{id}` (email), `PATCH server` (name).
-- [ ] Refusals: 409 `own_account` for turning off, demoting or removing oneself; 409 `not_turned_off`; 400 `email_does_not_match`; 409 `email_in_use`.
-- [ ] Removing: spaces, then photos in batches, then the account.
-- [ ] Tests: a member and a guest get nothing from any route; every refusal; after removal no records or files are left and another account's are untouched; removal resumed after stopping half way; no route returns a photo.
+- [x] Under `/api/nenapu/admin`, admins only (403 otherwise): `GET users` (id, name, email, admin, disabled, created, photos, bytes), `POST users` (name, email → account and temporary password), `PATCH users/{id}` (name, admin, disabled), `POST users/{id}/reset-password`, `DELETE users/{id}` (email), `PATCH server` (name).
+- [x] Refusals: 409 `own_account` for turning off, demoting or removing oneself; 409 `not_turned_off`; 400 `email_does_not_match`; 409 `email_in_use`.
+- [x] Removing: photos in batches, then spaces and the account together, so an account is whole until the end.
+- [x] Tests: a member and a guest get nothing from any route; every refusal; after removal no records or files are left and another account's are untouched; removal resumed after stopping half way; no route returns a photo.
 
 ### 4. Setup and passwords in the app
 Files: `lib/src/setup/{setup_screen,setup_status}.dart`, `lib/src/auth/{auth_controller,sign_in_screen,new_password_screen}.dart`, `lib/src/router.dart`.

@@ -5,12 +5,16 @@ import (
 	"net/http"
 	"strings"
 
+	"ganigeorgiev.com/pocketbase/dbx"
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
 
 // errBlank is for a name that was left empty.
 var errBlank = validation.NewError("validation_required", "Cannot be blank.")
+
+// errTaken is for an email that another account has.
+var errTaken = validation.NewError("validation_not_unique", "Already in use.")
 
 // refuse answers with a short code. The app has the words for it.
 func refuse(e *core.RequestEvent, status int, code string) error {
@@ -40,9 +44,18 @@ func newUser(app core.App, name, email string) (*core.Record, error) {
 	if err != nil {
 		return nil, err
 	}
+	// One person, however they write their address.
+	email = strings.ToLower(strings.TrimSpace(email))
+	taken, err := app.CountRecords("users", dbx.NewExp("LOWER([[email]]) = {:email}", dbx.Params{"email": email}))
+	if err != nil {
+		return nil, err
+	}
+	if taken > 0 {
+		return nil, validation.Errors{"email": errTaken}
+	}
 	user := core.NewRecord(users)
 	user.Set("name", name)
-	user.SetEmail(strings.TrimSpace(email))
+	user.SetEmail(email)
 	// Nenapu sends no mail, so there is nothing to confirm.
 	user.SetVerified(true)
 	return user, nil
