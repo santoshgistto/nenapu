@@ -374,7 +374,7 @@ void main() {
       t.view.physicalSize = const Size(800, 400);
       await t.pumpAndSettle();
       final landscape = t.getSize(find.byKey(const ValueKey('tile-a0'))).width;
-      expect(landscape, closeTo((800 - 100 - 18) / 5, 2));
+      expect(landscape, closeTo((800 - 100 - 18 - 4 * 5) / 5, 2));
     });
   });
 }

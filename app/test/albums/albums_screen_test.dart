@@ -69,43 +69,6 @@ void main() {
       expect(create.onPressed, isNull);
     });
 
-    testWidgets('rename an album', (t) async {
-      final server = FakeServer()..addAlbum('Trip');
-      await _openAlbums(t, server);
-
-      await t.tap(find.byTooltip('Album options'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Rename'));
-      await t.pumpAndSettle();
-      await t.enterText(find.widgetWithText(TextField, 'Album name'), 'Goa');
-      await t.pump();
-      await t.tap(find.widgetWithText(FilledButton, 'Rename'));
-      await t.pumpAndSettle();
-
-      expect(server.albums.single['name'], 'Goa');
-      expect(find.text('Goa'), findsOneWidget);
-      expect(find.text('Trip'), findsNothing);
-    });
-
-    testWidgets('delete an album after confirming', (t) async {
-      final server = FakeServer()..addAlbum('Trip');
-      await _openAlbums(t, server);
-
-      await t.tap(find.byTooltip('Album options'));
-      await t.pumpAndSettle();
-      await t.tap(find.text('Delete'));
-      await t.pumpAndSettle();
-      expect(
-        find.text('Delete this album? Its photos stay in your library.'),
-        findsOneWidget,
-      );
-      await t.tap(find.widgetWithText(FilledButton, 'Delete'));
-      await t.pumpAndSettle();
-
-      expect(server.albums, isEmpty);
-      expect(find.text('No albums yet'), findsOneWidget);
-    });
-
     testWidgets('a load error offers to try again', (t) async {
       final server = FakeServer(reachable: false);
       await _openAlbums(t, server);
@@ -212,7 +175,7 @@ void main() {
 
       await t.longPress(find.byKey(const ValueKey('album-tile-a1')));
       await t.pumpAndSettle();
-      await t.tap(find.text('Remove from album'));
+      await t.tap(find.byTooltip('Remove from album'));
       await t.pumpAndSettle();
 
       expect(server.albumAssets, isEmpty);

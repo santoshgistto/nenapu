@@ -4,6 +4,7 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../auth/auth_controller.dart';
 import '../library/asset_tile.dart';
+import '../library/tile_size.dart';
 import 'search_controller.dart';
 
 /// Find photos by describing what is in them.
@@ -15,9 +16,7 @@ class SearchScreen extends ConsumerWidget {
     final state = ref.watch(searchControllerProvider);
     final controller = ref.read(searchControllerProvider.notifier);
     final client = ref.watch(nenapuClientProvider);
-    final columns = MediaQuery.orientationOf(context) == Orientation.landscape
-        ? 5
-        : 3;
+    final small = ref.watch(smallTilesProvider).value ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -90,11 +89,7 @@ class SearchScreen extends ConsumerWidget {
           client == null
               ? const SizedBox.shrink()
               : GridView.builder(
-                  gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                    crossAxisCount: columns,
-                    mainAxisSpacing: 2,
-                    crossAxisSpacing: 2,
-                  ),
+                  gridDelegate: photoGrid(context, small: small),
                   itemCount: assets.length,
                   itemBuilder: (context, index) => AssetTile(
                     asset: assets[index],

@@ -24,6 +24,17 @@ class AlbumRepository {
     return records.map(Album.fromRecord).toList();
   });
 
+  /// How many photos and videos the album holds.
+  Future<int> count(String albumId) => _client.guard(() async {
+    final page = await _pb
+        .collection('album_assets')
+        .getList(
+          perPage: 1,
+          filter: _pb.filter('album = {:album}', {'album': albumId}),
+        );
+    return page.totalItems;
+  });
+
   Future<Album> get(String id) => _client.guard(
     () async => Album.fromRecord(
       await _pb.collection('albums').getOne(id, expand: 'cover'),

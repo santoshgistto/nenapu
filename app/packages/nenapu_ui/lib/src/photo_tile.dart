@@ -5,7 +5,7 @@ import 'theme.dart';
 /// One photo or video in a grid.
 ///
 /// Marks sit on their own dark patch, so they can be read on any photo.
-class PhotoTile extends StatelessWidget {
+class PhotoTile extends StatefulWidget {
   const PhotoTile({
     super.key,
     required this.picture,
@@ -14,6 +14,7 @@ class PhotoTile extends StatelessWidget {
     this.note,
     this.onTap,
     this.onLongPress,
+    this.onChoose,
   });
 
   final Widget picture;
@@ -30,8 +31,28 @@ class PhotoTile extends StatelessWidget {
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
 
+  /// Starts choosing with this one. Offered as a tick while a mouse is
+  /// over the tile; a finger has [onLongPress].
+  final VoidCallback? onChoose;
+
+  @override
+  State<PhotoTile> createState() => _PhotoTileState();
+}
+
+class _PhotoTileState extends State<PhotoTile> {
+  bool _mouseOver = false;
+
   @override
   Widget build(BuildContext context) {
+    final PhotoTile(
+      :picture,
+      :videoLength,
+      :chosen,
+      :note,
+      :onTap,
+      :onLongPress,
+      :onChoose,
+    ) = widget;
     final colors = Theme.of(context).colorScheme;
     final length = videoLength;
     final ticked = chosen ?? false;
@@ -62,7 +83,7 @@ class PhotoTile extends StatelessWidget {
               Center(
                 child: Padding(
                   padding: const EdgeInsets.all(4),
-                  child: _Patch(text: note!),
+                  child: _Patch(text: note),
                 ),
               ),
             if (ticked) ...[
@@ -82,17 +103,66 @@ class PhotoTile extends StatelessWidget {
                 ),
               ),
             ],
+            if (chosen == false && note == null)
+              const Positioned(
+                key: ValueKey('not chosen'),
+                top: 6,
+                right: 6,
+                child: _EmptyTick(),
+              ),
             // On top, so the press shows over the picture.
             if (onTap != null || onLongPress != null)
               Material(
                 type: MaterialType.transparency,
-                child: InkWell(onTap: onTap, onLongPress: onLongPress),
+                child: InkWell(
+                  onTap: onTap,
+                  onLongPress: onLongPress,
+                  onHover: onChoose == null
+                      ? null
+                      : (over) => setState(() => _mouseOver = over),
+                ),
+              ),
+            if (_mouseOver && onChoose != null && chosen == null)
+              Positioned(
+                top: 0,
+                right: 0,
+                child: MouseRegion(
+                  // Still over the tile while over the tick.
+                  onEnter: (_) => setState(() => _mouseOver = true),
+                  onExit: (_) => setState(() => _mouseOver = false),
+                  child: Tooltip(
+                    message: 'Select',
+                    child: GestureDetector(
+                      behavior: HitTestBehavior.opaque,
+                      onTap: onChoose,
+                      child: const Padding(
+                        padding: EdgeInsets.all(6),
+                        child: _EmptyTick(),
+                      ),
+                    ),
+                  ),
+                ),
               ),
           ],
         ),
       ),
     );
   }
+}
+
+class _EmptyTick extends StatelessWidget {
+  const _EmptyTick();
+
+  @override
+  Widget build(BuildContext context) => Container(
+    width: 24,
+    height: 24,
+    decoration: BoxDecoration(
+      shape: BoxShape.circle,
+      color: Colors.black.withValues(alpha: 0.35),
+      border: Border.all(color: Colors.white, width: 2),
+    ),
+  );
 }
 
 class _Patch extends StatelessWidget {

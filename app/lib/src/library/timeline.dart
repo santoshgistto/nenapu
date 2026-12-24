@@ -73,6 +73,13 @@ String dayLabel(DateTime day, {DateTime? today}) {
   return '${day.day} ${_months[day.month - 1]} ${day.year}';
 }
 
+/// The date to show beside "Today" and "Yesterday"; null for other days,
+/// whose label already is the date.
+String? dayDetail(DateTime day, {DateTime? today}) {
+  final date = '${day.day} ${_months[day.month - 1]} ${day.year}';
+  return dayLabel(day, today: today) == date ? null : date;
+}
+
 /// A video length such as "0:07", "3:05" or "1:02:03".
 String formatDuration(Duration duration) {
   final hours = duration.inHours;

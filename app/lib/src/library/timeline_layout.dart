@@ -5,8 +5,8 @@ import 'timeline.dart';
 /// added or removed above them.
 class TimelineLayout {
   TimelineLayout({
-    required List<TimelineSection> sections,
-    required double width,
+    required this.sections,
+    required this.width,
     required this.columns,
     required this.gap,
     required this.headerHeight,
@@ -22,6 +22,8 @@ class TimelineLayout {
     }
   }
 
+  final List<TimelineSection> sections;
+  final double width;
   final int columns;
   final double gap;
   final double headerHeight;
@@ -29,6 +31,12 @@ class TimelineLayout {
 
   /// By asset id, in timeline order.
   final _tops = <String, double>{};
+
+  /// Whether this still describes [sections] at this size.
+  bool isFor(List<TimelineSection> sections, double width, int columns) =>
+      identical(sections, this.sections) &&
+      width == this.width &&
+      columns == this.columns;
 
   /// The scroll position in [after] that shows the same photos as
   /// [offset] does here. When the first one on screen is gone, the next
