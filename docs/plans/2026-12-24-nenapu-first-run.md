@@ -66,7 +66,7 @@ Files: `lib/src/accounts/{server_account,accounts_repository,accounts_screen,for
 - [x] Tests: a member sees no Accounts; each action and each refusal; Remove stays off until the email matches; text at 200%.
 
 ### 6. Finish
-- [ ] README: the new way to set up; the dashboard under maintenance.
-- [ ] `design.md` and `status.md`.
-- [ ] A new server set up in Chrome from the printed link, a second person added and removed, with the real binary. An existing data folder updated the same way.
+- [x] README: the new way to set up; the dashboard under maintenance.
+- [x] `design.md` and `status.md`.
+- [x] A new server set up in Chrome from the printed link, a second person added and removed, with the real binary. An existing data folder updated the same way.
 - [ ] On Santosh's phone: set up with the code, and add a second account.

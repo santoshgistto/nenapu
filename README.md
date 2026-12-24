@@ -45,13 +45,20 @@ With the binary for your machine (renamed to `nenapu` here):
 ./nenapu serve --http 0.0.0.0:8090
 ```
 
-Open `http://<machine>:8090/` in a browser for the web gallery and `http://<machine>:8090/_/` for the admin dashboard. The gallery is served by the binary itself and needs no internet connection.
+The terminal shows a link. Open it in a browser, give your server a name and create your account. You are the admin.
 
-Create the first admin account:
-
-```sh
-./nenapu superuser upsert you@example.com 'a-long-password'
 ```
+Nenapu is running. Set it up here:
+http://192.168.1.20:8090/#/setup?code=K7M4-QX2P
+
+Setting up from the phone app? The code is K7M4-QX2P
+```
+
+The code is made afresh at every start and works only until the server is set up. The gallery is served by the binary itself and needs no internet connection.
+
+Without `--http 0.0.0.0:8090` only the machine itself can reach the server.
+
+**Updating a server you already use:** copy its `pb_data/` folder first. At the first start, the oldest account becomes the admin and the terminal says which one.
 
 ## Search by description
 
@@ -64,7 +71,20 @@ In the phone app, open Settings (the round button at the top) and turn on **Sear
 
 ## Accounts
 
-Public sign-up is closed: nobody can register themselves. An admin creates each account from the admin dashboard at `/_/` (collection `users`, "New record"). Every new account gets its own private "Personal" space automatically.
+Nobody can register themselves. An admin adds people in **Settings > Accounts**, in the app or the web gallery, and gives each a temporary password. Nenapu asks them to choose their own when they sign in. Everyone's photos are private: admins see names, emails and storage, never photos. Whoever runs the machine can still read the files on its disk.
+
+An account can be turned off, which signs the person out everywhere and keeps their photos, and then removed, which deletes them for good.
+
+When no admin can sign in, run these on the server's machine. The server can keep running.
+
+```sh
+./nenapu reset-password you@example.com
+./nenapu make-admin you@example.com
+```
+
+### PocketBase's dashboard
+
+Nenapu is built on PocketBase, whose own dashboard you should not need. It is closed: `/_/` is not found and PocketBase's superusers cannot sign in. For maintenance, start the server with `--dashboard`, and create a superuser with `./nenapu superuser upsert EMAIL PASSWORD`. A superuser can read and change everything.
 
 ## Data and backup
 

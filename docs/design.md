@@ -94,7 +94,7 @@ Santosh is the first user. It is built as a general product from day one, so it 
 
 **Dedup.** The client asks `GET /api/nenapu/assets/exists?sha256=…` before uploading; if the same account already has the file, the upload is skipped. A unique index on (owner, sha256) rejects any duplicate that slips past the check.
 
-**Accounts.** Public sign-up is closed. An admin creates each account in the PocketBase dashboard.
+**Accounts.** Public sign-up is closed. The first account is made with a setup code from the server's terminal and is an admin. Admins add, turn off and remove accounts in Settings. PocketBase's dashboard is closed unless the server is started with `--dashboard`. See [the first-run design](plans/2026-12-24-nenapu-first-run-design.md).
 
 **App code.** Three parts of the app are Flutter packages of their own, in `app/packages/`: `nenapu_ai` (on-device AI, section 6), `nenapu_media` (the phone's gallery, previews, video playback and the photo editor) and `nenapu_ui` (colours, font, themes and shared widgets). None of them knows anything about the server, accounts or backup.
 

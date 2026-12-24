@@ -1,4 +1,3 @@
-import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
@@ -10,6 +9,7 @@ import '../backup/backup_screen.dart' show withThousands;
 import '../settings/account.dart';
 import '../settings/account_badge.dart';
 import 'accounts_repository.dart';
+import 'copy_text.dart';
 import 'form_dialog.dart';
 import 'server_account.dart';
 
@@ -399,11 +399,12 @@ class _PasswordDialog extends StatefulWidget {
 }
 
 class _PasswordDialogState extends State<_PasswordDialog> {
-  bool _copied = false;
+  /// Null until Copy is pressed.
+  bool? _copied;
 
   Future<void> _copy() async {
-    await Clipboard.setData(ClipboardData(text: widget.password));
-    if (mounted) setState(() => _copied = true);
+    final copied = await copyText(widget.password);
+    if (mounted) setState(() => _copied = copied);
   }
 
   @override
@@ -423,13 +424,20 @@ class _PasswordDialogState extends State<_PasswordDialog> {
           'Give it to ${widget.name}. Nenapu asks them to choose their own '
           'when they sign in. It is not shown again.',
         ),
+        if (_copied == false) ...[
+          const SizedBox(height: 12),
+          Text(
+            "Couldn't copy it here. Write it down instead.",
+            style: TextStyle(color: Theme.of(context).colorScheme.error),
+          ),
+        ],
       ],
     ),
     actions: [
       TextButton.icon(
         onPressed: _copy,
-        icon: Icon(_copied ? Icons.check : Icons.copy_outlined),
-        label: Text(_copied ? 'Copied' : 'Copy'),
+        icon: Icon(_copied ?? false ? Icons.check : Icons.copy_outlined),
+        label: Text(_copied ?? false ? 'Copied' : 'Copy'),
       ),
       FilledButton(
         onPressed: () => Navigator.of(context).pop(),
