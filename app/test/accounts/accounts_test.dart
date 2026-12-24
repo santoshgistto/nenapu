@@ -105,6 +105,31 @@ void main() {
     expect(find.text('Meera'), findsOneWidget);
   });
 
+  testWidgets('says so when the password cannot be copied', (t) async {
+    t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+      SystemChannels.platform,
+      (call) async => call.method == 'Clipboard.setData'
+          ? throw PlatformException(code: 'copy_fail')
+          : null,
+    );
+    addTearDown(
+      () => t.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        SystemChannels.platform,
+        null,
+      ),
+    );
+    await _open(t, _family());
+    await _tap(t, find.text('Ravi'));
+    await _tap(t, find.text('Reset password'));
+    await _tap(t, _button('Reset password'));
+    await _tap(t, find.text('Copy'));
+    expect(
+      find.text("Couldn't copy it here. Write it down instead."),
+      findsOneWidget,
+    );
+    expect(find.text('Copied'), findsNothing);
+  });
+
   testWidgets('a password can be reset, after asking', (t) async {
     await _open(t, _family());
     await _tap(t, find.text('Ravi'));

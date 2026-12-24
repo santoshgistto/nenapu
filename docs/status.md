@@ -1,19 +1,22 @@
 # Nenapu: status
 
-As of 2026-12-24, after Months and Years (issue #125). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. The design for first-run setup (issue #105) waits for Santosh's review; nothing of it is built. The design is in [design.md](design.md).
+As of 2026-12-24, after first-run setup (issue #105). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
 
 The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The media editor still needs its check on a phone.
 
 ## What works
 
 **Server** (one Go binary, PocketBase v0.43.3)
-- Accounts with closed sign-up; a personal space is created with each account.
+- Setup with a code from the terminal; the first account is an admin. On a server from before this, the oldest account becomes one.
+- Accounts with closed sign-up; a personal space is created with each account. Admins add, turn off, reset and remove them; commands `reset-password` and `make-admin` for when no admin can sign in.
 - Photo and video upload (original up to 20 GB, preview up to 20 MB), duplicate rejection per account, albums.
 - Vector storage (`embeddings`) and search by vector (`POST /api/nenapu/search`), with no ML runtime on the server.
-- Web gallery compiled into the binary and served at `/`; admin dashboard at `/_/`.
+- Web gallery compiled into the binary and served at `/`. PocketBase's dashboard at `/_/` only with `--dashboard`.
 - Binaries for linux/arm64, linux/amd64 and darwin/arm64 are built by the **Server** workflow when it is run by hand or for a `v*` tag (artifact `nenapu-binaries`).
 
 **App** (Flutter 3.50.4, `com.santosh.nenapu`, Android 10+, iOS 16+)
+- Setting up a new server, in the gallery and the phone app. Accounts in Settings for admins; own name and password for everyone.
+- A temporary password has to be replaced before anything opens. Sessions are renewed when the app starts.
 - Sign-in by server address, with https-then-http fallback for home-network addresses.
 - Timeline, viewer (photos and videos), albums.
 - Moving around (issue #110): a photo opens with the picture already on screen and grows from its tile; the ones on either side are fetched ahead; swiping follows the grid it was opened from. Albums open with their name and last known photos. Back leads to Photos before leaving the app. A refresh keeps the place in the timeline. In the web gallery each photo and album has its own address.
@@ -41,12 +44,14 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 388 Flutter tests and 105 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
+| App logic | 423 Flutter tests and 105 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 
 ## Not checked yet
 
+- Setting up from the phone app, and Accounts on a phone: checked in tests and in Chrome only.
+- Removing an account with thousands of photos: how long it takes on a Raspberry Pi.
 - The new colours and font on a phone: checked in Chrome, light and dark, with outside network blocked.
 - The faster navigation on a phone: checked in tests and in Chrome only. Whether taps lagged during backup before files were checksummed off the main thread is not known.
 - Search quality on a real library, and whether the order of results is good.
@@ -82,6 +87,7 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 
 ## Known gaps
 
+- A session lasts a week from when the app was last opened. Background backup alone does not renew it.
 - Search has no score cut-off: it returns the closest 60 photos however weak the match, so a small library shows everything, in ranked order.
 - Indexing runs only while the app is open and has no battery or heat throttle.
 - A photo that cannot be read for indexing is retried only after the app restarts.
