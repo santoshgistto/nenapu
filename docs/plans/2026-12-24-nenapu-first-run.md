@@ -60,10 +60,10 @@ Files: `lib/src/setup/{setup_screen,setup_status}.dart`, `lib/src/auth/{auth_con
 - [x] Tests: each server answer has its own message; the form keeps what was typed after an error; an older server; the review focus lines 4 and 5.
 
 ### 5. Accounts in the app
-Files: `lib/src/accounts/{account,accounts_repository,accounts_screen}.dart`, `lib/src/settings/settings_screen.dart`.
-- [ ] The list, Add, and the actions in the design. The temporary password is shown once, with Copy.
-- [ ] "Accounts" is shown to admins only. Name and password for everyone.
-- [ ] Tests: a member sees no Accounts; each action and each refusal; Remove stays off until the email matches; text at 200%.
+Files: `lib/src/accounts/{server_account,accounts_repository,accounts_screen,form_dialog}.dart`, `lib/src/settings/settings_screen.dart`.
+- [x] The list, Add, and the actions in the design. The temporary password is shown once, with Copy.
+- [x] "Accounts" is shown to admins only. Name and password for everyone.
+- [x] Tests: a member sees no Accounts; each action and each refusal; Remove stays off until the email matches; text at 200%.
 
 ### 6. Finish
 - [ ] README: the new way to set up; the dashboard under maintenance.

@@ -1,0 +1,440 @@
+import 'package:flutter/services.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
+
+import '../api/nenapu_client.dart';
+import '../auth/auth_controller.dart';
+import '../auth/auth_page.dart';
+import '../backup/backup_screen.dart' show withThousands;
+import '../settings/account.dart';
+import '../settings/account_badge.dart';
+import 'accounts_repository.dart';
+import 'form_dialog.dart';
+import 'server_account.dart';
+
+enum _Action { makeAdmin, stopAdmin, resetPassword, turnOff, turnOn, remove }
+
+/// Who may use this server, for its admins.
+class AccountsScreen extends ConsumerStatefulWidget {
+  const AccountsScreen({super.key});
+
+  @override
+  ConsumerState<AccountsScreen> createState() => _AccountsScreenState();
+}
+
+class _AccountsScreenState extends ConsumerState<AccountsScreen> {
+  AccountsRepository get _accounts => ref.read(accountsRepositoryProvider);
+
+  void _reload() => ref.invalidate(serverAccountsProvider);
+
+  /// Runs [change] and returns what to tell the user if it fails.
+  Future<String?> _try(Future<void> Function() change) async {
+    try {
+      await change();
+      return null;
+    } on AccountFailure catch (failure) {
+      return failure.message;
+    } on Unauthorized {
+      // The router is already leaving.
+      return null;
+    } on Object {
+      return AccountFailure.failed.message;
+    }
+  }
+
+  Future<void> _change(Future<void> Function() change) async {
+    final error = await _try(change);
+    if (!mounted) return;
+    _reload();
+    if (error != null) showNotice(context, error);
+  }
+
+  Future<void> _rename(String current) async {
+    final name = TextEditingController(text: current);
+    final saved = await showFormDialog(
+      context,
+      FormDialog(
+        title: 'Rename the server',
+        fields: [
+          TextFormField(
+            controller: name,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Server name'),
+            textCapitalization: TextCapitalization.sentences,
+            validator: notBlank('Give your server a name.'),
+          ),
+        ],
+        action: 'Save',
+        onSubmit: () => _try(() => _accounts.renameServer(name.text)),
+      ),
+    );
+    if (saved && mounted) _reload();
+  }
+
+  Future<void> _add() async {
+    final name = TextEditingController();
+    final email = TextEditingController();
+    String? password;
+    final added = await showFormDialog(
+      context,
+      FormDialog(
+        title: 'Add someone',
+        text:
+            'They get their own private photos. Nobody sees them in Nenapu, '
+            'but whoever runs the server machine can read the files on it.',
+        fields: [
+          TextFormField(
+            controller: name,
+            autofocus: true,
+            decoration: const InputDecoration(labelText: 'Name'),
+            textCapitalization: TextCapitalization.words,
+            textInputAction: TextInputAction.next,
+            validator: notBlank('Enter their name.'),
+          ),
+          TextFormField(
+            controller: email,
+            decoration: const InputDecoration(labelText: 'Email'),
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+            validator: notBlank('Enter their email.'),
+          ),
+        ],
+        action: 'Add account',
+        onSubmit: () => _try(() async {
+          password = await _accounts.add(name: name.text, email: email.text);
+        }),
+      ),
+    );
+    if (!added || !mounted) return;
+    _reload();
+    if (password case final password?) {
+      await _showPassword(name.text.trim(), password);
+    }
+  }
+
+  Future<void> _showPassword(String name, String password) => showDialog<void>(
+    context: context,
+    barrierDismissible: false,
+    builder: (_) => _PasswordDialog(name: name, password: password),
+  );
+
+  Future<void> _choose(ServerAccount account) async {
+    final action = await showModalBottomSheet<_Action>(
+      context: context,
+      showDragHandle: true,
+      isScrollControlled: true,
+      constraints: const BoxConstraints(maxWidth: 640),
+      builder: (_) => _ActionSheet(account: account),
+    );
+    if (action == null || !mounted) return;
+    final name = account.label;
+    switch (action) {
+      case _Action.makeAdmin:
+        if (await askToConfirm(
+          context,
+          message:
+              '$name will be able to add, turn off and remove accounts. '
+              "Admins don't see other people's photos.",
+          confirm: 'Make admin',
+        )) {
+          await _change(() => _accounts.setAdmin(account.id, true));
+        }
+      case _Action.stopAdmin:
+        await _change(() => _accounts.setAdmin(account.id, false));
+      case _Action.turnOn:
+        await _change(() => _accounts.setDisabled(account.id, false));
+      case _Action.turnOff:
+        if (await askToConfirm(
+          context,
+          message:
+              '$name will be signed out everywhere and backup stops. '
+              'Their photos stay. You can turn the account on again.',
+          confirm: 'Turn off',
+        )) {
+          await _change(() => _accounts.setDisabled(account.id, true));
+        }
+      case _Action.resetPassword:
+        if (await askToConfirm(
+          context,
+          message:
+              '$name will be signed out everywhere and gets a temporary '
+              'password from you.',
+          confirm: 'Reset password',
+        )) {
+          String? password;
+          await _change(() async {
+            password = await _accounts.resetPassword(account.id);
+          });
+          if (password case final password? when mounted) {
+            await _showPassword(name, password);
+          }
+        }
+      case _Action.remove:
+        await _remove(account);
+    }
+  }
+
+  Future<void> _remove(ServerAccount account) async {
+    final email = TextEditingController();
+    final matches = ValueNotifier(false);
+    email.addListener(
+      () => matches.value =
+          email.text.trim().toLowerCase() == account.email.toLowerCase(),
+    );
+    final count = account.photos == 1
+        ? '1 photo or video'
+        : '${withThousands(account.photos)} photos and videos';
+    final removed = await showFormDialog(
+      context,
+      FormDialog(
+        title: 'Remove ${account.label}?',
+        text:
+            'This deletes the account and its $count '
+            '(${formatBytes(account.bytes)}) from the server for good. '
+            'With many photos it can take some minutes.\n\n'
+            'Type the email of the account to go on.',
+        fields: [
+          TextFormField(
+            controller: email,
+            decoration: InputDecoration(labelText: account.email),
+            keyboardType: TextInputType.emailAddress,
+            autocorrect: false,
+          ),
+        ],
+        action: 'Remove',
+        ready: matches,
+        onSubmit: () =>
+            _try(() => _accounts.remove(account.id, email: email.text)),
+      ),
+    );
+    if (!mounted) return;
+    _reload();
+    if (removed) showNotice(context, '${account.label} has been removed');
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final admin = ref.watch(accountProvider).admin;
+    final loaded = admin ? ref.watch(serverAccountsProvider) : null;
+    final ownId = switch (ref.watch(authControllerProvider)) {
+      SignedIn(:final userId) => userId,
+      _ => '',
+    };
+    return Scaffold(
+      appBar: AppBar(
+        title: const Text('Accounts'),
+        actions: [
+          if (loaded?.hasValue ?? false)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton.tonalIcon(
+                onPressed: _add,
+                icon: const Icon(Icons.person_add_outlined),
+                label: const Text('Add'),
+              ),
+            ),
+        ],
+      ),
+      body: switch (loaded) {
+        null => MessagePage(
+          message: Message(
+            icon: Icons.lock_outline,
+            title: AccountFailure.notAdmin.message,
+          ),
+        ),
+        // Stays on screen while it is read again.
+        AsyncValue(:final value?) => PageColumn(
+          children: [
+            ListTile(
+              leading: const Icon(Icons.dns_outlined),
+              title: Text(value.serverName),
+              subtitle: const Text('Server name'),
+              trailing: const Icon(Icons.edit_outlined),
+              onTap: () => _rename(value.serverName),
+            ),
+            const Divider(height: 24),
+            for (final account in value.accounts)
+              _AccountTile(
+                account: account,
+                own: account.id == ownId,
+                onTap: account.id == ownId ? null : () => _choose(account),
+              ),
+          ],
+        ),
+        AsyncError(:final error) => MessagePage(
+          message: Message(
+            icon: Icons.cloud_off_outlined,
+            title: error == AccountFailure.notAdmin
+                ? AccountFailure.notAdmin.message
+                : "Couldn't load the accounts",
+            body: 'Check your connection and that your server is on.',
+            action: FilledButton(
+              onPressed: _reload,
+              child: const Text('Try again'),
+            ),
+          ),
+        ),
+        _ => const Center(child: CircularProgressIndicator()),
+      },
+    );
+  }
+}
+
+class _AccountTile extends StatelessWidget {
+  const _AccountTile({
+    required this.account,
+    required this.own,
+    required this.onTap,
+  });
+
+  final ServerAccount account;
+  final bool own;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    final quiet = theme.colorScheme.onSurfaceVariant;
+    return ListTile(
+      leading: Opacity(
+        opacity: account.disabled ? 0.5 : 1,
+        child: AccountBadge(
+          account: Account(name: account.name, email: account.email),
+          size: 40,
+        ),
+      ),
+      title: Text(own ? '${account.label} (you)' : account.label),
+      subtitle: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          if (account.name.isNotEmpty) Text(account.email),
+          if (account.admin) const Text('Admin'),
+          if (account.disabled)
+            Text(
+              'Turned off',
+              style: TextStyle(color: theme.colorScheme.error),
+            ),
+        ],
+      ),
+      trailing: Text(
+        formatBytes(account.bytes),
+        style: theme.textTheme.bodyMedium?.copyWith(color: quiet),
+      ),
+      onTap: onTap,
+    );
+  }
+}
+
+class _ActionSheet extends StatelessWidget {
+  const _ActionSheet({required this.account});
+
+  final ServerAccount account;
+
+  @override
+  Widget build(BuildContext context) {
+    final error = Theme.of(context).colorScheme.error;
+    Widget choice(
+      _Action action,
+      IconData icon,
+      String label, {
+      Color? color,
+    }) => ListTile(
+      leading: Icon(icon, color: color),
+      title: Text(label, style: TextStyle(color: color)),
+      onTap: () => Navigator.of(context).pop(action),
+    );
+    return SafeArea(
+      child: SingleChildScrollView(
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+              child: Text(
+                account.email,
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            choice(_Action.resetPassword, Icons.key_outlined, 'Reset password'),
+            account.admin
+                ? choice(
+                    _Action.stopAdmin,
+                    Icons.remove_moderator_outlined,
+                    'Stop being admin',
+                  )
+                : choice(
+                    _Action.makeAdmin,
+                    Icons.add_moderator_outlined,
+                    'Make admin',
+                  ),
+            if (account.disabled) ...[
+              choice(_Action.turnOn, Icons.toggle_on_outlined, 'Turn on'),
+              choice(
+                _Action.remove,
+                Icons.delete_outline,
+                'Remove',
+                color: error,
+              ),
+            ] else
+              choice(_Action.turnOff, Icons.toggle_off_outlined, 'Turn off'),
+            const SizedBox(height: 8),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// Shows a temporary password, the only time it can be seen.
+class _PasswordDialog extends StatefulWidget {
+  const _PasswordDialog({required this.name, required this.password});
+
+  final String name;
+  final String password;
+
+  @override
+  State<_PasswordDialog> createState() => _PasswordDialogState();
+}
+
+class _PasswordDialogState extends State<_PasswordDialog> {
+  bool _copied = false;
+
+  Future<void> _copy() async {
+    await Clipboard.setData(ClipboardData(text: widget.password));
+    if (mounted) setState(() => _copied = true);
+  }
+
+  @override
+  Widget build(BuildContext context) => AlertDialog(
+    title: const Text('Temporary password'),
+    scrollable: true,
+    content: Column(
+      mainAxisSize: MainAxisSize.min,
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        SelectableText(
+          widget.password,
+          style: Theme.of(context).textTheme.headlineSmall,
+        ),
+        const SizedBox(height: 16),
+        Text(
+          'Give it to ${widget.name}. Nenapu asks them to choose their own '
+          'when they sign in. It is not shown again.',
+        ),
+      ],
+    ),
+    actions: [
+      TextButton.icon(
+        onPressed: _copy,
+        icon: Icon(_copied ? Icons.check : Icons.copy_outlined),
+        label: Text(_copied ? 'Copied' : 'Copy'),
+      ),
+      FilledButton(
+        onPressed: () => Navigator.of(context).pop(),
+        child: const Text('Done'),
+      ),
+    ],
+  );
+}

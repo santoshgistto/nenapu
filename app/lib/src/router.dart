@@ -4,6 +4,7 @@ import 'package:flutter/widgets.dart'
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
+import 'accounts/accounts_screen.dart';
 import 'albums/album_screen.dart';
 import 'albums/albums_screen.dart';
 import 'auth/auth_controller.dart';
@@ -30,6 +31,7 @@ abstract final class Routes {
   static const backup = '/backup';
   static const search = '/search';
   static const settings = '/settings';
+  static const accounts = '/settings/accounts';
 
   static String asset(String id) => '/asset/$id';
   static String album(String id) => '/albums/$id';
@@ -96,6 +98,13 @@ final routerProvider = Provider<GoRouter>((ref) {
                     path: Routes.settings.substring(1),
                     parentNavigatorKey: root,
                     builder: (context, state) => const SettingsScreen(),
+                    routes: [
+                      GoRoute(
+                        path: 'accounts',
+                        parentNavigatorKey: root,
+                        builder: (context, state) => const AccountsScreen(),
+                      ),
+                    ],
                   ),
                   GoRoute(
                     path: Routes.backup.substring(1),

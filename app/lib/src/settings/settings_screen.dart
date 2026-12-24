@@ -10,6 +10,7 @@ import '../indexing/index_card.dart';
 import '../router.dart';
 import 'account.dart';
 import 'account_badge.dart';
+import 'own_account.dart';
 
 /// The account, what the app does in the background, and signing out.
 class SettingsScreen extends ConsumerWidget {
@@ -57,6 +58,26 @@ class SettingsScreen extends ConsumerWidget {
               ],
             ),
           ),
+          ListTile(
+            leading: const Icon(Icons.badge_outlined),
+            title: const Text('Name'),
+            subtitle: account.name.isEmpty ? null : Text(account.name),
+            onTap: () => changeOwnName(context, ref),
+          ),
+          ListTile(
+            leading: const Icon(Icons.key_outlined),
+            title: const Text('Password'),
+            onTap: () => changeOwnPassword(context, ref),
+          ),
+          if (account.admin)
+            ListTile(
+              leading: const Icon(Icons.group_outlined),
+              title: const Text('Accounts'),
+              subtitle: const Text('Who may use this server'),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.accounts),
+            ),
+          const Divider(height: 32),
           ListTile(
             leading: const Icon(Icons.cloud_upload_outlined),
             title: const Text('Backup'),

@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -60,9 +59,9 @@ class SamePassword implements Exception {
   const SamePassword();
 }
 
-/// The temporary password was typed wrong.
-class WrongTemporaryPassword implements Exception {
-  const WrongTemporaryPassword();
+/// The password in use, or the temporary one, was typed wrong.
+class WrongPassword implements Exception {
+  const WrongPassword();
 }
 
 /// The email or password was not accepted.
@@ -138,6 +137,8 @@ class AuthController extends Notifier<AuthState> {
   NenapuClient? _limited;
   String? _temporary;
 
+  bool _renewing = false;
+
   /// The client for the signed-in server, or null when signed out.
   NenapuClient? get client => _client;
 
@@ -194,27 +195,7 @@ class AuthController extends Notifier<AuthState> {
     final waiting = state as MustChoosePassword;
     final client = _limited!;
     if (chosen == _temporary) throw const SamePassword();
-    try {
-      await client.guard(
-        () => client.pb
-            .collection('users')
-            .update(
-              client.pb.authStore.record!.id,
-              body: {
-                'oldPassword': temporary ?? _temporary,
-                'password': chosen,
-                'passwordConfirm': chosen,
-              },
-            ),
-      );
-    } on ClientException catch (e) {
-      if (e.statusCode == 0) throw ServerCheckFailure.unreachable;
-      final data = e.response['data'];
-      if (data is Map && data.containsKey('oldPassword')) {
-        throw const WrongTemporaryPassword();
-      }
-      rethrow;
-    }
+    await _replacePassword(client, temporary ?? _temporary ?? '', chosen);
     try {
       await signIn(
         serverUrl: waiting.serverUrl,
@@ -227,17 +208,86 @@ class AuthController extends Notifier<AuthState> {
     }
   }
 
+  Future<void> _replacePassword(
+    NenapuClient client,
+    String current,
+    String chosen,
+  ) async {
+    try {
+      await client.guard(
+        () => client.pb
+            .collection('users')
+            .update(
+              client.pb.authStore.record!.id,
+              body: {
+                'oldPassword': current,
+                'password': chosen,
+                'passwordConfirm': chosen,
+              },
+            ),
+      );
+    } on ClientException catch (e) {
+      if (e.statusCode == 0) throw ServerCheckFailure.unreachable;
+      final data = e.response['data'];
+      if (data is Map && data.containsKey('oldPassword')) {
+        throw const WrongPassword();
+      }
+      rethrow;
+    }
+  }
+
+  /// Changes the name of the signed-in account.
+  Future<void> rename(String name) async {
+    final client = this.client!;
+    final record = await client.guard(
+      () => client.pb
+          .collection('users')
+          .update(client.pb.authStore.record!.id, body: {'name': name.trim()}),
+    );
+    final token = client.pb.authStore.token;
+    client.pb.authStore.save(token, record);
+    await _save(client.baseUrl, RecordAuth(token: token, record: record));
+  }
+
+  /// Changes the password of the signed-in account. This ends every
+  /// session, so this device signs in again right away.
+  Future<void> changePassword({
+    required String current,
+    required String chosen,
+  }) async {
+    final client = this.client!;
+    final signedIn = state as SignedIn;
+    final email = client.pb.authStore.record!.getStringValue('email');
+    // Until the new session is there, being refused is expected.
+    _renewing = true;
+    try {
+      await _replacePassword(client, current, chosen);
+      final auth = await client.pb
+          .collection('users')
+          .authWithPassword(email, chosen);
+      await _save(signedIn.serverUrl, auth);
+      // Told anew, so that backup carries on if it was refused just now.
+      state = SignedIn(userId: signedIn.userId, serverUrl: signedIn.serverUrl);
+    } finally {
+      _renewing = false;
+    }
+  }
+
+  void _sessionEnded() {
+    if (!_renewing) signOut().ignore();
+  }
+
   /// Renews the session and learns what an admin has changed about the
   /// account. Without a connection everything stays as it was.
   Future<void> refresh() async {
-    final client = _client;
+    final client = this.client;
     final signedIn = state;
     if (client == null || signedIn is! SignedIn) return;
     try {
       final auth = await client.guard(
         () => client.pb.collection('users').authRefresh(),
       );
-      if (identical(client, _client)) await _save(signedIn.serverUrl, auth);
+      if (identical(client, this.client)) await _save(signedIn.serverUrl, auth);
     } on Object {
       // A session that has ended was dealt with by the client.
     }
@@ -311,7 +361,7 @@ class AuthController extends Notifier<AuthState> {
       saved,
       evenTemporary: true,
       httpClientFactory: ref.read(httpClientFactoryProvider),
-      onUnauthorized: () => unawaited(signOut()),
+      onUnauthorized: _sessionEnded,
     );
     if (restored == null) {
       // Unreadable saved data is worthless; start signed out.
@@ -343,6 +393,6 @@ class AuthController extends Notifier<AuthState> {
     url,
     authStore: authStore,
     httpClientFactory: ref.read(httpClientFactoryProvider),
-    onUnauthorized: () => unawaited(signOut()),
+    onUnauthorized: _sessionEnded,
   );
 }
