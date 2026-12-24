@@ -6,6 +6,7 @@ import '../api/nenapu_client.dart';
 import '../router.dart';
 import 'asset.dart';
 import 'asset_picture.dart';
+import 'selection.dart';
 import 'timeline.dart';
 
 /// The photos a viewer was opened from, so it can swipe through the same
@@ -30,7 +31,7 @@ class AssetTile extends StatelessWidget {
     required this.asset,
     required this.client,
     required this.source,
-    this.onLongPress,
+    this.selection,
     this.onDeleted,
   });
 
@@ -40,7 +41,8 @@ class AssetTile extends StatelessWidget {
   /// The grid this tile is in.
   final AssetSource source;
 
-  final VoidCallback? onLongPress;
+  /// Lets photos be ticked, with a long press or the mouse to start.
+  final Selection? selection;
 
   /// Called when a photo was deleted in the viewer this tile opened.
   final VoidCallback? onDeleted;
@@ -55,6 +57,9 @@ class AssetTile extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final selection = this.selection;
+    final choosing = selection != null && selection.isActive;
+    final choose = selection == null ? null : () => selection.toggle(asset.id);
     return PhotoTile(
       key: ValueKey('tile-${asset.id}'),
       picture: Hero(
@@ -64,8 +69,10 @@ class AssetTile extends StatelessWidget {
       videoLength: asset.kind == AssetKind.video
           ? formatDuration(asset.duration)
           : null,
-      onTap: () => _open(context),
-      onLongPress: onLongPress,
+      chosen: choosing ? selection.contains(asset.id) : null,
+      onTap: choosing ? choose : () => _open(context),
+      onLongPress: choose,
+      onChoose: choose,
     );
   }
 }

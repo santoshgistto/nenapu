@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:pocketbase/pocketbase.dart' show ClientException;
@@ -6,7 +7,12 @@ import 'package:pocketbase/pocketbase.dart' show ClientException;
 import '../auth/auth_controller.dart';
 import '../library/asset.dart';
 import '../library/asset_tile.dart';
+import '../library/selection.dart';
+import '../library/tile_size.dart';
+import '../router.dart';
+import 'add_to_album.dart';
 import 'album.dart';
+import 'album_dialogs.dart';
 import 'album_repository.dart';
 import 'albums_controller.dart';
 import 'photo_picker.dart';
@@ -25,6 +31,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
   Album? _album;
   List<Asset>? _assets;
   bool _missing = false;
+  final _selection = Selection();
 
   AlbumRepository get _repo => ref.read(albumRepositoryProvider);
 
@@ -89,55 +96,123 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
     }
   }
 
-  Future<void> _offerRemove(Asset asset) async {
-    final remove = await showModalBottomSheet<bool>(
-      context: context,
-      builder: (context) => SafeArea(
-        child: ListTile(
-          leading: const Icon(Icons.remove_circle_outline),
-          title: const Text('Remove from album'),
-          subtitle: const Text('The photo stays in your library.'),
-          onTap: () => Navigator.of(context).pop(true),
-        ),
-      ),
-    );
-    if (remove != true) return;
+  Future<void> _removeChosen() async {
     try {
-      await _repo.remove(widget.albumId, asset.id);
+      for (final id in _selection.idsIn(_assets ?? const [])) {
+        await _repo.remove(widget.albumId, id);
+      }
+      _selection.clear();
       await _reloadAssets();
     } on Object {
       if (mounted) {
-        showNotice(context, "Couldn't remove the photo. Try again.");
+        showNotice(context, "Couldn't remove the photos. Try again.");
+      }
+    }
+  }
+
+  Future<void> _act(_AlbumAction action) async {
+    final album = _album;
+    if (album == null) return;
+    final albums = ref.read(albumsControllerProvider.notifier);
+    try {
+      switch (action) {
+        case _AlbumAction.rename:
+          final name = await askAlbumName(
+            context,
+            title: 'Rename album',
+            confirm: 'Rename',
+            initial: album.name,
+          );
+          if (name == null || name == album.name) return;
+          final renamed = await albums.rename(album.id, name);
+          if (mounted) setState(() => _album = renamed);
+        case _AlbumAction.delete:
+          final confirmed = await askToConfirm(
+            context,
+            message: 'Delete this album? Its photos stay in your library.',
+            confirm: 'Delete',
+          );
+          if (!confirmed) return;
+          await albums.delete(album.id);
+          if (mounted) context.go(Routes.albums);
+      }
+    } on Object {
+      if (mounted) {
+        showNotice(context, "Couldn't change the album. Try again.");
       }
     }
   }
 
   @override
-  Widget build(BuildContext context) {
+  void dispose() {
+    _selection.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) => ListenableBuilder(
+    listenable: _selection,
+    builder: (context, _) =>
+        SelectionScope(selection: _selection, child: _screen(context)),
+  );
+
+  Widget _screen(BuildContext context) {
     final assets = _assets;
     final client = ref.watch(nenapuClientProvider);
-    final columns = MediaQuery.orientationOf(context) == Orientation.landscape
-        ? 5
-        : 3;
+    final small = ref.watch(smallTilesProvider).value ?? false;
+    final grid = photoGrid(context, small: small);
+    _selection.keepOnly(assets ?? const []);
 
     return Scaffold(
-      appBar: AppBar(
-        title: Text(_album?.name ?? ''),
-        actions: [
-          if (assets != null)
-            IconButton(
-              tooltip: 'Add photos',
-              icon: const Icon(Icons.add_photo_alternate_outlined),
-              onPressed: _addPhotos,
+      appBar: _selection.isActive
+          ? SelectionBar(
+              selection: _selection,
+              actions: [
+                AddToAlbumButton(
+                  selection: _selection,
+                  assets: assets ?? const [],
+                ),
+                IconButton(
+                  tooltip: 'Remove from album',
+                  icon: const Icon(Icons.remove_circle_outline),
+                  onPressed: _removeChosen,
+                ),
+              ],
+            )
+          : AppBar(
+              title: Text(_album?.name ?? ''),
+              actions: [
+                if (assets != null) ...[
+                  const TileSizeButton(),
+                  IconButton(
+                    tooltip: 'Add photos',
+                    icon: const Icon(Icons.add_photo_alternate_outlined),
+                    onPressed: _addPhotos,
+                  ),
+                ],
+                if (_album != null && !_missing)
+                  PopupMenuButton<_AlbumAction>(
+                    tooltip: 'Album options',
+                    onSelected: _act,
+                    itemBuilder: (context) => const [
+                      PopupMenuItem(
+                        value: _AlbumAction.rename,
+                        child: Text('Rename'),
+                      ),
+                      PopupMenuItem(
+                        value: _AlbumAction.delete,
+                        child: Text('Delete'),
+                      ),
+                    ],
+                  ),
+              ],
             ),
-        ],
-      ),
       body: _missing
           ? const MessagePage(
               message: Message(title: "This album isn't available any more."),
             )
           : assets == null || client == null
-          ? _Loading(columns: columns)
+          ? _Loading(grid: grid)
           : assets.isEmpty
           ? MessagePage(
               message: Message(
@@ -150,7 +225,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
               ),
             )
           : GridView.builder(
-              gridDelegate: _gridOf(columns),
+              gridDelegate: grid,
               itemCount: assets.length,
               itemBuilder: (context, index) {
                 final asset = assets[index];
@@ -163,7 +238,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                       name: 'album ${widget.albumId}',
                       assets: assets,
                     ),
-                    onLongPress: () => _offerRemove(asset),
+                    selection: _selection,
                     onDeleted: () => _reloadAssets().ignore(),
                   ),
                 );
@@ -173,18 +248,13 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
   }
 }
 
-SliverGridDelegate _gridOf(int columns) =>
-    SliverGridDelegateWithFixedCrossAxisCount(
-      crossAxisCount: columns,
-      mainAxisSpacing: 2,
-      crossAxisSpacing: 2,
-    );
+enum _AlbumAction { rename, delete }
 
 /// Empty tiles where the photos will be.
 class _Loading extends StatelessWidget {
-  const _Loading({required this.columns});
+  const _Loading({required this.grid});
 
-  final int columns;
+  final SliverGridDelegateWithFixedCrossAxisCount grid;
 
   @override
   Widget build(BuildContext context) {
@@ -193,8 +263,8 @@ class _Loading extends StatelessWidget {
       label: 'Loading photos',
       child: GridView.builder(
         physics: const NeverScrollableScrollPhysics(),
-        gridDelegate: _gridOf(columns),
-        itemCount: columns * 4,
+        gridDelegate: grid,
+        itemCount: grid.crossAxisCount * 4,
         itemBuilder: (context, index) => ColoredBox(color: color),
       ),
     );

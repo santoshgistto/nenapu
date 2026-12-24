@@ -5,6 +5,7 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
+import '../backup/backup_screen.dart' show withThousands;
 import '../library/asset_picture.dart';
 import '../router.dart';
 import '../tab_taps.dart';
@@ -39,14 +40,20 @@ class AlbumsScreen extends ConsumerWidget {
     final client = ref.watch(nenapuClientProvider);
 
     return Scaffold(
-      appBar: AppBar(title: const Text('Albums')),
-      floatingActionButton: albums.hasValue
-          ? FloatingActionButton.extended(
-              onPressed: () => _create(context, ref),
-              icon: const Icon(Icons.add),
-              label: const Text('New album'),
-            )
-          : null,
+      appBar: AppBar(
+        title: const Text('Albums'),
+        actions: [
+          if (albums.hasValue)
+            Padding(
+              padding: const EdgeInsets.only(right: 12),
+              child: FilledButton.tonalIcon(
+                onPressed: () => _create(context, ref),
+                icon: const Icon(Icons.add),
+                label: const Text('New album'),
+              ),
+            ),
+        ],
+      ),
       body: switch (albums) {
         AsyncData(:final value) when client != null =>
           value.isEmpty
@@ -59,12 +66,11 @@ class AlbumsScreen extends ConsumerWidget {
                 )
               : GridView.builder(
                   primary: true,
-                  padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
+                  padding: const EdgeInsets.all(12),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
-                    maxCrossAxisExtent: 220,
+                    maxCrossAxisExtent: 270,
                     mainAxisSpacing: 12,
                     crossAxisSpacing: 12,
-                    childAspectRatio: 0.8,
                   ),
                   itemCount: value.length,
                   itemBuilder: (context, index) =>
@@ -87,104 +93,27 @@ class AlbumsScreen extends ConsumerWidget {
   }
 }
 
-enum _AlbumAction { rename, delete }
-
 class _AlbumCard extends ConsumerWidget {
   const _AlbumCard({required this.album, required this.client});
 
   final Album album;
   final NenapuClient client;
 
-  Future<void> _act(
-    BuildContext context,
-    WidgetRef ref,
-    _AlbumAction action,
-  ) async {
-    final controller = ref.read(albumsControllerProvider.notifier);
-    try {
-      switch (action) {
-        case _AlbumAction.rename:
-          final name = await askAlbumName(
-            context,
-            title: 'Rename album',
-            confirm: 'Rename',
-            initial: album.name,
-          );
-          if (name != null && name != album.name) {
-            await controller.rename(album.id, name);
-          }
-        case _AlbumAction.delete:
-          final confirmed = await askToConfirm(
-            context,
-            message: 'Delete this album? Its photos stay in your library.',
-            confirm: 'Delete',
-          );
-          if (confirmed) await controller.delete(album.id);
-      }
-    } on Object {
-      if (context.mounted) {
-        showNotice(context, "Couldn't change the album. Try again.");
-      }
-    }
-  }
-
   @override
   Widget build(BuildContext context, WidgetRef ref) {
-    final theme = Theme.of(context);
     final cover = album.cover;
-
-    return InkWell(
-      borderRadius: BorderRadius.circular(NenapuCorners.card),
+    return AlbumCard(
+      name: album.name,
+      detail: switch (ref.watch(albumCountProvider(album.id)).value) {
+        null => null,
+        0 => 'No photos',
+        1 => '1 photo',
+        final count => '${withThousands(count)} photos',
+      },
+      picture: cover == null
+          ? null
+          : AssetPicture(client: client, asset: cover),
       onTap: () => context.push(Routes.album(album.id)),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(NenapuCorners.card),
-              child: cover != null
-                  ? AssetPicture(client: client, asset: cover)
-                  : ColoredBox(
-                      color: theme.colorScheme.surfaceContainerHighest,
-                      child: Icon(
-                        Icons.photo_album_outlined,
-                        size: 40,
-                        color: theme.colorScheme.onSurfaceVariant,
-                      ),
-                    ),
-            ),
-          ),
-          Row(
-            children: [
-              Expanded(
-                child: Padding(
-                  padding: const EdgeInsets.only(left: 4),
-                  child: Text(
-                    album.name,
-                    maxLines: 1,
-                    overflow: TextOverflow.ellipsis,
-                    style: theme.textTheme.titleSmall,
-                  ),
-                ),
-              ),
-              PopupMenuButton<_AlbumAction>(
-                tooltip: 'Album options',
-                onSelected: (action) => _act(context, ref, action),
-                itemBuilder: (context) => const [
-                  PopupMenuItem(
-                    value: _AlbumAction.rename,
-                    child: Text('Rename'),
-                  ),
-                  PopupMenuItem(
-                    value: _AlbumAction.delete,
-                    child: Text('Delete'),
-                  ),
-                ],
-              ),
-            ],
-          ),
-        ],
-      ),
     );
   }
 }

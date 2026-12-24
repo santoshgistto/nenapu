@@ -11,6 +11,16 @@ final albumsControllerProvider =
       retry: (_, _) => null,
     );
 
+/// How many photos an album holds, asked for as its card comes on screen
+/// and again whenever the albums change.
+final albumCountProvider = FutureProvider.autoDispose.family<int, String>((
+  ref,
+  albumId,
+) {
+  ref.watch(albumsControllerProvider);
+  return ref.watch(albumRepositoryProvider).count(albumId);
+}, retry: (_, _) => null);
+
 /// The photos of each album opened this session, by album id, so that
 /// opening one again has something to show while it is read again.
 final albumContentsProvider = Provider<Map<String, List<Asset>>>((ref) {
@@ -31,12 +41,13 @@ class AlbumsController extends AsyncNotifier<List<Album>> {
     return album;
   }
 
-  Future<void> rename(String id, String name) async {
+  Future<Album> rename(String id, String name) async {
     final renamed = await _repo.rename(id, name);
     state = AsyncData([
       for (final album in state.value ?? const <Album>[])
         album.id == id ? renamed : album,
     ]);
+    return renamed;
   }
 
   Future<void> delete(String id) async {

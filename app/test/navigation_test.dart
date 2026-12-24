@@ -346,7 +346,10 @@ void main() {
     });
 
     bool aboutThisAlbum(http.Request r) =>
-        r.url.path.contains('album_assets') || r.url.path.endsWith('/$id');
+        (r.url.path.contains('album_assets') &&
+            // Not the count on the album's card.
+            r.url.queryParameters['perPage'] != '1') ||
+        r.url.path.endsWith('/$id');
 
     Future<void> openAlbum(WidgetTester t) async {
       await t.tap(find.text('Trip'));

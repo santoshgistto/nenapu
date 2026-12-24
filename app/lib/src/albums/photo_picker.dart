@@ -5,6 +5,7 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 import '../auth/auth_controller.dart';
 import '../library/asset.dart';
 import '../library/asset_picture.dart';
+import '../library/tile_size.dart';
 import '../library/timeline.dart';
 import '../library/timeline_controller.dart';
 
@@ -27,6 +28,7 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
   Widget build(BuildContext context) {
     final timeline = ref.watch(timelineControllerProvider);
     final client = ref.watch(nenapuClientProvider);
+    final small = ref.watch(smallTilesProvider).value ?? false;
 
     return Scaffold(
       appBar: AppBar(
@@ -55,12 +57,7 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
                     return false;
                   },
                   child: GridView.builder(
-                    gridDelegate:
-                        const SliverGridDelegateWithFixedCrossAxisCount(
-                          crossAxisCount: 3,
-                          mainAxisSpacing: 2,
-                          crossAxisSpacing: 2,
-                        ),
+                    gridDelegate: photoGrid(context, small: small),
                     itemCount: value.assets.length,
                     itemBuilder: (context, index) {
                       final asset = value.assets[index];
