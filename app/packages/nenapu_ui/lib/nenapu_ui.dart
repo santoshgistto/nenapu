@@ -14,3 +14,4 @@ export 'src/prints.dart';
 export 'src/section_heading.dart';
 export 'src/status_card.dart';
 export 'src/theme.dart';
+export 'src/view_switch.dart';

@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../auth/auth_controller.dart';
 import 'asset.dart';
 import 'asset_repository.dart';
 import 'timeline.dart';
@@ -24,6 +25,9 @@ final timelineControllerProvider =
 
 /// Loads the library a page at a time.
 class TimelineController extends AsyncNotifier<TimelineState> {
+  /// Only what was taken before then; null for everything.
+  DateTime? get before => null;
+
   static const _perPage = 200;
 
   /// The most the server returns at once.
@@ -39,7 +43,7 @@ class TimelineController extends AsyncNotifier<TimelineState> {
   Future<TimelineState> _firstPage() async {
     final page = await ref
         .watch(assetRepositoryProvider)
-        .list(perPage: _perPage);
+        .list(perPage: _perPage, before: before);
     _page = 1;
     return TimelineState(assets: page.items, hasMore: page.hasMore);
   }
@@ -57,7 +61,7 @@ class TimelineController extends AsyncNotifier<TimelineState> {
     final next = _page + 1;
     final page = await ref
         .read(assetRepositoryProvider)
-        .list(page: next, perPage: _perPage);
+        .list(page: next, perPage: _perPage, before: before);
     // A refresh may have finished in the meantime.
     if (next > _page) _page = next;
     // Photos may have been added or removed while the page was loading.
@@ -83,6 +87,8 @@ class TimelineController extends AsyncNotifier<TimelineState> {
   void insert(Asset asset) {
     final current = state.value;
     if (current == null || current.assets.any((a) => a.id == asset.id)) return;
+    final end = before;
+    if (end != null && !asset.sortDate.isBefore(end)) return;
     final at = current.assets.indexWhere((a) => newestFirst(asset, a) <= 0);
     if (at < 0 && current.hasMore) return;
     state = AsyncData(
@@ -113,8 +119,7 @@ class TimelineController extends AsyncNotifier<TimelineState> {
   /// scrolled past disappears. Returns false, and keeps what was there,
   /// when the server cannot be asked.
   Future<bool> refresh() async {
-    final before = state.value;
-    if (before == null) {
+    if (state.value == null) {
       state = await AsyncValue.guard(_firstPage);
       return !state.hasError;
     }
@@ -128,7 +133,7 @@ class TimelineController extends AsyncNotifier<TimelineState> {
       for (var page = 1; page <= pages && hasMore; page++) {
         final result = await ref
             .read(assetRepositoryProvider)
-            .list(page: page, perPage: perPage);
+            .list(page: page, perPage: perPage, before: before);
         for (final asset in result.items) {
           assets[asset.id] = asset;
         }
@@ -144,4 +149,45 @@ class TimelineController extends AsyncNotifier<TimelineState> {
       return false;
     }
   }
+}
+
+/// The library from some moment back, for looking at old photos without
+/// loading all the newer ones. Forgotten when it leaves the screen.
+final pastTimelineProvider = AsyncNotifierProvider.autoDispose
+    .family<PastTimeline, TimelineState, DateTime>(
+      PastTimeline.new,
+      retry: (_, _) => null,
+    );
+
+class PastTimeline extends TimelineController {
+  PastTimeline(this.before);
+
+  @override
+  final DateTime before;
+}
+
+/// Where Photos has jumped to; null at the newest.
+final timelineJumpProvider = NotifierProvider<TimelineJump, DateTime?>(
+  TimelineJump.new,
+);
+
+class TimelineJump extends Notifier<DateTime?> {
+  @override
+  DateTime? build() {
+    // Another account starts at its newest.
+    ref.watch(nenapuClientProvider);
+    return null;
+  }
+
+  void to(DateTime? before) => state = before;
+}
+
+/// The lists that show a change to the library: the whole one, and the
+/// old photos that are on screen.
+List<TimelineController> openTimelines(WidgetRef ref) {
+  final jump = ref.read(timelineJumpProvider);
+  return [
+    ref.read(timelineControllerProvider.notifier),
+    if (jump != null) ref.read(pastTimelineProvider(jump).notifier),
+  ];
 }
