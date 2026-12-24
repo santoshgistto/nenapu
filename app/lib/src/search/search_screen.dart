@@ -2,7 +2,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 
 import '../auth/auth_controller.dart';
-import '../library/timeline_screen.dart' show AssetTile;
+import '../library/asset_tile.dart';
 import 'search_controller.dart';
 
 /// Find photos by describing what is in them.
@@ -82,8 +82,11 @@ class SearchScreen extends ConsumerWidget {
                     crossAxisSpacing: 2,
                   ),
                   itemCount: assets.length,
-                  itemBuilder: (context, index) =>
-                      AssetTile(asset: assets[index], client: client),
+                  itemBuilder: (context, index) => AssetTile(
+                    asset: assets[index],
+                    client: client,
+                    source: AssetSource(name: 'search', assets: assets),
+                  ),
                 ),
       },
     );

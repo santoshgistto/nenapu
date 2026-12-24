@@ -1,4 +1,5 @@
 import 'package:flutter/foundation.dart';
+import 'package:flutter/widgets.dart' show FadeTransition;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -8,6 +9,7 @@ import 'auth/auth_controller.dart';
 import 'auth/sign_in_screen.dart';
 import 'backup/backup_screen.dart';
 import 'home_shell.dart';
+import 'library/asset_tile.dart';
 import 'library/timeline_screen.dart';
 import 'search/search_screen.dart';
 import 'viewer/viewer_screen.dart';
@@ -25,6 +27,11 @@ abstract final class Routes {
 }
 
 final routerProvider = Provider<GoRouter>((ref) {
+  // In the browser, an open photo or album shows in the address, so that
+  // refreshing the page or sharing the address leads back to it. Every
+  // page here can be opened from its address alone.
+  GoRouter.optionURLReflectsImperativeAPIs = true;
+
   // The router is created once; this notifier makes it re-run its
   // redirect whenever the session changes.
   final authChanged = ValueNotifier<int>(0);
@@ -89,8 +96,22 @@ final routerProvider = Provider<GoRouter>((ref) {
       // The viewer covers the whole screen, so it sits outside the shell.
       GoRoute(
         path: '/asset/:id',
-        builder: (context, state) =>
-            ViewerScreen(assetId: state.pathParameters['id']!),
+        pageBuilder: (context, state) {
+          final source = state.extra;
+          return CustomTransitionPage<bool>(
+            key: state.pageKey,
+            transitionDuration: const Duration(milliseconds: 220),
+            reverseTransitionDuration: const Duration(milliseconds: 200),
+            // The picture itself grows from its tile; the rest fades.
+            transitionsBuilder: (context, animation, _, child) =>
+                FadeTransition(opacity: animation, child: child),
+            child: ViewerScreen(
+              assetId: state.pathParameters['id']!,
+              // Missing when the page was opened from its address.
+              source: source is AssetSource ? source : null,
+            ),
+          );
+        },
       ),
     ],
   );

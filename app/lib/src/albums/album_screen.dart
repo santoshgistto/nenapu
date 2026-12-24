@@ -1,11 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:pocketbase/pocketbase.dart' show ClientException;
 
 import '../auth/auth_controller.dart';
 import '../library/asset.dart';
-import '../library/asset_picture.dart';
-import '../router.dart';
+import '../library/asset_tile.dart';
 import 'album.dart';
 import 'album_dialogs.dart';
 import 'album_repository.dart';
@@ -32,26 +31,43 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
   @override
   void initState() {
     super.initState();
+    // What is already known is shown while the server is asked.
+    for (final album in ref.read(albumsControllerProvider).value ?? <Album>[]) {
+      if (album.id == widget.albumId) _album = album;
+    }
+    _assets = ref.read(albumContentsProvider)[widget.albumId];
     _load();
   }
 
   Future<void> _load() async {
     try {
-      final album = await _repo.get(widget.albumId);
-      final assets = await _repo.assets(widget.albumId);
+      final reading = (_repo.get(widget.albumId), _repo.assets(widget.albumId));
+      await Future.wait([reading.$1, reading.$2]);
+      final album = await reading.$1;
+      final assets = await reading.$2;
       if (!mounted) return;
-      setState(() {
-        _album = album;
-        _assets = assets;
-      });
-    } on Object {
-      if (mounted) setState(() => _missing = true);
+      setState(() => _album = album);
+      _show(assets);
+    } on Object catch (error) {
+      if (!mounted) return;
+      final gone = error is ClientException && error.statusCode == 404;
+      if (_assets != null && !gone) {
+        showMessage(context, "Couldn't refresh this album.");
+        return;
+      }
+      ref.read(albumContentsProvider).remove(widget.albumId);
+      setState(() => _missing = true);
     }
+  }
+
+  void _show(List<Asset> assets) {
+    ref.read(albumContentsProvider)[widget.albumId] = assets;
+    setState(() => _assets = assets);
   }
 
   Future<void> _reloadAssets() async {
     final assets = await _repo.assets(widget.albumId);
-    if (mounted) setState(() => _assets = assets);
+    if (mounted) _show(assets);
     // The cover may have changed; let the Albums tab catch up.
     ref.read(albumsControllerProvider.notifier).refresh().ignore();
   }
@@ -101,6 +117,9 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
     final assets = _assets;
     final client = ref.watch(nenapuClientProvider);
     final theme = Theme.of(context);
+    final columns = MediaQuery.orientationOf(context) == Orientation.landscape
+        ? 5
+        : 3;
 
     return Scaffold(
       appBar: AppBar(
@@ -117,7 +136,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
       body: _missing
           ? const Center(child: Text("This album isn't available any more."))
           : assets == null || client == null
-          ? const Center(child: CircularProgressIndicator())
+          ? _Loading(columns: columns)
           : assets.isEmpty
           ? Center(
               child: Column(
@@ -142,25 +161,53 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
               ),
             )
           : GridView.builder(
-              gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
-                crossAxisCount:
-                    MediaQuery.orientationOf(context) == Orientation.landscape
-                    ? 5
-                    : 3,
-                mainAxisSpacing: 2,
-                crossAxisSpacing: 2,
-              ),
+              gridDelegate: _gridOf(columns),
               itemCount: assets.length,
               itemBuilder: (context, index) {
                 final asset = assets[index];
-                return GestureDetector(
+                return KeyedSubtree(
                   key: ValueKey('album-tile-${asset.id}'),
-                  onTap: () => context.push(Routes.asset(asset.id)),
-                  onLongPress: () => _offerRemove(asset),
-                  child: AssetPicture(client: client, asset: asset),
+                  child: AssetTile(
+                    asset: asset,
+                    client: client,
+                    source: AssetSource(
+                      name: 'album ${widget.albumId}',
+                      assets: assets,
+                    ),
+                    onLongPress: () => _offerRemove(asset),
+                    onDeleted: () => _reloadAssets().ignore(),
+                  ),
                 );
               },
             ),
+    );
+  }
+}
+
+SliverGridDelegate _gridOf(int columns) =>
+    SliverGridDelegateWithFixedCrossAxisCount(
+      crossAxisCount: columns,
+      mainAxisSpacing: 2,
+      crossAxisSpacing: 2,
+    );
+
+/// Empty tiles where the photos will be.
+class _Loading extends StatelessWidget {
+  const _Loading({required this.columns});
+
+  final int columns;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = Theme.of(context).colorScheme.surfaceContainerHighest;
+    return Semantics(
+      label: 'Loading photos',
+      child: GridView.builder(
+        physics: const NeverScrollableScrollPhysics(),
+        gridDelegate: _gridOf(columns),
+        itemCount: columns * 4,
+        itemBuilder: (context, index) => ColoredBox(color: color),
+      ),
     );
   }
 }

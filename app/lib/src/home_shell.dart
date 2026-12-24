@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'backup/backup_controller.dart';
 import 'indexing/index_controller.dart';
+import 'tab_taps.dart';
 
 /// The signed-in frame: the current section above a bottom bar with
 /// Photos, Albums and Backup.
@@ -29,15 +30,17 @@ class HomeShell extends ConsumerWidget {
       child: icon,
     );
 
-    return Scaffold(
+    final scaffold = Scaffold(
       body: shell,
       bottomNavigationBar: NavigationBar(
         selectedIndex: shell.currentIndex,
-        onDestinationSelected: (index) => shell.goBranch(
-          index,
-          // Tapping the current tab again returns to its first screen.
-          initialLocation: index == shell.currentIndex,
-        ),
+        onDestinationSelected: (index) {
+          // Tapping the current tab again returns to its first screen,
+          // and to the top of it.
+          final again = index == shell.currentIndex;
+          shell.goBranch(index, initialLocation: again);
+          if (again) ref.read(tabTapsProvider.notifier).again(index);
+        },
         destinations: [
           const NavigationDestination(
             icon: Icon(Icons.photo_library_outlined),
@@ -56,6 +59,15 @@ class HomeShell extends ConsumerWidget {
           ),
         ],
       ),
+    );
+
+    // Back leads to Photos first; only from there does it leave the app.
+    return PopScope(
+      canPop: shell.currentIndex == 0,
+      onPopInvokedWithResult: (didPop, _) {
+        if (!didPop) shell.goBranch(0);
+      },
+      child: scaffold,
     );
   }
 }

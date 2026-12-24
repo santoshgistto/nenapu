@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:io';
 
@@ -21,6 +22,17 @@ class FakeServer {
   bool isNenapu;
   String email;
   String password;
+
+  /// When set, requests it matches are not answered until [release].
+  bool Function(http.Request request)? hold;
+  Completer<void>? _held;
+
+  /// Answers the requests kept back by [hold], and keeps back no more.
+  void release() {
+    hold = null;
+    _held?.complete();
+    _held = null;
+  }
 
   /// When set, every authenticated request is answered with 401.
   bool sessionExpired = false;
@@ -269,6 +281,9 @@ class FakeServer {
 
   Future<http.Response> _handle(http.Request request) async {
     requests.add(request);
+    if (hold?.call(request) ?? false) {
+      await (_held ??= Completer<void>()).future;
+    }
     if (!reachable) throw const SocketException('Connection refused');
     if (onlyScheme != null && request.url.scheme != onlyScheme) {
       throw const HandshakeException('wrong version number');

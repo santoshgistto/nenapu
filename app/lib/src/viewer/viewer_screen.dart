@@ -15,9 +15,11 @@ import '../editing/edit_source.dart';
 import '../library/asset.dart';
 import '../library/asset_picture.dart';
 import '../library/asset_repository.dart';
+import '../library/asset_tile.dart';
 import '../library/timeline.dart';
 import '../library/timeline_controller.dart';
 import '../router.dart';
+import 'viewer_picture.dart';
 
 /// Builds the widget that plays the video at a URL. Swapped in tests,
 /// where no real player exists.
@@ -55,9 +57,12 @@ const _zoomedScale = 2.5;
 
 /// One photo or video, full screen, with its neighbours a swipe away.
 class ViewerScreen extends ConsumerStatefulWidget {
-  const ViewerScreen({super.key, required this.assetId});
+  const ViewerScreen({super.key, required this.assetId, this.source});
 
   final String assetId;
+
+  /// The photos it was opened from, when it was opened from a grid.
+  final AssetSource? source;
 
   @override
   ConsumerState<ViewerScreen> createState() => _ViewerScreenState();
@@ -85,10 +90,13 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     super.dispose();
   }
 
-  /// Uses the timeline's assets when the opened one is among them, so
-  /// swiping follows the timeline. Otherwise fetches just that asset.
+  /// Swiping follows the grid the photo was opened from, or else the
+  /// timeline when the photo is in it. Otherwise fetches just that asset.
   Future<void> _resolve() async {
-    final loaded = ref.read(timelineControllerProvider).value?.assets ?? [];
+    final loaded =
+        widget.source?.assets ??
+        ref.read(timelineControllerProvider).value?.assets ??
+        [];
     final index = loaded.indexWhere((a) => a.id == widget.assetId);
     if (index >= 0) {
       _show(loaded, index);
@@ -106,11 +114,37 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     _assets = assets;
     _index = index;
     _pages = PageController(initialPage: index);
+    _fetchAhead().ignore();
   }
 
-  void _close() {
+  /// Loads the photos on either side once the current one is here, so
+  /// that they are ready to be swiped to.
+  Future<void> _fetchAhead() async {
+    final assets = _assets;
+    final client = ref.read(nenapuClientProvider);
+    if (assets == null || client == null) return;
+    final index = _index;
+    Future<void> fetch(int at) async {
+      if (at < 0 || at >= assets.length || !assets[at].hasPreview) return;
+      final token = await client.fileTokens.token();
+      if (!mounted || _index != index) return;
+      final image = ref.read(assetImageBuilderProvider)(
+        client,
+        assets[at],
+        AssetImageSize.preview,
+        token,
+      );
+      // A picture that fails is tried again when it is shown.
+      await precacheImage(image, context, onError: (_, _) {});
+    }
+
+    await fetch(index);
+    await Future.wait([fetch(index + 1), fetch(index - 1)]);
+  }
+
+  void _close({bool deleted = false}) {
     if (context.canPop()) {
-      context.pop();
+      context.pop(deleted);
     } else {
       context.go(Routes.timeline);
     }
@@ -147,7 +181,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       return;
     }
     ref.read(timelineControllerProvider.notifier).remove(asset.id);
-    if (mounted) _close();
+    if (mounted) _close(deleted: true);
   }
 
   void _say(String message) => ScaffoldMessenger.of(context)
@@ -328,16 +362,27 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
               // otherwise turn the page.
               physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
               itemCount: assets.length,
-              onPageChanged: (index) => setState(() => _index = index),
+              onPageChanged: (index) {
+                setState(() => _index = index);
+                _fetchAhead().ignore();
+              },
               itemBuilder: (context, index) {
                 final asset = assets[index];
+                final heroTag = index == _index
+                    ? widget.source?.heroTag(asset)
+                    : null;
                 return KeyedSubtree(
                   key: ValueKey('viewer-page-${asset.id}'),
                   child: asset.kind == AssetKind.video
-                      ? _VideoPage(asset: asset, client: client)
+                      ? _VideoPage(
+                          asset: asset,
+                          client: client,
+                          heroTag: heroTag,
+                        )
                       : _PhotoPage(
                           asset: asset,
                           client: client,
+                          heroTag: heroTag,
                           onZoomChanged: (zoomed) {
                             if (zoomed != _zoomed) {
                               setState(() => _zoomed = zoomed);
@@ -356,9 +401,11 @@ class _PhotoPage extends StatefulWidget {
     required this.asset,
     required this.client,
     required this.onZoomChanged,
+    this.heroTag,
   });
 
   final Asset asset;
+  final Object? heroTag;
   final NenapuClient client;
   final ValueChanged<bool> onZoomChanged;
 
@@ -414,11 +461,10 @@ class _PhotoPageState extends State<_PhotoPage> {
         minScale: 1,
         maxScale: 5,
         child: SizedBox.expand(
-          child: AssetPicture(
+          child: ViewerPicture(
             client: widget.client,
             asset: widget.asset,
-            size: AssetImageSize.preview,
-            fit: BoxFit.contain,
+            heroTag: widget.heroTag,
           ),
         ),
       ),
@@ -427,9 +473,10 @@ class _PhotoPageState extends State<_PhotoPage> {
 }
 
 class _VideoPage extends ConsumerStatefulWidget {
-  const _VideoPage({required this.asset, required this.client});
+  const _VideoPage({required this.asset, required this.client, this.heroTag});
 
   final Asset asset;
+  final Object? heroTag;
   final NenapuClient client;
 
   @override
@@ -466,13 +513,10 @@ class _VideoPageState extends ConsumerState<_VideoPage> {
     return Stack(
       fit: StackFit.expand,
       children: [
-        AssetPicture(
+        ViewerPicture(
           client: widget.client,
           asset: widget.asset,
-          size: AssetImageSize.preview,
-          fit: BoxFit.contain,
-          // A video with no picture is a black page, like any player.
-          fallback: const ColoredBox(color: Colors.black),
+          heroTag: widget.heroTag,
         ),
         Center(
           child: IconButton.filled(
