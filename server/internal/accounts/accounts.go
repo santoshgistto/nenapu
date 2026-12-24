@@ -60,6 +60,7 @@ func Register(app core.App, opts *Options) {
 		}
 		se.Router.GET(SetupPath, s.status)
 		se.Router.POST(SetupPath, s.create)
+		registerAdmin(se)
 
 		// Nenapu has its own way of setting up.
 		se.InstallerFunc = nil
