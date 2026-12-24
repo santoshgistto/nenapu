@@ -27,12 +27,54 @@ func Register(app core.App) {
 		return e.Next()
 	})
 
+	// How much room an asset takes is counted here, whatever a client says.
+	app.OnRecordUpdateRequest("assets").BindFunc(func(e *core.RecordRequestEvent) error {
+		e.Record.Set("bytes", e.Record.Original().GetInt("bytes"))
+		return e.Next()
+	})
+	app.OnRecordCreate("assets").BindFunc(countBytes)
+	app.OnRecordUpdate("assets").BindFunc(countBytes)
+
 	app.OnRecordCreateExecute("assets").BindFunc(func(e *core.RecordEvent) error {
 		if err := e.Next(); err != nil {
 			return err
 		}
 		return linkToPersonalSpace(e.App, e.Record)
 	})
+}
+
+// countBytes stores the size of an asset's files whenever they change.
+// The small thumbnails the server makes from the preview are not
+// included.
+func countBytes(e *core.RecordEvent) error {
+	fields := []string{"original", "preview"}
+	changed := e.Record.IsNew()
+	for _, field := range fields {
+		changed = changed || len(e.Record.GetUnsavedFiles(field)) > 0 ||
+			e.Record.GetString(field) != e.Record.Original().GetString(field)
+	}
+	if !changed {
+		return e.Next()
+	}
+
+	files, err := e.App.NewFilesystem()
+	if err != nil {
+		return err
+	}
+	defer files.Close()
+	var size int64
+	for _, field := range fields {
+		if added := e.Record.GetUnsavedFiles(field); len(added) > 0 {
+			size += added[0].Size
+		} else if name := e.Record.GetString(field); name != "" {
+			// A file that is missing counts as nothing.
+			if file, err := files.Attributes(e.Record.BaseFilesPath() + "/" + name); err == nil {
+				size += file.Size
+			}
+		}
+	}
+	e.Record.Set("bytes", size)
+	return e.Next()
 }
 
 func linkToPersonalSpace(app core.App, asset *core.Record) error {

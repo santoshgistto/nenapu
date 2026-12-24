@@ -29,13 +29,13 @@
 ## Tasks
 
 ### 1. Accounts on the server
-Files: `migrations/007_accounts.go`, `internal/accounts/{accounts,commands}.go`, `internal/assets/hooks.go`, `main.go`.
-- [ ] `users`: yes/no fields `admin`, `disabled`, `must_change_password`. Update rule: `id = @request.auth.id` and none of the three in the body (`:isset = false`). Delete rule: none. Auth rule: `disabled = false`.
-- [ ] `assets`: number field `bytes`, original plus preview, set when the asset is created and filled in for existing ones from disk. A missing file counts as 0 and does not stop the migration.
-- [ ] Migration: accounts exist and none is admin → the oldest becomes one.
-- [ ] `SetTemporaryPassword(app core.App, user *core.Record) (string, error)`: makes the password, sets `must_change_password`, ends all sessions. Changing one's own password clears the field.
-- [ ] Commands `reset-password EMAIL` and `make-admin EMAIL`; an unknown email is a clear error and a non-zero exit.
-- [ ] Tests: a member cannot set any of the three fields or delete themselves, and can change name and password; a disabled account cannot sign in and its old token gets 401; migration on an empty, an old and an already migrated database.
+Files: `migrations/008_accounts.go`, `internal/accounts/{accounts,commands}.go`, `internal/assets/hooks.go`, `main.go`.
+- [x] `users`: yes/no fields `admin`, `disabled`, `must_change_password`. Update rule: `id = @request.auth.id` and none of the three in the body (`:isset = false`). Delete rule: none. Auth rule: `disabled = false`.
+- [x] `assets`: number field `bytes`, original plus preview, set when the asset is created and filled in for existing ones from disk. A missing file counts as 0 and does not stop the migration.
+- [x] Migration: accounts exist and none is admin → the oldest becomes one.
+- [x] `SetTemporaryPassword(app core.App, user *core.Record) (string, error)`: makes the password, sets `must_change_password`, ends all sessions. Changing one's own password clears the field.
+- [x] Commands `reset-password EMAIL` and `make-admin EMAIL`; an unknown email is a clear error and a non-zero exit.
+- [x] Tests: a member cannot set any of the three fields or delete themselves, and can change name and password; a disabled account cannot sign in and its old token gets 401; migration on an empty, an old and an already migrated database.
 
 ### 2. Setup on the server
 Files: `internal/accounts/{setup,code,banner,dashboard}.go`.
@@ -60,7 +60,7 @@ Files: `lib/src/setup/{setup_screen,setup_status}.dart`, `lib/src/auth/{auth_con
 - [ ] Tests: each server answer has its own message; the form keeps what was typed after an error; an older server; the review focus lines 4 and 5.
 
 ### 5. Accounts in the app
-Files: `lib/src/accounts/{account,accounts_repository,accounts_screen}.dart`, `lib/src/backup/backup_screen.dart`.
+Files: `lib/src/accounts/{account,accounts_repository,accounts_screen}.dart`, `lib/src/settings/settings_screen.dart`.
 - [ ] The list, Add, and the actions in the design. The temporary password is shown once, with Copy.
 - [ ] "Accounts" is shown to admins only. Name and password for everyone.
 - [ ] Tests: a member sees no Accounts; each action and each refusal; Remove stays off until the email matches; text at 200%.
