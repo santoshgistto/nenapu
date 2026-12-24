@@ -106,7 +106,7 @@ On phones the logo row scrolls away and the search bar stays.
 
 **Selecting.** A long press starts it on phones; on wide windows a tick appears when the pointer is over a tile. Actions: Add to album, Favorite. There is no bulk delete until Trash exists (issue #107), because deleting is permanent today.
 
-**Albums.** Large cover cards with the name and number of photos on the picture. "New album" sits beside the title. Rename and Delete move into the album page's menu. Albums without a cover show an icon.
+**Albums.** Large cover cards with the name and number of photos on the picture. "New album" sits beside the title. Rename and Delete move into the album page's menu. Albums without a cover show an icon. The app does not know the number of photos today; it can count an album's entries through the existing API, so this needs no server change.
 
 **Favorites.** The same grid. When empty: "No favorites yet", "Tap the heart on a photo to keep it here."
 
@@ -151,7 +151,7 @@ Each step is one issue, one branch and one pull request, and leaves the app usab
 2. Frame: navigation, header, Settings, and Backup moved out of the bar. Two items (Photos, Albums) until step 5.
 3. Photos and Albums, with columns by width, small tiles and selecting.
 4. Viewer, Search, Backup and Sign-in.
-5. Favorites, server and app.
+5. Favorites, server and app. The heart in the viewer, on tiles and in selection arrives here, not in steps 3 and 4.
 6. Months and Years, server and app.
 7. Check on Santosh's phone and in a browser, from one APK built by hand.
 
