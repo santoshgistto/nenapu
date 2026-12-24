@@ -46,7 +46,7 @@ class _NewPasswordScreenState extends ConsumerState<NewPasswordScreen> {
       return null;
     } on ServerCheckFailure catch (failure) {
       return describeServerFailure(failure);
-    } on WrongTemporaryPassword {
+    } on WrongPassword {
       return "The temporary password isn't right.";
     } on SamePassword {
       return _sameAgain;

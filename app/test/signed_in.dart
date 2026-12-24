@@ -34,6 +34,8 @@ class SignedInAuth extends AuthController {
         RecordModel.fromJson({
           'id': FakeServer.userId,
           'email': 'santosh@example.com',
+          'name': server.name,
+          'admin': server.admin,
         }),
       ),
     httpClientFactory: server.client,

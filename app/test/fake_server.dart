@@ -108,6 +108,74 @@ class FakeServer {
     'must_change_password': mustChangePassword,
   };
 
+  /// The accounts an admin sees, and the server's name.
+  final accounts = <Map<String, dynamic>>[];
+  String serverName = 'Home photos';
+
+  /// Adds an account directly, as if it had been made earlier.
+  Map<String, dynamic> addAccount(
+    String id,
+    String name, {
+    bool admin = false,
+    bool disabled = false,
+    int photos = 0,
+    int bytes = 0,
+  }) {
+    final account = <String, dynamic>{
+      'id': id,
+      'name': name,
+      'email': '${name.toLowerCase()}@example.com',
+      'admin': admin,
+      'disabled': disabled,
+      'created': '2026-12-20 08:00:00.000Z',
+      'photos': photos,
+      'bytes': bytes,
+    };
+    accounts.add(account);
+    return account;
+  }
+
+  /// The routes for admins. Returns null for other paths.
+  http.Response? _adminRoutes(http.Request request) {
+    final path = request.url.path;
+    const base = '/api/nenapu/admin/';
+    if (!path.startsWith(base)) return null;
+    if (!admin) return _json(403, {'status': 403, 'message': ''});
+    final body = request.body.isEmpty
+        ? <String, dynamic>{}
+        : jsonDecode(request.body) as Map<String, dynamic>;
+    http.Response refuse(int status, String code) =>
+        _json(status, {'code': code});
+
+    final parts = path.substring(base.length).split('/');
+    if (parts.first == 'server') {
+      serverName = body['name'] as String;
+      return _json(200, {'name': serverName});
+    }
+    if (parts.length == 1) {
+      if (request.method == 'GET') return _json(200, {'items': accounts});
+      if (accounts.any((a) => a['email'] == body['email'])) {
+        return refuse(409, 'email_in_use');
+      }
+      final made = addAccount('acc${_nextId++}', body['name'] as String);
+      made['email'] = body['email'];
+      return _json(200, {'account': made, 'password': 'TEMP2345WXYZ'});
+    }
+    final account = accounts.where((a) => a['id'] == parts[1]).firstOrNull;
+    if (account == null) return refuse(404, 'not_found');
+    if (parts.length == 3) return _json(200, {'password': 'TEMP2345WXYZ'});
+    if (request.method == 'DELETE') {
+      if (account['disabled'] != true) return refuse(409, 'not_turned_off');
+      if (account['email'] != body['email']) {
+        return refuse(400, 'email_does_not_match');
+      }
+      accounts.remove(account);
+      return http.Response('', 204);
+    }
+    account.addAll(body);
+    return _json(200, {'account': account});
+  }
+
   static const personalSpaceId = 'space1234567890';
   int _nextId = 1;
 
@@ -379,7 +447,7 @@ class FakeServer {
         );
       }
       if (request.method == 'GET') {
-        return _json(200, {'needed': needsSetup, 'name': 'Home'});
+        return _json(200, {'needed': needsSetup, 'name': serverName});
       }
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final typed = (body['code'] as String).replaceAll('-', '').toUpperCase();
@@ -404,6 +472,7 @@ class FakeServer {
     if (!authed || sessionExpired) {
       return _json(401, {'status': 401, 'message': 'Unauthorized.'});
     }
+    if (_adminRoutes(request) case final answer?) return answer;
     if (path == '/api/collections/users/auth-refresh') {
       return _json(200, {'token': token, 'record': accountRecord});
     }
