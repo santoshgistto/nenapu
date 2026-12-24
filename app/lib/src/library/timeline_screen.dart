@@ -64,7 +64,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
           value.assets.isEmpty
               ? MessagePage(
                   message: Message(
-                    icon: Icons.photo_library_outlined,
+                    art: const Prints(),
                     title: 'No photos yet',
                     body:
                         'Photos and videos you back up from this phone will '

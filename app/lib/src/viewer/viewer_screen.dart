@@ -1,6 +1,6 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -20,6 +20,7 @@ import '../library/asset_tile.dart';
 import '../library/timeline.dart';
 import '../library/timeline_controller.dart';
 import '../router.dart';
+import 'viewer_bars.dart';
 import 'viewer_picture.dart';
 
 /// Builds the widget that plays the video at a URL. Swapped in tests,
@@ -75,6 +76,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   PageController? _pages;
   int _index = 0;
   bool _zoomed = false;
+
+  /// Whether the date and the actions are shown around the photo.
+  bool _bars = true;
 
   /// Whether a photo is being fetched for the editor.
   bool _opening = false;
@@ -283,101 +287,192 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     );
   }
 
+  /// Goes one photo on or back. Does nothing past the ends.
+  void _turn(int by) {
+    final assets = _assets;
+    final pages = _pages;
+    final to = _index + by;
+    if (assets == null || pages == null || !pages.hasClients) return;
+    if (to < 0 || to >= assets.length) return;
+    if (MediaQuery.disableAnimationsOf(context)) {
+      pages.jumpToPage(to);
+    } else {
+      pages.animateToPage(
+        to,
+        duration: const Duration(milliseconds: 200),
+        curve: Curves.easeOut,
+      );
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final assets = _assets;
     final client = ref.watch(nenapuClientProvider);
     final current = assets == null ? null : assets[_index];
-    // Phones only, like backup: a browser has no way to upload yet.
-    final canEdit = ref.watch(backupSupportedProvider);
-
-    return Scaffold(
-      backgroundColor: Colors.black,
-      extendBodyBehindAppBar: true,
-      appBar: AppBar(
-        backgroundColor: Colors.black45,
-        foregroundColor: Colors.white,
-        leading: IconButton(
-          tooltip: 'Back',
-          icon: const Icon(Icons.arrow_back),
-          onPressed: _close,
+    final window = MediaQuery.sizeOf(context);
+    // Two bars would leave little of the photo on a phone held sideways.
+    final low = window.height < 500;
+    // A video is tapped to pause it, and somebody using a screen reader
+    // could not find hidden buttons again.
+    final bars =
+        _bars ||
+        current?.kind == AssetKind.video ||
+        MediaQuery.accessibleNavigationOf(context);
+    final actions = [
+      if (current != null) ...[
+        // Phones only, like backup: a browser has no way to upload yet.
+        if (current.kind == AssetKind.photo &&
+            ref.watch(backupSupportedProvider))
+          ViewerAction(
+            label: 'Edit',
+            icon: Icons.edit_outlined,
+            busy: _opening,
+            onPressed: () => _edit(current),
+          ),
+        ViewerAction(
+          label: 'Details',
+          icon: Icons.info_outline,
+          onPressed: () => _showDetails(current),
         ),
-        actions: [
-          if (current != null) ...[
-            if (current.kind == AssetKind.photo && canEdit)
-              _opening
-                  ? const Padding(
-                      padding: EdgeInsets.all(14),
-                      child: SizedBox.square(
-                        dimension: 20,
-                        child: CircularProgressIndicator(strokeWidth: 2),
-                      ),
-                    )
-                  : IconButton(
-                      tooltip: 'Edit',
-                      icon: const Icon(Icons.edit_outlined),
-                      onPressed: () => _edit(current),
-                    ),
-            IconButton(
-              tooltip: 'Details',
-              icon: const Icon(Icons.info_outline),
-              onPressed: () => _showDetails(current),
-            ),
-            IconButton(
-              tooltip: 'Delete',
-              icon: const Icon(Icons.delete_outline),
-              onPressed: () => _delete(current),
-            ),
-          ],
-        ],
+        ViewerAction(
+          label: 'Delete',
+          icon: Icons.delete_outline,
+          onPressed: () => _delete(current),
+        ),
+      ],
+    ];
+
+    Widget surrounding(Widget child) => IgnorePointer(
+      ignoring: !bars,
+      child: ExcludeFocus(
+        excluding: !bars,
+        child: AnimatedOpacity(
+          opacity: bars ? 1 : 0,
+          duration: const Duration(milliseconds: 150),
+          child: child,
+        ),
       ),
-      body: _missing
-          ? const Center(
-              child: Text(
-                "This photo isn't available any more.",
-                style: TextStyle(color: Colors.white),
-              ),
-            )
-          : assets == null || client == null
-          ? const Center(child: CircularProgressIndicator())
-          : PageView.builder(
-              controller: _pages,
-              // A zoomed photo is panned with the same drag that would
-              // otherwise turn the page.
-              physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
-              itemCount: assets.length,
-              onPageChanged: (index) {
-                setState(() => _index = index);
-                _fetchAhead().ignore();
-              },
-              itemBuilder: (context, index) {
-                final asset = assets[index];
-                final heroTag = index == _index
-                    ? widget.source?.heroTag(asset)
-                    : null;
-                return KeyedSubtree(
-                  key: ValueKey('viewer-page-${asset.id}'),
-                  child: asset.kind == AssetKind.video
-                      ? _VideoPage(
-                          asset: asset,
-                          client: client,
-                          heroTag: heroTag,
-                        )
-                      : _PhotoPage(
-                          asset: asset,
-                          client: client,
-                          heroTag: heroTag,
-                          onZoomChanged: (zoomed) {
-                            if (zoomed != _zoomed) {
-                              setState(() => _zoomed = zoomed);
-                            }
-                          },
+    );
+
+    return CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _turn(-1),
+        const SingleActivator(LogicalKeyboardKey.arrowRight): () => _turn(1),
+        const SingleActivator(LogicalKeyboardKey.escape): _close,
+      },
+      child: Focus(
+        autofocus: true,
+        child: Scaffold(
+          backgroundColor: Colors.black,
+          // Over the photo, yet known to the screen, so that notices
+          // appear above it instead of on the buttons.
+          extendBody: true,
+          bottomNavigationBar: low || actions.isEmpty
+              ? null
+              : surrounding(ViewerBottomBar(actions: actions)),
+          body: Stack(
+            fit: StackFit.expand,
+            children: [
+              if (_missing)
+                const Center(
+                  child: Text(
+                    "This photo isn't available any more.",
+                    style: TextStyle(color: Colors.white),
+                  ),
+                )
+              else if (assets == null || client == null)
+                const Center(child: CircularProgressIndicator())
+              else ...[
+                _photos(assets, client),
+                if (window.width > 700) ...[
+                  if (_index > 0)
+                    Align(
+                      alignment: Alignment.centerLeft,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: surrounding(
+                          ViewerTurnButton(
+                            label: 'Previous',
+                            icon: Icons.chevron_left,
+                            onPressed: () => _turn(-1),
+                          ),
                         ),
-                );
-              },
-            ),
+                      ),
+                    ),
+                  if (_index < assets.length - 1)
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: Padding(
+                        padding: const EdgeInsets.all(16),
+                        child: surrounding(
+                          ViewerTurnButton(
+                            label: 'Next',
+                            icon: Icons.chevron_right,
+                            onPressed: () => _turn(1),
+                          ),
+                        ),
+                      ),
+                    ),
+                ],
+              ],
+              Align(
+                alignment: Alignment.topCenter,
+                child: surrounding(
+                  ViewerTopBar(
+                    onBack: _close,
+                    asset: current,
+                    actions: low ? actions : const [],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        ),
+      ),
     );
   }
+
+  Widget _photos(List<Asset> assets, NenapuClient client) => PageView.builder(
+    controller: _pages,
+    // A zoomed photo is panned with the same drag that would otherwise
+    // turn the page.
+    physics: _zoomed ? const NeverScrollableScrollPhysics() : null,
+    itemCount: assets.length,
+    onPageChanged: (index) {
+      setState(() {
+        _index = index;
+        _zoomed = false;
+      });
+      // In a browser, refreshing should bring this photo back, not the
+      // first one. Phones ignore it.
+      SystemNavigator.routeInformationUpdated(
+        uri: Uri.parse(Routes.asset(assets[index].id)),
+        replace: true,
+      ).ignore();
+      _fetchAhead().ignore();
+    },
+    itemBuilder: (context, index) {
+      final asset = assets[index];
+      final heroTag = index == _index ? widget.source?.heroTag(asset) : null;
+      return KeyedSubtree(
+        key: ValueKey('viewer-page-${asset.id}'),
+        child: asset.kind == AssetKind.video
+            ? _VideoPage(asset: asset, client: client, heroTag: heroTag)
+            : _PhotoPage(
+                asset: asset,
+                client: client,
+                heroTag: heroTag,
+                onTap: () => setState(() => _bars = !_bars),
+                onZoomChanged: (zoomed) {
+                  if (index == _index && zoomed != _zoomed) {
+                    setState(() => _zoomed = zoomed);
+                  }
+                },
+              ),
+      );
+    },
+  );
 }
 
 class _PhotoPage extends StatefulWidget {
@@ -385,6 +480,7 @@ class _PhotoPage extends StatefulWidget {
     required this.asset,
     required this.client,
     required this.onZoomChanged,
+    required this.onTap,
     this.heroTag,
   });
 
@@ -392,6 +488,7 @@ class _PhotoPage extends StatefulWidget {
   final Object? heroTag;
   final NenapuClient client;
   final ValueChanged<bool> onZoomChanged;
+  final VoidCallback onTap;
 
   @override
   State<_PhotoPage> createState() => _PhotoPageState();
@@ -438,6 +535,7 @@ class _PhotoPageState extends State<_PhotoPage> {
   @override
   Widget build(BuildContext context) {
     return GestureDetector(
+      onTap: widget.onTap,
       onDoubleTapDown: (details) => _tapPosition = details.localPosition,
       onDoubleTap: _toggleZoom,
       child: InteractiveViewer(
@@ -490,7 +588,12 @@ class _VideoPageState extends ConsumerState<_VideoPage> {
   Widget build(BuildContext context) {
     final playing = _playing;
     if (playing != null) {
-      return ref.watch(videoPlayerBuilderProvider)(context, playing);
+      // Clear of the actions, because the player's own controls are at
+      // its foot.
+      return SafeArea(
+        top: false,
+        child: ref.watch(videoPlayerBuilderProvider)(context, playing),
+      );
     }
     return Stack(
       fit: StackFit.expand,
@@ -524,13 +627,6 @@ class _Details extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    final when = asset.sortDate.toLocal();
-    final time =
-        '${when.hour.toString().padLeft(2, '0')}:'
-        '${when.minute.toString().padLeft(2, '0')}';
-    // A date far from today, so the label is always the written-out date.
-    final date = dayLabel(when, today: DateTime(1900));
-
     // Scrollable, so every row stays reachable on a short screen.
     return SafeArea(
       child: SingleChildScrollView(
@@ -540,7 +636,7 @@ class _Details extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.calendar_today_outlined),
               title: const Text('Date'),
-              subtitle: Text('$date, $time'),
+              subtitle: Text(assetDateTime(asset)),
             ),
             if (asset.width > 0 && asset.height > 0)
               ListTile(

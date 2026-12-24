@@ -6,6 +6,7 @@ class Message extends StatelessWidget {
   const Message({
     super.key,
     this.icon,
+    this.art,
     required this.title,
     this.body,
     this.action,
@@ -13,6 +14,9 @@ class Message extends StatelessWidget {
   });
 
   final IconData? icon;
+
+  /// Shown in place of [icon], such as the [Prints].
+  final Widget? art;
   final String title;
   final String? body;
 
@@ -29,7 +33,10 @@ class Message extends StatelessWidget {
     return Column(
       mainAxisSize: MainAxisSize.min,
       children: [
-        if (icon != null) ...[
+        if (art != null) ...[
+          art!,
+          const SizedBox(height: 24),
+        ] else if (icon != null) ...[
           Icon(icon, size: 56, color: quiet),
           const SizedBox(height: 16),
         ],
