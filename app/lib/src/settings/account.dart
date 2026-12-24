@@ -4,11 +4,14 @@ import '../auth/auth_controller.dart';
 
 /// Who is signed in, as far as this device knows.
 class Account {
-  const Account({required this.name, required this.email});
+  const Account({required this.name, required this.email, this.admin = false});
 
   /// Empty when none was ever given.
   final String name;
   final String email;
+
+  /// Whether they manage the server's accounts.
+  final bool admin;
 
   /// One letter to stand for them, or null when nothing is known.
   String? get initial {
@@ -20,9 +23,14 @@ class Account {
 }
 
 final accountProvider = Provider<Account>((ref) {
-  final record = ref.watch(nenapuClientProvider)?.pb.authStore.record;
+  final store = ref.watch(nenapuClientProvider)?.pb.authStore;
+  // The account can change while signed in.
+  final changes = store?.onChange.listen((_) => ref.invalidateSelf());
+  ref.onDispose(() => changes?.cancel().ignore());
+  final record = store?.record;
   return Account(
     name: record?.getStringValue('name') ?? '',
     email: record?.getStringValue('email') ?? '',
+    admin: record?.getBoolValue('admin') ?? false,
   );
 });

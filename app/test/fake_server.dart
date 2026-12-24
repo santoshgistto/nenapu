@@ -77,6 +77,37 @@ class FakeServer {
   /// When set, changes to a photo are answered with a server error.
   bool refusesChanges = false;
 
+  /// Whether nobody has set this server up yet, and the code for it.
+  bool needsSetup = false;
+  String setupCode = 'K7M4QX2P';
+
+  /// Whether this server is new enough to know about setting up. An older
+  /// one answers unknown addresses with the gallery's page.
+  bool knowsSetup = true;
+
+  /// When set, setting up is refused with this code.
+  (int, String)? refusesSetup;
+
+  /// What the server was set up with.
+  Map<String, dynamic>? setUpWith;
+
+  /// Marks on the account that signs in.
+  bool admin = false;
+  bool mustChangePassword = false;
+  bool turnedOff = false;
+  String name = '';
+
+  Map<String, dynamic> get accountRecord => {
+    'id': userId,
+    'collectionId': '_pb_users_auth_',
+    'collectionName': 'users',
+    'email': email,
+    'name': name,
+    'admin': admin,
+    'disabled': turnedOff,
+    'must_change_password': mustChangePassword,
+  };
+
   static const personalSpaceId = 'space1234567890';
   int _nextId = 1;
 
@@ -329,16 +360,71 @@ class FakeServer {
 
     if (path == '/api/collections/users/auth-with-password') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
-      if (body['identity'] == email && body['password'] == password) {
-        return _json(200, {
-          'token': token,
-          'record': {'id': userId, 'collectionName': 'users', 'email': email},
-        });
+      if (!needsSetup &&
+          body['identity'] == email &&
+          body['password'] == password) {
+        if (turnedOff) {
+          return _json(403, {'status': 403, 'message': 'Not allowed.'});
+        }
+        return _json(200, {'token': token, 'record': accountRecord});
       }
       return _json(400, {'status': 400, 'message': 'Failed to authenticate.'});
     }
+    if (path == '/api/nenapu/setup') {
+      if (!knowsSetup) {
+        return http.Response(
+          '<!DOCTYPE html><html></html>',
+          200,
+          headers: {'content-type': 'text/html'},
+        );
+      }
+      if (request.method == 'GET') {
+        return _json(200, {'needed': needsSetup, 'name': 'Home'});
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final typed = (body['code'] as String).replaceAll('-', '').toUpperCase();
+      final refusal =
+          refusesSetup ??
+          (!needsSetup
+              ? (409, 'already_set_up')
+              : typed != setupCode
+              ? (403, 'wrong_code')
+              : null);
+      if (refusal case (final status, final code)) {
+        return _json(status, {'code': code});
+      }
+      setUpWith = body;
+      needsSetup = false;
+      admin = true;
+      email = body['email'] as String;
+      password = body['password'] as String;
+      name = body['name'] as String;
+      return _json(200, {'token': token, 'record': accountRecord});
+    }
     if (!authed || sessionExpired) {
       return _json(401, {'status': 401, 'message': 'Unauthorized.'});
+    }
+    if (path == '/api/collections/users/auth-refresh') {
+      return _json(200, {'token': token, 'record': accountRecord});
+    }
+    if (path == '/api/collections/users/records/$userId') {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      if (body['password'] case final String chosen) {
+        if (body['oldPassword'] != password || chosen == password) {
+          return _json(400, {
+            'status': 400,
+            'message': 'Failed to update record.',
+            'data': {
+              if (body['oldPassword'] != password)
+                'oldPassword': {'code': 'validation_invalid_old_password'},
+            },
+          });
+        }
+        password = chosen;
+        mustChangePassword = false;
+      }
+      if (body['name'] case final String chosen) name = chosen;
+      return _json(200, accountRecord);
     }
     if (path == '/api/nenapu/timeline/months') {
       final offset = int.parse(request.url.queryParameters['offset']!);
