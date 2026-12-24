@@ -11,7 +11,7 @@ int get _modelMegabytes => megabytes(ModelCatalog.image.bytes);
 
 int megabytes(int bytes) => (bytes / 1000000).round();
 
-/// The search index on the Backup tab: turn it on, see how far it is.
+/// The search index in Settings: turn it on, see how far it is.
 /// Shows nothing where indexing cannot run.
 class IndexCard extends ConsumerWidget {
   const IndexCard({super.key});
@@ -44,7 +44,6 @@ class IndexCard extends ConsumerWidget {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        const Divider(height: 32),
         SwitchListTile(
           title: const Text('Search index'),
           subtitle: Text(

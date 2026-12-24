@@ -5,7 +5,6 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
-import '../indexing/index_controller.dart';
 import '../router.dart';
 import '../tab_taps.dart';
 import 'asset_tile.dart';
@@ -26,19 +25,7 @@ class TimelineScreen extends ConsumerWidget {
     final client = ref.watch(nenapuClientProvider);
 
     return Scaffold(
-      appBar: AppBar(
-        title: const Text('Photos'),
-        actions: [
-          // Search runs a model on the device, so it is offered only
-          // where indexing is.
-          if (ref.watch(indexSupportedProvider))
-            IconButton(
-              tooltip: 'Search',
-              icon: const Icon(Icons.search),
-              onPressed: () => context.push(Routes.search),
-            ),
-        ],
-      ),
+      appBar: AppBar(title: const Text('Photos')),
       body: switch (timeline) {
         AsyncData(:final value) when client != null =>
           value.assets.isEmpty
@@ -50,7 +37,7 @@ class TimelineScreen extends ConsumerWidget {
                         'Photos and videos you back up from this phone will '
                         'appear here.',
                     action: FilledButton(
-                      onPressed: () => context.go(Routes.backup),
+                      onPressed: () => context.push(Routes.backup),
                       child: const Text('Set up backup'),
                     ),
                   ),

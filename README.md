@@ -55,7 +55,7 @@ Create the first admin account:
 
 ## Search by description
 
-In the phone app, turn on **Search index** on the Backup tab. The phone then looks at each photo with a small AI model and stores a list of numbers for it on your server. After that, the search icon on the Photos tab finds photos from a description, such as "beach sunset". Descriptions in other languages work to varying degrees.
+In the phone app, open Settings (the round button at the top) and turn on **Search index**. The phone then looks at each photo with a small AI model and stores a list of numbers for it on your server. After that, the search bar at the top finds photos from a description, such as "beach sunset". Descriptions in other languages work to varying degrees.
 
 - The models run on the phone. The server only compares numbers, so it stays one small program with nothing extra to install.
 - The models are downloaded from Hugging Face on first use, not bundled with the app: 186 MB for indexing, and a further 288 MB the first time you search. Both downloads follow the "Use Wi-Fi only" setting.

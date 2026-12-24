@@ -1,3 +1,5 @@
+import 'dart:ui' show Size;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:flutter_test/flutter_test.dart';
@@ -27,7 +29,13 @@ class SignedInAuth extends AuthController {
   NenapuClient get client => _client ??= NenapuClient(
     'https://photos.example.com',
     authStore: AuthStore()
-      ..save(FakeServer.token, RecordModel.fromJson({'id': FakeServer.userId})),
+      ..save(
+        FakeServer.token,
+        RecordModel.fromJson({
+          'id': FakeServer.userId,
+          'email': 'santosh@example.com',
+        }),
+      ),
     httpClientFactory: server.client,
   );
 }
@@ -52,12 +60,18 @@ ProviderContainer signedInContainer(
   return container;
 }
 
-/// Pumps the whole app, signed in to [server].
+/// Pumps the whole app, signed in to [server], in a [window] that is a
+/// phone's unless told otherwise.
 Future<ProviderContainer> pumpSignedInApp(
   WidgetTester t,
   FakeServer server, {
   List<Override> overrides = const [],
+  Size window = const Size(400, 800),
 }) async {
+  t.view
+    ..physicalSize = window
+    ..devicePixelRatio = 1;
+  addTearDown(t.view.reset);
   final container = signedInContainer(server, overrides: overrides);
   await t.pumpWidget(
     UncontrolledProviderScope(container: container, child: const NenapuApp()),

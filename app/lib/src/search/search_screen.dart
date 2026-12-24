@@ -70,7 +70,7 @@ class SearchScreen extends ConsumerWidget {
           message: Message(
             icon: Icons.manage_search,
             title:
-                'Nothing is indexed yet. Turn on the search index in Backup.',
+                'Nothing is indexed yet. Turn on the search index in Settings.',
           ),
         ),
         SearchNoMatches() => const MessagePage(

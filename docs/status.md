@@ -1,6 +1,6 @@
 # Nenapu: status
 
-As of 2026-12-24, after the `nenapu_ui` package (issue #112). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); its first two steps (navigation fixes, and the package) are built. The design is in [design.md](design.md).
+As of 2026-12-24, after the new frame (issue #117). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); its first three steps (navigation fixes, the package and the frame) are built. The design for first-run setup (issue #105) waits for Santosh's review; nothing of it is built. The design is in [design.md](design.md).
 
 The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The media editor still needs its check on a phone.
 
@@ -18,17 +18,18 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Timeline, viewer (photos and videos), albums.
 - Moving around (issue #110): a photo opens with the picture already on screen and grows from its tile; the ones on either side are fetched ahead; swiping follows the grid it was opened from. Albums open with their name and last known photos. Back leads to Photos before leaving the app. A refresh keeps the place in the timeline. In the web gallery each photo and album has its own address.
 - Photo editor (Edit in the viewer, not on web): crop and rotate, light and colour, filters, draw, text. Saves a new full-size JPEG to Nenapu, and to the phone's gallery when the original is on the phone.
-- Backup of the phone gallery: SHA-256 check, preview creation, upload, retry with backoff, Wi-Fi only option, count of items waiting (shown on the Backup tab and as a badge).
+- Backup of the phone gallery: SHA-256 check, preview creation, upload, retry with backoff, Wi-Fi only option, count of items waiting (shown on the Backup screen and on the backup button).
 - Background backup on Android through WorkManager.
-- Search index (Backup tab switch, off by default): indexes photos on the phone with SigLIP 2 while the app is open.
-- Search by description (search icon on the Photos tab; not on web).
+- Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; Settings and Backup are screens of their own.
+- Search index (a switch in Settings, off by default): indexes photos on the phone with SigLIP 2 while the app is open.
+- Search by description (search bar at the top; not on web).
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
 
 **AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding.
 
 **Media package** (`app/packages/nenapu_media`): gallery access, previews, video playback, photo editor.
 
-**UI package** (`app/packages/nenapu_ui`): the colours, DM Sans, light and dark themes, and the widgets the screens share (message, photo tile, section heading, status card, yes/no question, notice). Layout and navigation are still the old ones.
+**UI package** (`app/packages/nenapu_ui`): the colours, DM Sans, light and dark themes, and the widgets the screens share (message, photo tile, section heading, status card, the frame, yes/no question, notice).
 
 ## How each part was checked
 
@@ -36,7 +37,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 332 Flutter tests and 78 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
+| App logic | 339 Flutter tests and 98 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 

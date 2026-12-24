@@ -85,7 +85,7 @@ void main() {
         ],
       );
     });
-    container.read(routerProvider).go(Routes.backup);
+    container.read(routerProvider).go(Routes.settings);
     await settle(t);
     return container;
   }

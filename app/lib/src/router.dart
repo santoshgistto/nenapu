@@ -1,5 +1,6 @@
 import 'package:flutter/foundation.dart';
-import 'package:flutter/widgets.dart' show FadeTransition;
+import 'package:flutter/widgets.dart'
+    show FadeTransition, GlobalKey, NavigatorState;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 
@@ -12,6 +13,7 @@ import 'home_shell.dart';
 import 'library/asset_tile.dart';
 import 'library/timeline_screen.dart';
 import 'search/search_screen.dart';
+import 'settings/settings_screen.dart';
 import 'viewer/viewer_screen.dart';
 
 /// Route paths. Build links with the helpers, never by hand.
@@ -21,6 +23,7 @@ abstract final class Routes {
   static const albums = '/albums';
   static const backup = '/backup';
   static const search = '/search';
+  static const settings = '/settings';
 
   static String asset(String id) => '/asset/$id';
   static String album(String id) => '/albums/$id';
@@ -38,7 +41,9 @@ final routerProvider = Provider<GoRouter>((ref) {
   ref.listen(authControllerProvider, (_, _) => authChanged.value++);
   ref.onDispose(authChanged.dispose);
 
+  final root = GlobalKey<NavigatorState>();
   final router = GoRouter(
+    navigatorKey: root,
     initialLocation: Routes.timeline,
     refreshListenable: authChanged,
     redirect: (context, state) {
@@ -61,6 +66,20 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: Routes.timeline,
                 builder: (context, state) => const TimelineScreen(),
+                // Whole screens above the frame. Under Photos, so that
+                // opened from their address they still lead back.
+                routes: [
+                  GoRoute(
+                    path: Routes.settings.substring(1),
+                    parentNavigatorKey: root,
+                    builder: (context, state) => const SettingsScreen(),
+                  ),
+                  GoRoute(
+                    path: Routes.backup.substring(1),
+                    parentNavigatorKey: root,
+                    builder: (context, state) => const BackupScreen(),
+                  ),
+                ],
               ),
             ],
           ),
@@ -76,14 +95,6 @@ final routerProvider = Provider<GoRouter>((ref) {
                         AlbumScreen(albumId: state.pathParameters['id']!),
                   ),
                 ],
-              ),
-            ],
-          ),
-          StatefulShellBranch(
-            routes: [
-              GoRoute(
-                path: Routes.backup,
-                builder: (context, state) => const BackupScreen(),
               ),
             ],
           ),

@@ -60,7 +60,7 @@ void main() {
 
     expect(container.read(authControllerProvider), isA<SignedIn>());
     expect(find.text('Sign in to Nenapu'), findsNothing);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 
   testWidgets('wrong password shows its message and stays put', (t) async {
@@ -122,6 +122,6 @@ void main() {
     expect(find.text('Wrong email or password.'), findsOneWidget);
 
     await _submit(t);
-    expect(find.byType(NavigationBar), findsOneWidget);
+    expect(find.byTooltip('Settings'), findsOneWidget);
   });
 }

@@ -56,6 +56,10 @@ ScrollPosition _timelinePosition(WidgetTester t) => t
 /// Pumps the app without waiting for it to go quiet: with more photos to
 /// load, a progress circle keeps turning.
 Future<ProviderContainer> _pumpLong(WidgetTester t, FakeServer server) async {
+  t.view
+    ..physicalSize = const Size(400, 800)
+    ..devicePixelRatio = 1;
+  addTearDown(t.view.reset);
   final container = signedInContainer(server);
   await t.pumpWidget(
     UncontrolledProviderScope(container: container, child: const NenapuApp()),
@@ -98,7 +102,7 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, null);
     });
 
-    for (final tab in ['Albums', 'Backup']) {
+    for (final tab in ['Albums']) {
       testWidgets('from $tab goes to Photos', (t) async {
         final c = await pumpSignedInApp(t, FakeServer());
         await t.tap(_tab(tab));

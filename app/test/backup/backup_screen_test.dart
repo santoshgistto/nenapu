@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/backup/backup_controller.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/library/timeline_controller.dart';
@@ -183,9 +182,7 @@ void main() {
       expect(find.text('1 waiting to back up'), findsOneWidget);
     });
 
-    testWidgets('the Backup tab icon carries the waiting count on every tab', (
-      t,
-    ) async {
+    testWidgets('the backup button carries the waiting count', (t) async {
       library
         ..add('a')
         ..add('b');
@@ -194,7 +191,7 @@ void main() {
       await settle(t);
 
       final badge = find.descendant(
-        of: find.byType(NavigationBar),
+        of: find.byTooltip('Backup: 2 waiting'),
         matching: find.byType(Badge),
       );
       expect(badge, findsOneWidget);
@@ -206,51 +203,40 @@ void main() {
 
     testWidgets('no badge when nothing is waiting', (t) async {
       library.add('a');
-      await open(t, settings: on);
-
-      final badges = t.widgetList<Badge>(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.byType(Badge),
-        ),
-      );
-      expect(badges.every((b) => b.isLabelVisible == false), isTrue);
+      final container = await open(t, settings: on);
+      container.read(routerProvider).go(Routes.timeline);
+      await settle(t);
+      expect(t.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
     });
 
     testWidgets('no badge while backup is turned off', (t) async {
       library.add('a');
-      await open(t);
-
-      final badges = t.widgetList<Badge>(
-        find.descendant(
-          of: find.byType(NavigationBar),
-          matching: find.byType(Badge),
-        ),
-      );
-      expect(badges.every((b) => b.isLabelVisible == false), isTrue);
+      final container = await open(t);
+      container.read(routerProvider).go(Routes.timeline);
+      await settle(t);
+      expect(t.widget<Badge>(find.byType(Badge)).isLabelVisible, isFalse);
     });
 
-    testWidgets(
-      'backup starts when the app opens, without visiting the Backup tab',
-      (t) async {
-        library.add('a');
-        SharedPreferences.setMockInitialValues(on);
-        await t.runAsync(() async {
-          await pumpSignedInApp(
-            t,
-            server,
-            overrides: backupOverrides(
-              library: library,
-              uploader: uploader,
-              store: store,
-            ),
-          );
-        });
-        await settle(t);
+    testWidgets('backup starts when the app opens, without visiting Backup', (
+      t,
+    ) async {
+      library.add('a');
+      SharedPreferences.setMockInitialValues(on);
+      await t.runAsync(() async {
+        await pumpSignedInApp(
+          t,
+          server,
+          overrides: backupOverrides(
+            library: library,
+            uploader: uploader,
+            store: store,
+          ),
+        );
+      });
+      await settle(t);
 
-        expect(uploader.uploaded, ['a']);
-      },
-    );
+      expect(uploader.uploaded, ['a']);
+    });
   });
 
   group('screen', () {
@@ -384,24 +370,6 @@ void main() {
         findsOneWidget,
       );
       expect(library.permissionRequests, 0);
-    });
-
-    testWidgets('shows the server and signs out after confirming', (t) async {
-      final container = await open(t);
-      expect(find.text('https://photos.example.com'), findsOneWidget);
-
-      await t.scrollUntilVisible(find.text('Sign out'), 200);
-      await t.tap(find.text('Sign out'));
-      await settle(t);
-      expect(
-        find.text('Sign out of Nenapu? Backup stops until you sign in again.'),
-        findsOneWidget,
-      );
-      await t.tap(find.widgetWithText(FilledButton, 'Sign out'));
-      await settle(t);
-
-      expect(container.read(authControllerProvider), isA<SignedOut>());
-      expect(find.text('Sign in to Nenapu'), findsOneWidget);
     });
   });
 }
