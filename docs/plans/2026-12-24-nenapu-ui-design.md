@@ -1,6 +1,6 @@
 # Nenapu: new look and UI package
 
-Date: 2026-12-24 · Status: **waiting for Santosh's approval** · Builds on [design.md](../design.md)
+Date: 2026-12-24 · Status: approved by Santosh, 2026-12-24 · Builds on [design.md](../design.md)
 
 ## 1. What and why
 
@@ -38,10 +38,10 @@ The app works, but it looks like standard Material with Nenapu's colours. Santos
 
 | Shape of photos in the grid | Trade-off | Decision |
 |---|---|---|
-| Square tiles, as in the prototype | Tidy under day headings; uses the thumbnails the server already makes | **Proposed** |
-| Staggered, photos keep their shape (issue #104) | Shows whole photos, but each day ends in a ragged edge, and most days have few photos | Not proposed for the timeline |
+| Square tiles, as in the prototype | Tidy under day headings; uses the thumbnails the server already makes | **Chosen** (approved with this design) |
+| Staggered, photos keep their shape (issue #104) | Shows whole photos, but each day ends in a ragged edge, and most days have few photos | Rejected for the timeline |
 
-**To confirm:** the prototype and issue #104 disagree. This design follows the prototype. If approved, #104 is closed, or kept for album pages only.
+The prototype and issue #104 disagreed; this design follows the prototype. Whether #104 is closed or kept for album pages is still open.
 
 ## 3. Mockups
 
@@ -178,7 +178,7 @@ An updated app on an older server hides Favorites and Years instead of showing e
 
 Each step is one issue, one branch and one pull request, and leaves the app usable.
 
-1. **Navigation fixes** (section 7), on today's screens, so they arrive without waiting for the new look.
+1. **Navigation fixes** (section 7), made to the app as it is today and tracked separately in issue #110. They do not depend on the rest of this plan.
 2. `nenapu_ui`: theme, font and shared widgets, used by the existing screens. The package's checks are added to the App workflow.
 3. Frame: navigation, header, Settings, and Backup moved out of the bar. Two items (Photos, Albums) until step 6.
 4. Photos and Albums, with columns by width, small tiles and selecting.
