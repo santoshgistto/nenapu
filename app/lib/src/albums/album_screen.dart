@@ -1,12 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:pocketbase/pocketbase.dart' show ClientException;
 
 import '../auth/auth_controller.dart';
 import '../library/asset.dart';
 import '../library/asset_tile.dart';
 import 'album.dart';
-import 'album_dialogs.dart';
 import 'album_repository.dart';
 import 'albums_controller.dart';
 import 'photo_picker.dart';
@@ -52,7 +52,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
       if (!mounted) return;
       final gone = error is ClientException && error.statusCode == 404;
       if (_assets != null && !gone) {
-        showMessage(context, "Couldn't refresh this album.");
+        showNotice(context, "Couldn't refresh this album.");
         return;
       }
       ref.read(albumContentsProvider).remove(widget.albumId);
@@ -85,7 +85,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
       await _repo.add(widget.albumId, chosen);
       await _reloadAssets();
     } on Object {
-      if (mounted) showMessage(context, "Couldn't add the photos. Try again.");
+      if (mounted) showNotice(context, "Couldn't add the photos. Try again.");
     }
   }
 
@@ -107,7 +107,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
       await _reloadAssets();
     } on Object {
       if (mounted) {
-        showMessage(context, "Couldn't remove the photo. Try again.");
+        showNotice(context, "Couldn't remove the photo. Try again.");
       }
     }
   }
@@ -116,7 +116,6 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
   Widget build(BuildContext context) {
     final assets = _assets;
     final client = ref.watch(nenapuClientProvider);
-    final theme = Theme.of(context);
     final columns = MediaQuery.orientationOf(context) == Orientation.landscape
         ? 5
         : 3;
@@ -134,30 +133,20 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
         ],
       ),
       body: _missing
-          ? const Center(child: Text("This album isn't available any more."))
+          ? const MessagePage(
+              message: Message(title: "This album isn't available any more."),
+            )
           : assets == null || client == null
           ? _Loading(columns: columns)
           : assets.isEmpty
-          ? Center(
-              child: Column(
-                mainAxisSize: MainAxisSize.min,
-                children: [
-                  Icon(
-                    Icons.photo_album_outlined,
-                    size: 56,
-                    color: theme.colorScheme.onSurfaceVariant,
-                  ),
-                  const SizedBox(height: 16),
-                  Text(
-                    'This album is empty',
-                    style: theme.textTheme.titleLarge,
-                  ),
-                  const SizedBox(height: 24),
-                  FilledButton(
-                    onPressed: _addPhotos,
-                    child: const Text('Add photos'),
-                  ),
-                ],
+          ? MessagePage(
+              message: Message(
+                icon: Icons.photo_album_outlined,
+                title: 'This album is empty',
+                action: FilledButton(
+                  onPressed: _addPhotos,
+                  child: const Text('Add photos'),
+                ),
               ),
             )
           : GridView.builder(

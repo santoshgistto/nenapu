@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ai/nenapu_ai.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../backup/backup_screen.dart' show withThousands;
 import 'index_controller.dart';
@@ -97,27 +98,15 @@ class IndexCard extends ConsumerWidget {
     final setting = ref.read(indexEnabledProvider.notifier);
     if (!value) return setting.set(false);
 
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        title: const Text('Turn on the search index?'),
-        content: Text(
+    final confirmed = await askToConfirm(
+      context,
+      title: 'Turn on the search index?',
+      message:
           'Nenapu downloads a $_modelMegabytes MB model once, then looks at '
           'each photo on this phone while the app is open. Your photos are '
           'not sent anywhere new.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Turn on'),
-          ),
-        ],
-      ),
+      confirm: 'Turn on',
     );
-    if (confirmed == true) await setting.set(true);
+    if (confirmed) await setting.set(true);
   }
 }

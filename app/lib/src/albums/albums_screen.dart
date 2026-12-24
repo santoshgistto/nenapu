@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
@@ -26,7 +27,7 @@ class AlbumsScreen extends ConsumerWidget {
       await ref.read(albumsControllerProvider.notifier).create(name);
     } on Object {
       if (context.mounted) {
-        showMessage(context, "Couldn't create the album. Try again.");
+        showNotice(context, "Couldn't create the album. Try again.");
       }
     }
   }
@@ -49,10 +50,12 @@ class AlbumsScreen extends ConsumerWidget {
       body: switch (albums) {
         AsyncData(:final value) when client != null =>
           value.isEmpty
-              ? const _Notice(
-                  icon: Icons.collections_bookmark_outlined,
-                  title: 'No albums yet',
-                  body: 'Make an album to keep photos of a trip or a person together.',
+              ? const MessagePage(
+                  message: Message(
+                    icon: Icons.collections_bookmark_outlined,
+                    title: 'No albums yet',
+                    body: 'Make an album to keep photos of a trip or a person together.',
+                  ),
                 )
               : GridView.builder(
                   primary: true,
@@ -67,13 +70,15 @@ class AlbumsScreen extends ConsumerWidget {
                   itemBuilder: (context, index) =>
                       _AlbumCard(album: value[index], client: client),
                 ),
-        AsyncError() => _Notice(
-          icon: Icons.cloud_off_outlined,
-          title: "Couldn't load your albums",
-          body: 'Check your connection and that your server is on.',
-          action: FilledButton(
-            onPressed: () => ref.invalidate(albumsControllerProvider),
-            child: const Text('Try again'),
+        AsyncError() => MessagePage(
+          message: Message(
+            icon: Icons.cloud_off_outlined,
+            title: "Couldn't load your albums",
+            body: 'Check your connection and that your server is on.',
+            action: FilledButton(
+              onPressed: () => ref.invalidate(albumsControllerProvider),
+              child: const Text('Try again'),
+            ),
           ),
         ),
         _ => const Center(child: CircularProgressIndicator()),
@@ -109,7 +114,7 @@ class _AlbumCard extends ConsumerWidget {
             await controller.rename(album.id, name);
           }
         case _AlbumAction.delete:
-          final confirmed = await confirmAction(
+          final confirmed = await askToConfirm(
             context,
             message: 'Delete this album? Its photos stay in your library.',
             confirm: 'Delete',
@@ -118,7 +123,7 @@ class _AlbumCard extends ConsumerWidget {
       }
     } on Object {
       if (context.mounted) {
-        showMessage(context, "Couldn't change the album. Try again.");
+        showNotice(context, "Couldn't change the album. Try again.");
       }
     }
   }
@@ -129,14 +134,14 @@ class _AlbumCard extends ConsumerWidget {
     final cover = album.cover;
 
     return InkWell(
-      borderRadius: BorderRadius.circular(12),
+      borderRadius: BorderRadius.circular(NenapuCorners.card),
       onTap: () => context.push(Routes.album(album.id)),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           Expanded(
             child: ClipRRect(
-              borderRadius: BorderRadius.circular(12),
+              borderRadius: BorderRadius.circular(NenapuCorners.card),
               child: cover != null
                   ? AssetPicture(client: client, asset: cover)
                   : ColoredBox(
@@ -179,47 +184,6 @@ class _AlbumCard extends ConsumerWidget {
             ],
           ),
         ],
-      ),
-    );
-  }
-}
-
-class _Notice extends StatelessWidget {
-  const _Notice({
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.action,
-  });
-
-  final IconData icon;
-  final String title;
-  final String body;
-  final Widget? action;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Center(
-      child: SingleChildScrollView(
-        padding: const EdgeInsets.all(32),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Icon(icon, size: 56, color: theme.colorScheme.onSurfaceVariant),
-            const SizedBox(height: 16),
-            Text(title, style: theme.textTheme.titleLarge),
-            const SizedBox(height: 8),
-            Text(
-              body,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.bodyMedium?.copyWith(
-                color: theme.colorScheme.onSurfaceVariant,
-              ),
-            ),
-            if (action != null) ...[const SizedBox(height: 24), action!],
-          ],
-        ),
       ),
     );
   }

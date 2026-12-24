@@ -59,6 +59,16 @@ jobs:
       - name: Test (nenapu_media)
         working-directory: app/packages/nenapu_media
         run: flutter test
+      # And the look.
+      - name: Format (nenapu_ui)
+        working-directory: app/packages/nenapu_ui
+        run: dart format --output=none --set-exit-if-changed lib test
+      - name: Analyze (nenapu_ui)
+        working-directory: app/packages/nenapu_ui
+        run: flutter analyze
+      - name: Test (nenapu_ui)
+        working-directory: app/packages/nenapu_ui
+        run: flutter test
 
   android:
     name: Build Android APK

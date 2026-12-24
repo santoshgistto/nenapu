@@ -491,6 +491,13 @@ packages:
       relative: true
     source: path
     version: "0.1.0"
+  nenapu_ui:
+    dependency: "direct main"
+    description:
+      path: "packages/nenapu_ui"
+      relative: true
+    source: path
+    version: "0.1.0"
   nm:
     dependency: transitive
     description:

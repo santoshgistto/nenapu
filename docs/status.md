@@ -1,6 +1,6 @@
 # Nenapu: status
 
-As of 2026-12-24, after the navigation fixes (issue #110). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); only its first step, these fixes, is built. The design is in [design.md](design.md).
+As of 2026-12-24, after the `nenapu_ui` package (issue #112). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); its first two steps (navigation fixes, and the package) are built. The design is in [design.md](design.md).
 
 The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The media editor still needs its check on a phone.
 
@@ -28,18 +28,21 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 
 **Media package** (`app/packages/nenapu_media`): gallery access, previews, video playback, photo editor.
 
+**UI package** (`app/packages/nenapu_ui`): the colours, DM Sans, light and dark themes, and the widgets the screens share (message, photo tile, section heading, status card, yes/no question, notice). Layout and navigation are still the old ones.
+
 ## How each part was checked
 
 | Part | Checked how |
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 332 Flutter tests and 56 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
+| App logic | 332 Flutter tests and 78 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 
 ## Not checked yet
 
+- The new colours and font on a phone: checked in Chrome, light and dark, with outside network blocked.
 - The faster navigation on a phone: checked in tests and in Chrome only. Whether taps lagged during backup before files were checksummed off the main thread is not known.
 - Search quality on a real library, and whether the order of results is good.
 - Indexing speed on a phone, and battery and heat while it runs.

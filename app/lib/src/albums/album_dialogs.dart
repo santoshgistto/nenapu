@@ -75,32 +75,3 @@ class _NameDialogState extends State<_NameDialog> {
     );
   }
 }
-
-/// Asks a yes/no question. Returns true only on [confirm].
-Future<bool> confirmAction(
-  BuildContext context, {
-  required String message,
-  required String confirm,
-}) async {
-  final result = await showDialog<bool>(
-    context: context,
-    builder: (context) => AlertDialog(
-      content: Text(message),
-      actions: [
-        TextButton(
-          onPressed: () => Navigator.of(context).pop(false),
-          child: const Text('Cancel'),
-        ),
-        FilledButton(
-          onPressed: () => Navigator.of(context).pop(true),
-          child: Text(confirm),
-        ),
-      ],
-    ),
-  );
-  return result ?? false;
-}
-
-void showMessage(BuildContext context, String message) {
-  ScaffoldMessenger.of(context).showSnackBar(SnackBar(content: Text(message)));
-}

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_media/nenapu_media.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../auth/auth_controller.dart';
 import '../indexing/index_card.dart';
@@ -43,40 +44,46 @@ class BackupScreen extends ConsumerWidget {
         children: [
           switch (status.phase) {
             BackupPhase.unsupported => const _Intro(
-              icon: Icons.phone_iphone,
-              title: 'Backup runs from the Nenapu app on your phone.',
-              body:
-                  'Install the app on your phone and turn backup on there. '
-                  'Everything it sends appears here.',
+              Message(
+                icon: Icons.phone_iphone,
+                title: 'Backup runs from the Nenapu app on your phone.',
+                body:
+                    'Install the app on your phone and turn backup on there. '
+                    'Everything it sends appears here.',
+              ),
             ),
             BackupPhase.off => _Intro(
-              icon: Icons.cloud_upload_outlined,
-              title: "Back up this phone's photos to your server",
-              body:
-                  'Photos and videos are copied to your own Nenapu server. '
-                  'Nothing on this phone is changed or deleted.',
-              action: FilledButton(
-                onPressed: settings == null
-                    ? null
-                    : () => settingsController.change(
-                        (s) => s.copyWith(enabled: true),
-                      ),
-                child: const Text('Turn on backup'),
+              Message(
+                icon: Icons.cloud_upload_outlined,
+                title: "Back up this phone's photos to your server",
+                body:
+                    'Photos and videos are copied to your own Nenapu server. '
+                    'Nothing on this phone is changed or deleted.',
+                action: FilledButton(
+                  onPressed: settings == null
+                      ? null
+                      : () => settingsController.change(
+                          (s) => s.copyWith(enabled: true),
+                        ),
+                  child: const Text('Turn on backup'),
+                ),
               ),
             ),
             BackupPhase.needsPermission => _Intro(
-              icon: Icons.lock_outline,
-              title: 'Nenapu needs access to your photos to back them up.',
-              body:
-                  'Allow access to photos and videos in Settings, then come '
-                  'back here.',
-              action: FilledButton(
-                onPressed: controller.openSettings,
-                child: const Text('Open Settings'),
-              ),
-              secondary: TextButton(
-                onPressed: controller.evaluate,
-                child: const Text('Check again'),
+              Message(
+                icon: Icons.lock_outline,
+                title: 'Nenapu needs access to your photos to back them up.',
+                body:
+                    'Allow access to photos and videos in Settings, then come '
+                    'back here.',
+                action: FilledButton(
+                  onPressed: controller.openSettings,
+                  child: const Text('Open Settings'),
+                ),
+                secondary: TextButton(
+                  onPressed: controller.evaluate,
+                  child: const Text('Check again'),
+                ),
               ),
             ),
             _ => _Progress(status: status),
@@ -125,73 +132,27 @@ class BackupScreen extends ConsumerWidget {
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (context) => AlertDialog(
-        content: const Text(
-          'Sign out of Nenapu? Backup stops until you sign in again.',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(context).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            onPressed: () => Navigator.of(context).pop(true),
-            child: const Text('Sign out'),
-          ),
-        ],
-      ),
+    final confirmed = await askToConfirm(
+      context,
+      message: 'Sign out of Nenapu? Backup stops until you sign in again.',
+      confirm: 'Sign out',
     );
-    if (confirmed == true) {
+    if (confirmed) {
       await ref.read(authControllerProvider.notifier).signOut();
     }
   }
 }
 
 class _Intro extends StatelessWidget {
-  const _Intro({
-    required this.icon,
-    required this.title,
-    required this.body,
-    this.action,
-    this.secondary,
-  });
+  const _Intro(this.message);
 
-  final IconData icon;
-  final String title;
-  final String body;
-  final Widget? action;
-  final Widget? secondary;
+  final Message message;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
-      child: Column(
-        children: [
-          Icon(icon, size: 56, color: theme.colorScheme.onSurfaceVariant),
-          const SizedBox(height: 16),
-          Text(
-            title,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.titleLarge,
-          ),
-          const SizedBox(height: 8),
-          Text(
-            body,
-            textAlign: TextAlign.center,
-            style: theme.textTheme.bodyMedium?.copyWith(
-              color: theme.colorScheme.onSurfaceVariant,
-            ),
-          ),
-          if (action != null) ...[const SizedBox(height: 24), action!],
-          if (secondary != null) ...[const SizedBox(height: 8), secondary!],
-        ],
-      ),
-    );
-  }
+  Widget build(BuildContext context) => Padding(
+    padding: const EdgeInsets.fromLTRB(24, 32, 24, 16),
+    child: message,
+  );
 }
 
 class _Progress extends StatelessWidget {
@@ -216,64 +177,32 @@ class _Progress extends StatelessWidget {
       _ => ('Up to date', Icons.cloud_done_outlined),
     };
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 24, 24, 8),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            '${withThousands(status.done)} of '
-            '${withThousands(status.total)} backed up',
-            style: theme.textTheme.headlineSmall,
+    return StatusCard(
+      children: [
+        Text(
+          '${withThousands(status.done)} of '
+          '${withThousands(status.total)} backed up',
+          style: theme.textTheme.titleLarge,
+        ),
+        const SizedBox(height: 12),
+        LinearProgressIndicator(
+          value: status.total == 0 ? 0 : status.done / status.total,
+          minHeight: 8,
+          borderRadius: BorderRadius.circular(4),
+          backgroundColor: theme.colorScheme.surface,
+        ),
+        StatusLine(icon: icon, text: label),
+        if (status.waiting > 0)
+          StatusLine(
+            icon: Icons.hourglass_empty,
+            text: '${withThousands(status.waiting)} waiting to back up',
           ),
-          const SizedBox(height: 12),
-          LinearProgressIndicator(
-            value: status.total == 0 ? 0 : status.done / status.total,
+        if (status.permission == LocalPermission.limited)
+          const StatusLine(
+            icon: Icons.info_outline,
+            text: 'Only selected photos will be backed up',
           ),
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              Icon(icon, size: 18, color: theme.colorScheme.onSurfaceVariant),
-              const SizedBox(width: 8),
-              Expanded(child: Text(label)),
-            ],
-          ),
-          if (status.waiting > 0) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Icon(
-                  Icons.hourglass_empty,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                Expanded(
-                  child: Text(
-                    '${withThousands(status.waiting)} waiting to back up',
-                  ),
-                ),
-              ],
-            ),
-          ],
-          if (status.permission == LocalPermission.limited) ...[
-            const SizedBox(height: 12),
-            Row(
-              children: [
-                Icon(
-                  Icons.info_outline,
-                  size: 18,
-                  color: theme.colorScheme.onSurfaceVariant,
-                ),
-                const SizedBox(width: 8),
-                const Expanded(
-                  child: Text('Only selected photos will be backed up'),
-                ),
-              ],
-            ),
-          ],
-        ],
-      ),
+      ],
     );
   }
 }
@@ -294,33 +223,39 @@ class _Failed extends StatelessWidget {
       reasons[reason] = (reasons[reason] ?? 0) + 1;
     }
 
-    return Padding(
-      padding: const EdgeInsets.fromLTRB(24, 16, 24, 0),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Text(
-            "${withThousands(status.failed.length)} couldn't be backed up",
-            style: theme.textTheme.titleMedium?.copyWith(
-              color: theme.colorScheme.error,
+    return StatusCard(
+      problem: true,
+      children: [
+        Text(
+          "${withThousands(status.failed.length)} couldn't be backed up",
+          style: theme.textTheme.titleMedium?.copyWith(
+            color: theme.colorScheme.onErrorContainer,
+          ),
+        ),
+        const SizedBox(height: 8),
+        for (final entry in reasons.entries)
+          Padding(
+            padding: const EdgeInsets.only(bottom: 4),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Expanded(child: Text(entry.key)),
+                if (entry.value > 1) Text('× ${withThousands(entry.value)}'),
+              ],
             ),
           ),
-          const SizedBox(height: 8),
-          for (final entry in reasons.entries)
-            Padding(
-              padding: const EdgeInsets.only(bottom: 4),
-              child: Row(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  Expanded(child: Text(entry.key)),
-                  if (entry.value > 1) Text('× ${withThousands(entry.value)}'),
-                ],
-              ),
+        const SizedBox(height: 8),
+        Align(
+          alignment: AlignmentDirectional.centerStart,
+          child: OutlinedButton(
+            onPressed: onRetry,
+            style: OutlinedButton.styleFrom(
+              foregroundColor: theme.colorScheme.onErrorContainer,
             ),
-          const SizedBox(height: 8),
-          OutlinedButton(onPressed: onRetry, child: const Text('Retry')),
-        ],
-      ),
+            child: const Text('Retry'),
+          ),
+        ),
+      ],
     );
   }
 }

@@ -134,7 +134,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         decoration: const InputDecoration(
                           labelText: 'Server address',
                           hintText: 'photos.example.com',
-                          border: OutlineInputBorder(),
                         ),
                         keyboardType: TextInputType.url,
                         autocorrect: false,
@@ -147,10 +146,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                       const SizedBox(height: 16),
                       TextFormField(
                         controller: _email,
-                        decoration: const InputDecoration(
-                          labelText: 'Email',
-                          border: OutlineInputBorder(),
-                        ),
+                        decoration: const InputDecoration(labelText: 'Email'),
                         keyboardType: TextInputType.emailAddress,
                         autocorrect: false,
                         textInputAction: TextInputAction.next,
@@ -164,7 +160,6 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                         controller: _password,
                         decoration: const InputDecoration(
                           labelText: 'Password',
-                          border: OutlineInputBorder(),
                         ),
                         obscureText: true,
                         textInputAction: TextInputAction.done,
