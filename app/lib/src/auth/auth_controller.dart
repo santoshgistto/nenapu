@@ -7,6 +7,7 @@ import 'package:pocketbase/pocketbase.dart';
 
 import '../api/nenapu_client.dart';
 import '../api/server_url.dart';
+import '../setup/setup_api.dart';
 import 'session_store.dart';
 
 /// Whether somebody is signed in to a Nenapu server.
@@ -25,6 +26,45 @@ class SignedIn extends AuthState {
   final String serverUrl;
 }
 
+/// Signed in with a password that an admin gave out. Nothing opens
+/// until the person has chosen their own.
+class MustChoosePassword extends AuthState {
+  const MustChoosePassword({
+    required this.email,
+    required this.serverUrl,
+    required this.asksForTemporary,
+  });
+
+  final String email;
+  final String serverUrl;
+
+  /// Whether the temporary password has to be typed again, because the
+  /// app was closed meanwhile. It is never stored.
+  final bool asksForTemporary;
+}
+
+/// The account exists, but an admin has turned it off.
+class AccountTurnedOff implements Exception {
+  const AccountTurnedOff();
+}
+
+/// Nobody has set up the server at [serverUrl] yet.
+class ServerNeedsSetup implements Exception {
+  const ServerNeedsSetup(this.serverUrl);
+
+  final String serverUrl;
+}
+
+/// The chosen password is the temporary one.
+class SamePassword implements Exception {
+  const SamePassword();
+}
+
+/// The temporary password was typed wrong.
+class WrongTemporaryPassword implements Exception {
+  const WrongTemporaryPassword();
+}
+
 /// The email or password was not accepted.
 class InvalidCredentials implements Exception {
   const InvalidCredentials();
@@ -35,19 +75,26 @@ typedef RestoredSession = ({
   NenapuClient client,
   String userId,
   String serverUrl,
+  bool mustChoosePassword,
 });
 
 /// Rebuilds a client from what [AuthController] saved, or returns null
 /// if [saved] cannot be read. Makes no network call.
+///
+/// A session opened with a temporary password is good for nothing but
+/// choosing another, so it counts only when [evenTemporary] is set.
 RestoredSession? restoreSession(
   String saved, {
   http.Client Function()? httpClientFactory,
   void Function()? onUnauthorized,
+  bool evenTemporary = false,
 }) {
   try {
     final data = jsonDecode(saved) as Map<String, dynamic>;
     final url = data['serverUrl'] as String;
     final record = RecordModel.fromJson(data['record'] as Map<String, dynamic>);
+    final mustChoose = record.getBoolValue(_mustChange);
+    if (mustChoose && !evenTemporary) return null;
     final authStore = AuthStore()..save(data['token'] as String, record);
     return (
       client: NenapuClient(
@@ -58,11 +105,14 @@ RestoredSession? restoreSession(
       ),
       userId: record.id,
       serverUrl: url,
+      mustChoosePassword: mustChoose,
     );
   } on Object {
     return null;
   }
 }
+
+const _mustChange = 'must_change_password';
 
 /// How HTTP clients are made. Overridden in tests.
 final httpClientFactoryProvider = Provider<http.Client Function()?>(
@@ -84,6 +134,10 @@ final authControllerProvider = NotifierProvider<AuthController, AuthState>(
 class AuthController extends Notifier<AuthState> {
   NenapuClient? _client;
 
+  /// Of a session that still needs a password; see [MustChoosePassword].
+  NenapuClient? _limited;
+  String? _temporary;
+
   /// The client for the signed-in server, or null when signed out.
   NenapuClient? get client => _client;
 
@@ -93,12 +147,104 @@ class AuthController extends Notifier<AuthState> {
   /// Signs in to the server at [serverUrl].
   ///
   /// Throws a [ServerCheckFailure] when the address is unusable, and
-  /// [InvalidCredentials] when the email or password is wrong.
+  /// [InvalidCredentials] when the email or password is wrong,
+  /// [AccountTurnedOff], or [ServerNeedsSetup].
   Future<void> signIn({
     required String serverUrl,
     required String email,
     required String password,
   }) async {
+    final (:url, :client) = await _connect(serverUrl);
+
+    final RecordAuth auth;
+    try {
+      auth = await client.pb
+          .collection('users')
+          .authWithPassword(email.trim(), password);
+    } on ClientException catch (e) {
+      if (e.statusCode == 0) throw ServerCheckFailure.unreachable;
+      if (e.statusCode == 403) throw const AccountTurnedOff();
+      if (e.statusCode == 400 || e.statusCode == 401) {
+        // On a server without any account every password is wrong.
+        if (await setupNeeded(client)) throw ServerNeedsSetup(url);
+        throw const InvalidCredentials();
+      }
+      rethrow;
+    }
+    await _open(url, client, auth, password: password);
+  }
+
+  /// Sets up the new server at [serverUrl] and signs in to it.
+  ///
+  /// Throws a [ServerCheckFailure] or a [SetupFailure].
+  Future<void> setUp({
+    required String serverUrl,
+    required NewServer server,
+  }) async {
+    final (:url, :client) = await _connect(serverUrl);
+    final auth = await setUpServer(client, server);
+    client.pb.authStore.save(auth.token, auth.record);
+    await _open(url, client, auth);
+  }
+
+  /// Replaces the temporary password by [chosen] and signs in with it.
+  ///
+  /// [temporary] is needed when [MustChoosePassword.asksForTemporary].
+  Future<void> choosePassword(String chosen, {String? temporary}) async {
+    final waiting = state as MustChoosePassword;
+    final client = _limited!;
+    if (chosen == _temporary) throw const SamePassword();
+    try {
+      await client.guard(
+        () => client.pb
+            .collection('users')
+            .update(
+              client.pb.authStore.record!.id,
+              body: {
+                'oldPassword': temporary ?? _temporary,
+                'password': chosen,
+                'passwordConfirm': chosen,
+              },
+            ),
+      );
+    } on ClientException catch (e) {
+      if (e.statusCode == 0) throw ServerCheckFailure.unreachable;
+      final data = e.response['data'];
+      if (data is Map && data.containsKey('oldPassword')) {
+        throw const WrongTemporaryPassword();
+      }
+      rethrow;
+    }
+    try {
+      await signIn(
+        serverUrl: waiting.serverUrl,
+        email: waiting.email,
+        password: chosen,
+      );
+    } on Object {
+      // The new password holds. Signing in with it can be tried again.
+      await signOut();
+    }
+  }
+
+  /// Renews the session and learns what an admin has changed about the
+  /// account. Without a connection everything stays as it was.
+  Future<void> refresh() async {
+    final client = _client;
+    final signedIn = state;
+    if (client == null || signedIn is! SignedIn) return;
+    try {
+      final auth = await client.guard(
+        () => client.pb.collection('users').authRefresh(),
+      );
+      if (identical(client, _client)) await _save(signedIn.serverUrl, auth);
+    } on Object {
+      // A session that has ended was dealt with by the client.
+    }
+  }
+
+  /// Finds the server that [serverUrl] means.
+  Future<({String url, NenapuClient client})> _connect(String serverUrl) async {
     // Find the first candidate address that is a Nenapu server. Only an
     // unreachable address moves on to the next one: an address that
     // answers but is not Nenapu is reported as such.
@@ -116,32 +262,43 @@ class AuthController extends Notifier<AuthState> {
         if (failure != ServerCheckFailure.unreachable || isLast) rethrow;
       }
     }
+    return (url: url, client: client);
+  }
 
-    final RecordAuth auth;
-    try {
-      auth = await client.pb
-          .collection('users')
-          .authWithPassword(email.trim(), password);
-    } on ClientException catch (e) {
-      if (e.statusCode == 0) throw ServerCheckFailure.unreachable;
-      if (e.statusCode == 400 || e.statusCode == 401 || e.statusCode == 403) {
-        throw const InvalidCredentials();
-      }
-      rethrow;
+  /// Starts the session in [auth]. [password] is what it was opened
+  /// with, if that may be a temporary one.
+  Future<void> _open(
+    String url,
+    NenapuClient client,
+    RecordAuth auth, {
+    String? password,
+  }) async {
+    await _save(url, auth);
+    if (auth.record.getBoolValue(_mustChange)) {
+      _limited = client;
+      _temporary = password;
+      state = MustChoosePassword(
+        email: auth.record.getStringValue('email'),
+        serverUrl: url,
+        asksForTemporary: password == null,
+      );
+      return;
     }
-
-    await ref
-        .read(sessionStoreProvider)
-        .write(
-          jsonEncode({
-            'serverUrl': url,
-            'token': auth.token,
-            'record': auth.record.toJson(),
-          }),
-        );
+    _limited = null;
+    _temporary = null;
     _client = client;
     state = SignedIn(userId: auth.record.id, serverUrl: url);
   }
+
+  Future<void> _save(String url, RecordAuth auth) => ref
+      .read(sessionStoreProvider)
+      .write(
+        jsonEncode({
+          'serverUrl': url,
+          'token': auth.token,
+          'record': auth.record.toJson(),
+        }),
+      );
 
   /// Restores the saved session, if there is one. Makes no network
   /// call: a stale session is discovered by the first real request.
@@ -152,6 +309,7 @@ class AuthController extends Notifier<AuthState> {
 
     final restored = restoreSession(
       saved,
+      evenTemporary: true,
       httpClientFactory: ref.read(httpClientFactoryProvider),
       onUnauthorized: () => unawaited(signOut()),
     );
@@ -160,12 +318,23 @@ class AuthController extends Notifier<AuthState> {
       await store.clear();
       return;
     }
+    if (restored.mustChoosePassword) {
+      _limited = restored.client;
+      state = MustChoosePassword(
+        email: restored.client.pb.authStore.record!.getStringValue('email'),
+        serverUrl: restored.serverUrl,
+        asksForTemporary: true,
+      );
+      return;
+    }
     _client = restored.client;
     state = SignedIn(userId: restored.userId, serverUrl: restored.serverUrl);
   }
 
   Future<void> signOut() async {
     _client = null;
+    _limited = null;
+    _temporary = null;
     state = const SignedOut();
     await ref.read(sessionStoreProvider).clear();
   }

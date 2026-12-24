@@ -1,10 +1,14 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nenapu_ui/nenapu_ui.dart';
 
+import '../api/nenapu_client.dart';
 import '../api/server_url.dart';
+import '../router.dart';
+import '../setup/setup_api.dart';
 import 'auth_controller.dart';
+import 'auth_page.dart';
 
 /// What the server address field starts with.
 ///
@@ -21,6 +25,29 @@ String initialServerAddress({
   return base.origin;
 }
 
+/// The server that this page came from; empty in the phone app.
+final pageServerProvider = Provider<String>(
+  (ref) => initialServerAddress(
+    isWeb: kIsWeb,
+    isRelease: kReleaseMode,
+    base: Uri.base,
+  ),
+);
+
+/// Whether the server this page came from still has to be set up.
+final pageServerNeedsSetupProvider = FutureProvider.autoDispose<bool>((
+  ref,
+) async {
+  final server = ref.watch(pageServerProvider);
+  if (server.isEmpty) return false;
+  return setupNeeded(
+    NenapuClient(
+      server,
+      httpClientFactory: ref.watch(httpClientFactoryProvider),
+    ),
+  );
+}, retry: (_, _) => null);
+
 class SignInScreen extends ConsumerStatefulWidget {
   const SignInScreen({super.key});
 
@@ -29,19 +56,18 @@ class SignInScreen extends ConsumerStatefulWidget {
 }
 
 class _SignInScreenState extends ConsumerState<SignInScreen> {
-  final _form = GlobalKey<FormState>();
-  final _server = TextEditingController(
-    text: initialServerAddress(
-      isWeb: kIsWeb,
-      isRelease: kReleaseMode,
-      base: Uri.base,
-    ),
+  final _page = GlobalKey<AuthPageState>();
+  late final _server = TextEditingController(
+    text: ref.read(pageServerProvider),
   );
   final _email = TextEditingController();
   final _password = TextEditingController();
 
-  bool _busy = false;
-  String? _error;
+  @override
+  void initState() {
+    super.initState();
+    if (_server.text.isNotEmpty) _setUpFirst().ignore();
+  }
 
   @override
   void dispose() {
@@ -51,14 +77,15 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
     super.dispose();
   }
 
-  Future<void> _submit() async {
-    if (_busy || !_form.currentState!.validate()) return;
-    setState(() {
-      _busy = true;
-      _error = null;
-    });
+  /// Nobody can sign in to a server that is not set up.
+  Future<void> _setUpFirst() async {
+    if (!await ref.read(pageServerNeedsSetupProvider.future) || !mounted) {
+      return;
+    }
+    context.go(Routes.setup);
+  }
 
-    String? error;
+  Future<String?> _submit() async {
     try {
       await ref
           .read(authControllerProvider.notifier)
@@ -67,142 +94,56 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
             email: _email.text,
             password: _password.text,
           );
+      return null;
     } on ServerCheckFailure catch (failure) {
-      error = switch (failure) {
-        ServerCheckFailure.unreachable =>
-          "Can't reach that address. Check it and that the server is on.",
-        ServerCheckFailure.notNenapu => "That address isn't a Nenapu server.",
-        ServerCheckFailure.insecureNotAllowed =>
-          'Use https for servers outside your home network.',
-      };
+      return describeServerFailure(failure);
     } on InvalidCredentials {
-      error = 'Wrong email or password.';
+      return 'Wrong email or password.';
+    } on AccountTurnedOff {
+      return "This account is turned off. Ask your server's admin.";
+    } on ServerNeedsSetup catch (needed) {
+      if (mounted) {
+        context.go(
+          Uri(
+            path: Routes.setup,
+            queryParameters: {'server': needed.serverUrl},
+          ).toString(),
+        );
+      }
+      return null;
     } on Object {
-      error = "Couldn't sign in. Try again.";
+      return "Couldn't sign in. Try again.";
     }
-
-    // On success the router has already replaced this screen.
-    if (!mounted) return;
-    setState(() {
-      _busy = false;
-      _error = error;
-    });
   }
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _form,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Not where they would push the button out of view.
-                      if (MediaQuery.sizeOf(context).height >= 720) ...[
-                        const Prints(),
-                        const SizedBox(height: 24),
-                      ],
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Image.asset(
-                          theme.brightness == Brightness.dark
-                              ? 'assets/logo/wordmark_dark.png'
-                              : 'assets/logo/wordmark.png',
-                          width: 130,
-                          height: 32,
-                          semanticLabel: 'Nenapu',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        'Sign in to Nenapu',
-                        style: theme.textTheme.headlineMedium,
-                      ),
-                      const SizedBox(height: 8),
-                      Text(
-                        'Use the account your server admin created for you.',
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      TextFormField(
-                        controller: _server,
-                        decoration: const InputDecoration(
-                          labelText: 'Server address',
-                          hintText: 'photos.example.com',
-                        ),
-                        keyboardType: TextInputType.url,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.url],
-                        validator: (value) => (value ?? '').trim().isEmpty
-                            ? 'Enter your server address.'
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _email,
-                        decoration: const InputDecoration(labelText: 'Email'),
-                        keyboardType: TextInputType.emailAddress,
-                        autocorrect: false,
-                        textInputAction: TextInputAction.next,
-                        autofillHints: const [AutofillHints.username],
-                        validator: (value) => (value ?? '').trim().isEmpty
-                            ? 'Enter your email.'
-                            : null,
-                      ),
-                      const SizedBox(height: 16),
-                      TextFormField(
-                        controller: _password,
-                        decoration: const InputDecoration(
-                          labelText: 'Password',
-                        ),
-                        obscureText: true,
-                        textInputAction: TextInputAction.done,
-                        autofillHints: const [AutofillHints.password],
-                        onFieldSubmitted: (_) => _submit(),
-                        validator: (value) => (value ?? '').isEmpty
-                            ? 'Enter your password.'
-                            : null,
-                      ),
-                      if (_error != null) ...[
-                        const SizedBox(height: 16),
-                        Text(
-                          _error!,
-                          style: theme.textTheme.bodyMedium?.copyWith(
-                            color: theme.colorScheme.error,
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _busy ? null : _submit,
-                        child: _busy
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : const Text('Sign in'),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ),
-          ),
-        ),
+  Widget build(BuildContext context) => AuthPage(
+    key: _page,
+    prints: true,
+    title: 'Sign in to Nenapu',
+    intro: 'Use the account your server admin created for you.',
+    fields: [
+      ServerAddressField(controller: _server),
+      EmailField(controller: _email),
+      TextFormField(
+        controller: _password,
+        decoration: const InputDecoration(labelText: 'Password'),
+        obscureText: true,
+        textInputAction: TextInputAction.done,
+        autofillHints: const [AutofillHints.password],
+        onFieldSubmitted: (_) => _page.currentState?.submit(),
+        validator: (value) =>
+            (value ?? '').isEmpty ? 'Enter your password.' : null,
       ),
-    );
-  }
+    ],
+    action: 'Sign in',
+    onSubmit: _submit,
+    // The gallery knows whether its server needs it.
+    other: ref.watch(pageServerProvider).isNotEmpty
+        ? null
+        : TextButton(
+            onPressed: () => context.go(Routes.setup),
+            child: const Text('Set up a new server'),
+          ),
+  );
 }

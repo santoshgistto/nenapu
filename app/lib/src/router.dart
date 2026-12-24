@@ -7,6 +7,7 @@ import 'package:go_router/go_router.dart';
 import 'albums/album_screen.dart';
 import 'albums/albums_screen.dart';
 import 'auth/auth_controller.dart';
+import 'auth/new_password_screen.dart';
 import 'auth/sign_in_screen.dart';
 import 'backup/backup_screen.dart';
 import 'favorites/favorites_screen.dart';
@@ -15,11 +16,14 @@ import 'library/asset_tile.dart';
 import 'library/timeline_screen.dart';
 import 'search/search_screen.dart';
 import 'settings/settings_screen.dart';
+import 'setup/setup_screen.dart';
 import 'viewer/viewer_screen.dart';
 
 /// Route paths. Build links with the helpers, never by hand.
 abstract final class Routes {
   static const signIn = '/sign-in';
+  static const setup = '/setup';
+  static const newPassword = '/new-password';
   static const timeline = '/';
   static const albums = '/albums';
   static const favorites = '/favorites';
@@ -49,16 +53,33 @@ final routerProvider = Provider<GoRouter>((ref) {
     initialLocation: Routes.timeline,
     refreshListenable: authChanged,
     redirect: (context, state) {
-      final signedIn = ref.read(authControllerProvider) is SignedIn;
-      final atSignIn = state.matchedLocation == Routes.signIn;
-      if (!signedIn) return atSignIn ? null : Routes.signIn;
-      if (atSignIn) return Routes.timeline;
-      return null;
+      final at = state.matchedLocation;
+      const outside = {Routes.signIn, Routes.setup, Routes.newPassword};
+      return switch (ref.read(authControllerProvider)) {
+        SignedOut() =>
+          at == Routes.signIn || at == Routes.setup ? null : Routes.signIn,
+        MustChoosePassword() =>
+          at == Routes.newPassword ? null : Routes.newPassword,
+        SignedIn() => outside.contains(at) ? Routes.timeline : null,
+      };
     },
     routes: [
       GoRoute(
         path: Routes.signIn,
         builder: (context, state) => const SignInScreen(),
+      ),
+      GoRoute(
+        path: Routes.setup,
+        builder: (context, state) => SetupScreen(
+          // The link may be opened where this page already is.
+          key: ValueKey(state.uri.query),
+          code: state.uri.queryParameters['code'] ?? '',
+          serverAddress: state.uri.queryParameters['server'] ?? '',
+        ),
+      ),
+      GoRoute(
+        path: Routes.newPassword,
+        builder: (context, state) => const NewPasswordScreen(),
       ),
       StatefulShellRoute.indexedStack(
         builder: (context, state, shell) => HomeShell(shell: shell),

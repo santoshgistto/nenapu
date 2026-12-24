@@ -29,4 +29,7 @@ Future<void> main() async {
   runApp(
     UncontrolledProviderScope(container: container, child: const NenapuApp()),
   );
+
+  // Sessions end after a week unless they are renewed.
+  container.read(authControllerProvider.notifier).refresh().ignore();
 }

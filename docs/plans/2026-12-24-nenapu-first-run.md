@@ -54,10 +54,10 @@ Files: `internal/accounts/admin.go`.
 
 ### 4. Setup and passwords in the app
 Files: `lib/src/setup/{setup_screen,setup_status}.dart`, `lib/src/auth/{auth_controller,sign_in_screen,new_password_screen}.dart`, `lib/src/router.dart`.
-- [ ] `Future<SetupStatus> setupStatus(NenapuClient)`; anything but the expected JSON means "not needed".
-- [ ] `/setup` reads `code` from the address. The gallery opens there when the server needs it. Sign-in links to it and moves to it.
-- [ ] A `must_change_password` session opens only the new-password screen, also after a restart; afterwards the person stays signed in with the new password.
-- [ ] Tests: each server answer has its own message; the form keeps what was typed after an error; an older server; the review focus lines 4 and 5.
+- [x] `Future<SetupStatus> setupStatus(NenapuClient)`; anything but the expected JSON means "not needed".
+- [x] `/setup` reads `code` from the address. The gallery opens there when the server needs it. Sign-in links to it and moves to it.
+- [x] A `must_change_password` session opens only the new-password screen, also after a restart; afterwards the person stays signed in with the new password.
+- [x] Tests: each server answer has its own message; the form keeps what was typed after an error; an older server; the review focus lines 4 and 5.
 
 ### 5. Accounts in the app
 Files: `lib/src/accounts/{account,accounts_repository,accounts_screen}.dart`, `lib/src/settings/settings_screen.dart`.
