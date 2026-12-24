@@ -1,8 +1,10 @@
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/nenapu_client.dart';
+import '../favorites/favorite_marks.dart';
 import '../router.dart';
 import 'asset.dart';
 import 'asset_picture.dart';
@@ -25,7 +27,7 @@ class AssetSource {
 }
 
 /// One photo or video in a grid. Tapping opens it in the viewer.
-class AssetTile extends StatelessWidget {
+class AssetTile extends ConsumerWidget {
   const AssetTile({
     super.key,
     required this.asset,
@@ -56,7 +58,7 @@ class AssetTile extends StatelessWidget {
   }
 
   @override
-  Widget build(BuildContext context) {
+  Widget build(BuildContext context, WidgetRef ref) {
     final selection = this.selection;
     final choosing = selection != null && selection.isActive;
     final choose = selection == null ? null : () => selection.toggle(asset.id);
@@ -69,6 +71,9 @@ class AssetTile extends StatelessWidget {
       videoLength: asset.kind == AssetKind.video
           ? formatDuration(asset.duration)
           : null,
+      favorite: ref.watch(
+        favoriteMarksProvider.select((marks) => marks.of(asset) ?? false),
+      ),
       chosen: choosing ? selection.contains(asset.id) : null,
       onTap: choosing ? choose : () => _open(context),
       onLongPress: choose,

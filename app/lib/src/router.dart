@@ -9,6 +9,7 @@ import 'albums/albums_screen.dart';
 import 'auth/auth_controller.dart';
 import 'auth/sign_in_screen.dart';
 import 'backup/backup_screen.dart';
+import 'favorites/favorites_screen.dart';
 import 'home_shell.dart';
 import 'library/asset_tile.dart';
 import 'library/timeline_screen.dart';
@@ -21,6 +22,7 @@ abstract final class Routes {
   static const signIn = '/sign-in';
   static const timeline = '/';
   static const albums = '/albums';
+  static const favorites = '/favorites';
   static const backup = '/backup';
   static const search = '/search';
   static const settings = '/settings';
@@ -95,6 +97,14 @@ final routerProvider = Provider<GoRouter>((ref) {
                         AlbumScreen(albumId: state.pathParameters['id']!),
                   ),
                 ],
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.favorites,
+                builder: (context, state) => const FavoritesScreen(),
               ),
             ],
           ),

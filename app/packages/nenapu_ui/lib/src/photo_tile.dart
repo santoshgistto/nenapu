@@ -10,6 +10,7 @@ class PhotoTile extends StatefulWidget {
     super.key,
     required this.picture,
     this.videoLength,
+    this.favorite = false,
     this.chosen,
     this.note,
     this.onTap,
@@ -21,6 +22,9 @@ class PhotoTile extends StatefulWidget {
 
   /// "1:15" for a video; null for a photo.
   final String? videoLength;
+
+  /// Shows a heart.
+  final bool favorite;
 
   /// Whether it is ticked; null when photos are not being chosen.
   final bool? chosen;
@@ -47,6 +51,7 @@ class _PhotoTileState extends State<PhotoTile> {
     final PhotoTile(
       :picture,
       :videoLength,
+      :favorite,
       :chosen,
       :note,
       :onTap,
@@ -56,7 +61,10 @@ class _PhotoTileState extends State<PhotoTile> {
     final colors = Theme.of(context).colorScheme;
     final length = videoLength;
     final ticked = chosen ?? false;
-    final kind = length == null ? 'Photo' : 'Video, $length';
+    final kind = [
+      length == null ? 'Photo' : 'Video, $length',
+      if (favorite) 'favorite',
+    ].join(', ');
 
     return Semantics(
       container: true,
@@ -73,11 +81,18 @@ class _PhotoTileState extends State<PhotoTile> {
               Positioned(
                 right: 4,
                 bottom: 4,
-                left: 4,
+                // Clear of the heart.
+                left: favorite ? 34 : 4,
                 child: Align(
                   alignment: Alignment.bottomRight,
                   child: _Patch(icon: Icons.play_arrow, text: length),
                 ),
+              ),
+            if (favorite)
+              const Positioned(
+                left: 4,
+                bottom: 4,
+                child: _Patch(icon: Icons.favorite),
               ),
             if (note != null)
               Center(
@@ -166,13 +181,14 @@ class _EmptyTick extends StatelessWidget {
 }
 
 class _Patch extends StatelessWidget {
-  const _Patch({this.icon, required this.text});
+  const _Patch({this.icon, this.text});
 
   final IconData? icon;
-  final String text;
+  final String? text;
 
   @override
   Widget build(BuildContext context) {
+    final text = this.text;
     // The tile's own label already says this.
     return ExcludeSemantics(
       child: DecoratedBox(
@@ -188,10 +204,11 @@ class _Patch extends StatelessWidget {
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (icon != null) Icon(icon, size: 14, color: Colors.white),
-                Text(
-                  text,
-                  style: const TextStyle(color: Colors.white, fontSize: 12),
-                ),
+                if (text != null)
+                  Text(
+                    text,
+                    style: const TextStyle(color: Colors.white, fontSize: 12),
+                  ),
               ],
             ),
           ),

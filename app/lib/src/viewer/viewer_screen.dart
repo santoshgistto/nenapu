@@ -13,6 +13,8 @@ import '../backup/backup_controller.dart';
 import '../backup/backup_store.dart';
 import '../editing/edit_saver.dart';
 import '../editing/edit_source.dart';
+import '../favorites/favorite_button.dart' show favoriteFailed;
+import '../favorites/favorite_marks.dart';
 import '../library/asset.dart';
 import '../library/asset_picture.dart';
 import '../library/asset_repository.dart';
@@ -171,7 +173,15 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       return;
     }
     ref.read(timelineControllerProvider.notifier).remove(asset.id);
+    ref.read(favoriteMarksProvider.notifier).forget(asset.id);
     if (mounted) _close(deleted: true);
+  }
+
+  Future<void> _mark(Asset asset, bool favorite) async {
+    final done = await ref
+        .read(favoriteMarksProvider.notifier)
+        .mark(asset, favorite);
+    if (!done && mounted) _say(favoriteFailed);
   }
 
   void _say(String message) => showNotice(context, message);
@@ -310,6 +320,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final assets = _assets;
     final client = ref.watch(nenapuClientProvider);
     final current = assets == null ? null : assets[_index];
+    final favorite = current == null
+        ? null
+        : ref.watch(favoriteMarksProvider).of(current);
     final window = MediaQuery.sizeOf(context);
     // Two bars would leave little of the photo on a phone held sideways.
     final low = window.height < 500;
@@ -321,6 +334,13 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
         MediaQuery.accessibleNavigationOf(context);
     final actions = [
       if (current != null) ...[
+        if (favorite != null)
+          ViewerAction(
+            label: 'Favorite',
+            hint: favorite ? 'Remove from favorites' : 'Favorite',
+            icon: favorite ? Icons.favorite : Icons.favorite_border,
+            onPressed: () => _mark(current, !favorite),
+          ),
         // Phones only, like backup: a browser has no way to upload yet.
         if (current.kind == AssetKind.photo &&
             ref.watch(backupSupportedProvider))

@@ -102,7 +102,7 @@ void main() {
           .setMockMethodCallHandler(SystemChannels.platform, null);
     });
 
-    for (final tab in ['Albums']) {
+    for (final tab in ['Albums', 'Favorites']) {
       testWidgets('from $tab goes to Photos', (t) async {
         final c = await pumpSignedInApp(t, FakeServer());
         await t.tap(_tab(tab));

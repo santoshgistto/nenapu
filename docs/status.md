@@ -1,6 +1,6 @@
 # Nenapu: status
 
-As of 2026-12-24, after the new viewer and sign-in (issue #121). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); its first five steps are built; Favorites, and Months and Years, are left. The design for first-run setup (issue #105) waits for Santosh's review; nothing of it is built. The design is in [design.md](design.md).
+As of 2026-12-24, after Favorites (issue #123). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); its first six steps are built; Months and Years are left. The design for first-run setup (issue #105) waits for Santosh's review; nothing of it is built. The design is in [design.md](design.md).
 
 The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The media editor still needs its check on a phone.
 
@@ -23,6 +23,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; Settings and Backup are screens of their own.
 - Photos side by side by window width (3 on a phone, 6 or more on a desktop), or small ones with more side by side. Several photos can be ticked and added to an album, or taken out of one.
 - Viewer: date at the top and actions at the bottom, hidden or shown by a tap. Next and previous buttons on wide windows, arrow keys and Escape.
+- Favorites: a heart in the viewer, on tiles and for several photos at once, and a Favorites section. Needs a server with the `favorite` field; on an older one the app hides all of it.
 - Search index (a switch in Settings, off by default): indexes photos on the phone with SigLIP 2 while the app is open.
 - Search by description (search bar at the top; not on web).
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
@@ -39,7 +40,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 363 Flutter tests and 105 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
+| App logic | 375 Flutter tests and 105 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 

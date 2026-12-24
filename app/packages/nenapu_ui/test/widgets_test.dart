@@ -75,6 +75,7 @@ void main() {
               const PhotoTile(
                 picture: picture,
                 videoLength: '1:02:03',
+                favorite: true,
                 chosen: true,
               ),
             ),
@@ -146,6 +147,7 @@ void main() {
           PhotoTile(
             picture: picture,
             videoLength: '1:15',
+            favorite: true,
             chosen: true,
             onTap: () {},
           ),
@@ -153,7 +155,11 @@ void main() {
       );
       expect(
         t.getSemantics(find.byType(PhotoTile)),
-        isSemantics(label: 'Video, 1:15', isButton: true, isSelected: true),
+        isSemantics(
+          label: 'Video, 1:15, favorite',
+          isButton: true,
+          isSelected: true,
+        ),
       );
 
       await _pump(

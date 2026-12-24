@@ -71,6 +71,12 @@ class FakeServer {
   /// Asset ids whose search-index rendition was requested, in order.
   final indexThumbRequests = <String>[];
 
+  /// Whether this server is new enough to have favorites.
+  bool knowsFavorites = true;
+
+  /// When set, changes to a photo are answered with a server error.
+  bool refusesChanges = false;
+
   static const personalSpaceId = 'space1234567890';
   int _nextId = 1;
 
@@ -254,6 +260,7 @@ class FakeServer {
     double duration = 0,
     double lat = 0,
     double lon = 0,
+    bool favorite = false,
   }) => {
     'id': id,
     'collectionId': 'pbc_assets',
@@ -270,6 +277,7 @@ class FakeServer {
     'original': 'original_$id.jpg',
     'preview': preview,
     'index_state': 'pending',
+    'favorite': favorite,
     'created': created,
     'updated': created,
   };
@@ -414,7 +422,12 @@ class FakeServer {
         for (final m in RegExp('id = ["\']([^"\']+)["\']').allMatches(filter))
           m.group(1),
       ];
+      final favorites = filter.contains('favorite = true');
+      if (favorites && !knowsFavorites) {
+        return _json(400, {'status': 400, 'message': 'Invalid filter.'});
+      }
       final matching = assets
+          .where((a) => !favorites || a['favorite'] == true)
           .where((a) => state == null || a['index_state'] == state)
           .where((a) => ids.isEmpty || ids.contains(a['id']))
           .toList();
@@ -425,7 +438,11 @@ class FakeServer {
         'perPage': perPage,
         'totalItems': matching.length,
         'totalPages': (matching.length / perPage).ceil(),
-        'items': items,
+        'items': [
+          for (final item in items)
+            {...item}
+              ..removeWhere((key, _) => key == 'favorite' && !knowsFavorites),
+        ],
       });
     }
     const recordPrefix = '/api/collections/assets/records/';
@@ -438,6 +455,16 @@ class FakeServer {
       if (request.method == 'DELETE') {
         assets.removeAt(index);
         return http.Response('', 204);
+      }
+      if (request.method == 'PATCH') {
+        if (refusesChanges) {
+          return _json(500, {'status': 500, 'message': 'Could not save.'});
+        }
+        assets[index] = {
+          ...assets[index],
+          ...jsonDecode(request.body) as Map<String, dynamic>,
+          'updated': '2026-12-24 09:00:00.000Z',
+        };
       }
       return _json(200, assets[index]);
     }

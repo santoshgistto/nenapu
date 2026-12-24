@@ -5,6 +5,7 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:pocketbase/pocketbase.dart' show ClientException;
 
 import '../auth/auth_controller.dart';
+import '../favorites/favorite_button.dart';
 import '../library/asset.dart';
 import '../library/asset_tile.dart';
 import '../library/selection.dart';
@@ -168,6 +169,10 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
           ? SelectionBar(
               selection: _selection,
               actions: [
+                FavoriteButton(
+                  selection: _selection,
+                  assets: assets ?? const [],
+                ),
                 AddToAlbumButton(
                   selection: _selection,
                   assets: assets ?? const [],
