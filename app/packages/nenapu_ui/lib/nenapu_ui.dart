@@ -10,6 +10,7 @@ export 'src/notice.dart';
 export 'src/page_column.dart';
 export 'src/photo_grid.dart';
 export 'src/photo_tile.dart';
+export 'src/prints.dart';
 export 'src/section_heading.dart';
 export 'src/status_card.dart';
 export 'src/theme.dart';

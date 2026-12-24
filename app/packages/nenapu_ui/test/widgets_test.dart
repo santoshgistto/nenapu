@@ -1,3 +1,5 @@
+import 'dart:ui' show SemanticsFlag;
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
@@ -182,6 +184,20 @@ void main() {
       expect(t.getSize(find.byType(PhotoTile)), const Size(120, 120));
       expect(find.text('0:10'), findsOneWidget);
     });
+  });
+
+  testWidgets('the prints fit a narrow phone and say nothing', (t) async {
+    final handle = t.ensureSemantics();
+    await _pump(t, const Center(child: SizedBox(width: 272, child: Prints())));
+    expect(t.takeException(), isNull);
+    expect(find.byType(Image), findsNWidgets(3));
+    expect(find.semantics.byFlag(SemanticsFlag.isImage), findsNothing);
+    for (final e in find.byType(Image).evaluate()) {
+      final box = e.renderObject! as RenderBox;
+      final left = box.localToGlobal(Offset.zero).dx;
+      expect(left, greaterThan(0));
+    }
+    handle.dispose();
   });
 
   group('confirm', () {

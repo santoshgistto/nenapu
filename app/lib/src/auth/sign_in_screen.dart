@@ -1,6 +1,7 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/server_url.dart';
 import 'auth_controller.dart';
@@ -104,19 +105,23 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.stretch,
                     children: [
+                      // Not where they would push the button out of view.
+                      if (MediaQuery.sizeOf(context).height >= 720) ...[
+                        const Prints(),
+                        const SizedBox(height: 24),
+                      ],
                       Align(
                         alignment: AlignmentDirectional.centerStart,
                         child: Image.asset(
                           theme.brightness == Brightness.dark
-                              ? 'assets/logo/mark_dark.png'
-                              : 'assets/logo/mark.png',
-                          width: 104,
-                          height: 84,
-                          // The heading below already says the name.
-                          excludeFromSemantics: true,
+                              ? 'assets/logo/wordmark_dark.png'
+                              : 'assets/logo/wordmark.png',
+                          width: 130,
+                          height: 32,
+                          semanticLabel: 'Nenapu',
                         ),
                       ),
-                      const SizedBox(height: 24),
+                      const SizedBox(height: 12),
                       Text(
                         'Sign in to Nenapu',
                         style: theme.textTheme.headlineMedium,

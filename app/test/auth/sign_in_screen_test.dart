@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nenapu/src/app.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/auth/session_store.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../fake_server.dart';
 
@@ -39,9 +40,27 @@ Future<void> _submit(
 }
 
 void main() {
+  testWidgets('welcomes with the prints and the name', (t) async {
+    addTearDown(t.view.reset);
+    t.view
+      ..physicalSize = const Size(400, 800)
+      ..devicePixelRatio = 1;
+    await _pump(t, FakeServer());
+    expect(find.byType(Prints), findsOneWidget);
+    final button = find.widgetWithText(FilledButton, 'Sign in');
+    expect(button.hitTestable(), findsOneWidget);
+
+    // A short screen keeps the button instead.
+    t.view.physicalSize = const Size(360, 640);
+    await t.pumpAndSettle();
+    expect(find.byType(Prints), findsNothing);
+    expect(button.hitTestable(), findsOneWidget);
+    expect(find.bySemanticsLabel('Nenapu'), findsOneWidget);
+  });
+
   for (final (brightness, asset) in [
-    (Brightness.light, 'assets/logo/mark.png'),
-    (Brightness.dark, 'assets/logo/mark_dark.png'),
+    (Brightness.light, 'assets/logo/wordmark.png'),
+    (Brightness.dark, 'assets/logo/wordmark_dark.png'),
   ]) {
     testWidgets('the logo suits ${brightness.name} mode', (t) async {
       t.platformDispatcher.platformBrightnessTestValue = brightness;

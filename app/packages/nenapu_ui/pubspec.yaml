@@ -19,6 +19,9 @@ dev_dependencies:
 
 flutter:
   uses-material-design: true
+  # Generated example pictures from Santosh's prototype.
+  assets:
+    - assets/prints/
   # DM Sans (SIL Open Font License, see LICENSE), cut from the variable
   # font at optical size 14.
   fonts:

@@ -126,7 +126,13 @@ void main() {
     await t.tap(find.byTooltip('Details'));
     await t.pumpAndSettle();
 
-    expect(find.textContaining('2 March 2024'), findsOneWidget);
+    expect(
+      find.descendant(
+        of: find.byType(BottomSheet),
+        matching: find.textContaining('2 March 2024'),
+      ),
+      findsOneWidget,
+    );
     expect(find.text('1920 × 1080'), findsOneWidget);
     expect(find.text('1:15'), findsOneWidget);
     expect(find.text('12.97160, 77.59460'), findsOneWidget);
