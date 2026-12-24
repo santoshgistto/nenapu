@@ -1,13 +1,14 @@
 import 'package:material_ui/material_ui.dart';
 
 import 'colors.dart';
+import 'frame.dart';
 
-/// How round things are. Buttons are fully round.
+/// How round things are, from Material 3's scale. What is not named here
+/// keeps the corners Material gives it.
 abstract final class NenapuCorners {
-  static const panel = 26.0;
-  static const card = 18.0;
-  static const field = 14.0;
-  static const tile = 5.0;
+  static const panel = 28.0;
+  static const card = 12.0;
+  static const tile = 4.0;
 }
 
 /// The app's look, light or dark.
@@ -26,12 +27,6 @@ ThemeData nenapuTheme(Brightness brightness) {
   TextStyle? heading(TextStyle? style) =>
       style?.copyWith(fontWeight: FontWeight.w600, letterSpacing: -0.3);
 
-  // Underlined rather than outlined, so that the label sits inside.
-  InputBorder field(BorderSide side) => UnderlineInputBorder(
-    borderRadius: BorderRadius.circular(NenapuCorners.field),
-    borderSide: side,
-  );
-
   return base.copyWith(
     textTheme: text.copyWith(
       headlineMedium: heading(text.headlineMedium),
@@ -47,35 +42,18 @@ ThemeData nenapuTheme(Brightness brightness) {
       scrolledUnderElevation: 0,
     ),
     navigationBarTheme: NavigationBarThemeData(backgroundColor: background),
-    dialogTheme: DialogThemeData(backgroundColor: colors.surface),
-    popupMenuTheme: PopupMenuThemeData(
-      color: colors.surface,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NenapuCorners.field),
-      ),
+    navigationRailTheme: NavigationRailThemeData(backgroundColor: background),
+    navigationDrawerTheme: NavigationDrawerThemeData(
+      backgroundColor: background,
+      elevation: 0,
+      indicatorSize: const Size(NenapuFrame.drawerWidth - 24, 56),
     ),
-    bottomSheetTheme: BottomSheetThemeData(
-      backgroundColor: colors.surface,
-      modalBackgroundColor: colors.surface,
+    // Flat, as in current Material 3.
+    searchBarTheme: const SearchBarThemeData(
+      elevation: WidgetStatePropertyAll(0),
     ),
-    floatingActionButtonTheme: const FloatingActionButtonThemeData(
-      shape: StadiumBorder(),
-    ),
-    snackBarTheme: SnackBarThemeData(
-      behavior: SnackBarBehavior.floating,
-      shape: RoundedRectangleBorder(
-        borderRadius: BorderRadius.circular(NenapuCorners.field),
-      ),
-    ),
-    inputDecorationTheme: InputDecorationThemeData(
-      filled: true,
-      fillColor: colors.surfaceContainerHighest,
-      border: field(BorderSide.none),
-      enabledBorder: field(BorderSide.none),
-      focusedBorder: field(BorderSide(color: colors.primary, width: 2)),
-      errorBorder: field(BorderSide(color: colors.error)),
-      focusedErrorBorder: field(BorderSide(color: colors.error, width: 2)),
-    ),
+    snackBarTheme: const SnackBarThemeData(behavior: SnackBarBehavior.floating),
+    inputDecorationTheme: const InputDecorationThemeData(filled: true),
     // Dark text, because white is hard to read on the orange.
     badgeTheme: const BadgeThemeData(backgroundColor: sun, textColor: ink),
   );

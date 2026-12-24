@@ -111,9 +111,9 @@ void main() {
   }
 
   test('corners', () {
-    expect(NenapuCorners.panel, 26);
-    expect(NenapuCorners.card, 18);
-    expect(NenapuCorners.tile, 5);
+    expect(NenapuCorners.panel, 28);
+    expect(NenapuCorners.card, 12);
+    expect(NenapuCorners.tile, 4);
   });
 
   test('every weight of the font is bundled', () async {

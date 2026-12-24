@@ -360,7 +360,7 @@ void main() {
       );
     });
 
-    testWidgets('three columns in portrait, five in landscape', (t) async {
+    testWidgets('three columns on a phone, four when wider', (t) async {
       final server = FakeServer()
         ..assets.addAll([
           for (var i = 0; i < 6; i++) FakeServer.assetJson('a$i'),
@@ -376,8 +376,9 @@ void main() {
 
       t.view.physicalSize = const Size(800, 400);
       await t.pumpAndSettle();
-      final landscape = t.getSize(find.byKey(const ValueKey('tile-a0'))).width;
-      expect(landscape, closeTo((800 - 100 - 18 - 4 * 5) / 5, 2));
+      double top(int i) => t.getTopLeft(find.byKey(ValueKey('tile-a$i'))).dy;
+      expect(top(3), top(0));
+      expect(top(4), greaterThan(top(0)));
     });
   });
 }

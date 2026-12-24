@@ -4,21 +4,21 @@ import 'package:material_ui/material_ui.dart';
 import 'theme.dart';
 
 /// How much room the window gives. The width decides, not which way
-/// round the window is.
+/// round the window is. The widths are Material 3's.
 enum FrameSize {
-  /// Up to 700: a bottom bar.
+  /// Below 600: a bottom bar.
   phone,
 
-  /// Up to 1100: a narrow side bar.
+  /// Below 1200: a rail at the side.
   medium,
 
-  /// Beyond: a side bar.
+  /// Beyond: a drawer that stays open.
   wide;
 
   static FrameSize of(BuildContext context) =>
       switch (MediaQuery.sizeOf(context).width) {
-        <= 700 => phone,
-        <= 1100 => medium,
+        < 600 => phone,
+        < 1200 => medium,
         _ => wide,
       };
 }
@@ -53,11 +53,14 @@ class NenapuFrame extends StatefulWidget {
     required this.child,
   });
 
+  /// How wide the drawer of wide windows is.
+  static const drawerWidth = 256.0;
+
   final List<FrameItem> items;
   final int selected;
   final ValueChanged<int> onSelected;
 
-  /// The full logo, and the small one for the narrow side bar.
+  /// The full logo, and the small one for the rail.
   final Widget logo;
   final Widget mark;
 
@@ -167,7 +170,7 @@ class _NenapuFrameState extends State<NenapuFrame> {
             ],
             Expanded(
               child: _Panel(
-                corner: widget.showHeader ? 22 : 0,
+                corner: widget.showHeader ? NenapuCorners.panel : 0,
                 child: NotificationListener<ScrollNotification>(
                   onNotification: _onScroll,
                   child: widget.child,
@@ -199,40 +202,7 @@ class _NenapuFrameState extends State<NenapuFrame> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            SizedBox(
-              width: wide ? 228 : 100,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: wide ? 16 : 8,
-                  vertical: 20,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.only(left: wide ? 10 : 0),
-                      child: Align(
-                        alignment: wide
-                            ? AlignmentDirectional.centerStart
-                            : Alignment.center,
-                        child: wide ? widget.logo : widget.mark,
-                      ),
-                    ),
-                    const SizedBox(height: 28),
-                    for (final (index, item) in widget.items.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: _SideItem(
-                          item: item,
-                          selected: index == widget.selected,
-                          wide: wide,
-                          onTap: () => widget.onSelected(index),
-                        ),
-                      ),
-                  ],
-                ),
-              ),
-            ),
+            wide ? _drawer() : _rail(),
             Expanded(
               child: Column(
                 children: [
@@ -278,6 +248,58 @@ class _NenapuFrameState extends State<NenapuFrame> {
       ),
     );
   }
+
+  Widget _rail() => NavigationRail(
+    labelType: NavigationRailLabelType.all,
+    scrollable: true,
+    leading: Padding(
+      padding: const EdgeInsets.symmetric(vertical: 12),
+      child: widget.mark,
+    ),
+    selectedIndex: widget.selected,
+    onDestinationSelected: widget.onSelected,
+    destinations: [
+      for (final item in widget.items)
+        NavigationRailDestination(
+          icon: Icon(item.icon),
+          selectedIcon: Icon(item.selectedIcon),
+          label: Text(item.label),
+        ),
+    ],
+  );
+
+  Widget _drawer() => SizedBox(
+    width: NenapuFrame.drawerWidth,
+    child: NavigationDrawer(
+      selectedIndex: widget.selected,
+      onDestinationSelected: widget.onSelected,
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(28, 20, 16, 20),
+          child: Align(
+            alignment: AlignmentDirectional.centerStart,
+            child: widget.logo,
+          ),
+        ),
+        for (final item in widget.items)
+          NavigationDrawerDestination(
+            icon: Icon(item.icon),
+            selectedIcon: Icon(item.selectedIcon),
+            // The drawer does not shorten names; very large text needs it.
+            label: ConstrainedBox(
+              constraints: const BoxConstraints(
+                maxWidth: NenapuFrame.drawerWidth - 24 - 16 - 24 - 12 - 12,
+              ),
+              child: Text(
+                item.label,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+              ),
+            ),
+          ),
+      ],
+    ),
+  );
 }
 
 /// Holds the section. Screens on it take its colour for their own
@@ -308,7 +330,8 @@ class _Panel extends StatelessWidget {
   }
 }
 
-/// Looks like a field, but opens the search screen.
+/// Opens the search screen. Looks like Material's search bar, but is a
+/// button: nothing can be typed until the screen is open.
 class _SearchBar extends StatelessWidget {
   const _SearchBar({required this.hint, required this.onTap});
 
@@ -316,106 +339,32 @@ class _SearchBar extends StatelessWidget {
   final VoidCallback onTap;
 
   @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final quiet = theme.colorScheme.onSurfaceVariant;
-    return Semantics(
-      button: true,
-      child: Material(
-        color: theme.colorScheme.surfaceContainerHighest,
-        shape: const StadiumBorder(),
-        clipBehavior: Clip.antiAlias,
-        child: InkWell(
-          onTap: onTap,
-          child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 48),
-            child: Padding(
-              padding: const EdgeInsets.symmetric(horizontal: 18),
-              child: Row(
-                children: [
-                  Icon(Icons.search, color: quiet),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      hint,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: theme.textTheme.bodyLarge?.copyWith(color: quiet),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-          ),
-        ),
-      ),
-    );
-  }
-}
-
-class _SideItem extends StatelessWidget {
-  const _SideItem({
-    required this.item,
-    required this.selected,
-    required this.wide,
-    required this.onTap,
-  });
-
-  final FrameItem item;
-  final bool selected;
-  final bool wide;
-  final VoidCallback onTap;
-
-  @override
-  Widget build(BuildContext context) {
-    final theme = Theme.of(context);
-    final colors = theme.colorScheme;
-    final color = selected ? colors.onSecondaryContainer : colors.onSurface;
-    final icon = Icon(selected ? item.selectedIcon : item.icon, color: color);
-    final label = Text(
-      item.label,
-      maxLines: 1,
-      overflow: TextOverflow.ellipsis,
-      style: (wide ? theme.textTheme.bodyLarge : theme.textTheme.labelMedium)
-          ?.copyWith(
-            color: color,
-            fontWeight: selected ? FontWeight.w600 : FontWeight.w400,
-          ),
-    );
-    return MergeSemantics(
-      child: Semantics(
-        button: true,
-        selected: selected,
-        child: Material(
-          color: selected ? colors.secondaryContainer : Colors.transparent,
-          borderRadius: BorderRadius.circular(wide ? 30 : 18),
-          clipBehavior: Clip.antiAlias,
-          child: InkWell(
-            onTap: onTap,
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(minHeight: 48),
-              child: Padding(
-                padding: EdgeInsets.symmetric(
-                  horizontal: wide ? 18 : 4,
-                  vertical: wide ? 4 : 10,
+  Widget build(BuildContext context) => Semantics(
+    container: true,
+    button: true,
+    label: hint,
+    child: Stack(
+      children: [
+        ExcludeSemantics(
+          child: ExcludeFocus(
+            child: IgnorePointer(
+              child: SearchBar(
+                hintText: hint,
+                leading: const Icon(Icons.search),
+                padding: const WidgetStatePropertyAll(
+                  EdgeInsets.symmetric(horizontal: 8),
                 ),
-                child: wide
-                    ? Row(
-                        children: [
-                          icon,
-                          const SizedBox(width: 16),
-                          Expanded(child: label),
-                        ],
-                      )
-                    : Column(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [icon, const SizedBox(height: 4), label],
-                      ),
               ),
             ),
           ),
         ),
-      ),
-    );
-  }
+        Positioned.fill(
+          child: Material(
+            type: MaterialType.transparency,
+            child: InkWell(customBorder: const StadiumBorder(), onTap: onTap),
+          ),
+        ),
+      ],
+    ),
+  );
 }

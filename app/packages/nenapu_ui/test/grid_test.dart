@@ -21,14 +21,16 @@ void main() {
   test('columns follow the window width', () {
     int normal(double w) => photoColumns(w, small: false);
     int small(double w) => photoColumns(w, small: true);
-    expect([normal(320), normal(700)], [3, 3]);
-    expect([small(320), small(700)], [4, 4]);
-    expect([normal(701), normal(1100)], [5, 5]);
-    expect([small(701), small(1100)], [7, 7]);
-    expect([normal(1101), normal(1360)], [6, 6]);
-    expect([small(1101), small(1360)], [8, 8]);
-    for (var w = 1101.0; w < 5200; w += 37) {
-      final room = w - 246;
+    expect([normal(320), normal(599)], [3, 3]);
+    expect([small(320), small(599)], [4, 4]);
+    expect([normal(600), normal(839)], [4, 4]);
+    expect([small(600), small(839)], [6, 6]);
+    expect([normal(840), normal(1199)], [6, 6]);
+    expect([small(840), small(1199)], [8, 8]);
+    expect([normal(1200), normal(1360)], [6, 6]);
+    expect([small(1200), small(1360)], [8, 8]);
+    for (var w = 1200.0; w < 5200; w += 37) {
+      final room = w - 274;
       expect(room / normal(w), lessThanOrEqualTo(190), reason: '$w');
       expect(small(w), greaterThan(normal(w)), reason: '$w');
     }

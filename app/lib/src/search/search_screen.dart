@@ -20,18 +20,17 @@ class SearchScreen extends ConsumerWidget {
 
     return Scaffold(
       appBar: AppBar(
-        title: TextField(
-          autofocus: true,
+        toolbarHeight: 72,
+        titleSpacing: 0,
+        actionsPadding: const EdgeInsets.only(right: 16),
+        title: SearchBar(
+          autoFocus: true,
+          hintText: 'Describe a photo',
           textInputAction: TextInputAction.search,
-          decoration: const InputDecoration(
-            hintText: 'Describe a photo',
-            border: InputBorder.none,
-            enabledBorder: InputBorder.none,
-            focusedBorder: InputBorder.none,
-            filled: false,
-          ),
           onSubmitted: controller.submit,
         ),
+        // Room at the end of the bar.
+        actions: const [SizedBox.shrink()],
       ),
       body: switch (state) {
         SearchIdle() => const MessagePage(

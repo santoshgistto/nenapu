@@ -409,7 +409,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
                 const Center(child: CircularProgressIndicator())
               else ...[
                 _photos(assets, client),
-                if (window.width > 700) ...[
+                if (FrameSize.of(context) != FrameSize.phone) ...[
                   if (_index > 0)
                     Align(
                       alignment: Alignment.centerLeft,

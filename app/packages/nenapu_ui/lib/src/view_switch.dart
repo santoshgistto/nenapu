@@ -20,11 +20,7 @@ class ViewSwitch<T extends Object> extends StatelessWidget {
     fit: BoxFit.scaleDown,
     child: SegmentedButton<T>(
       showSelectedIcon: false,
-      style: SegmentedButton.styleFrom(
-        visualDensity: VisualDensity.compact,
-        side: BorderSide.none,
-        backgroundColor: Theme.of(context).colorScheme.surfaceContainer,
-      ),
+      style: SegmentedButton.styleFrom(visualDensity: VisualDensity.compact),
       segments: [
         for (final MapEntry(:key, :value) in options.entries)
           ButtonSegment(value: key, label: Text(value)),

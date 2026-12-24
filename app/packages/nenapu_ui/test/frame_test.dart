@@ -68,19 +68,24 @@ void main() {
   }
 
   testWidgets('the window width decides where navigation is', (t) async {
-    await pump(t, 700);
+    await pump(t, 599);
     expect(find.byType(NavigationBar), findsOneWidget);
     expect(find.text('LOGO'), findsOneWidget);
 
-    await pump(t, 701);
+    await pump(t, 600);
     expect(find.byType(NavigationBar), findsNothing);
+    expect(find.byType(NavigationRail), findsOneWidget);
     expect(find.text('MARK'), findsOneWidget);
     final icon = t.getCenter(find.byIcon(Icons.photo_library));
     final label = t.getCenter(find.text('Photos'));
     expect(label.dy, greaterThan(icon.dy), reason: 'icon above label');
 
-    await pump(t, 1101);
-    expect(find.byType(NavigationBar), findsNothing);
+    await pump(t, 1199);
+    expect(find.byType(NavigationRail), findsOneWidget);
+
+    await pump(t, 1200);
+    expect(find.byType(NavigationRail), findsNothing);
+    expect(find.byType(NavigationDrawer), findsOneWidget);
     expect(find.text('LOGO'), findsOneWidget);
     expect(
       t.getCenter(find.text('Photos')).dy,
@@ -98,11 +103,11 @@ void main() {
       if (width > 700) {
         expect(
           t.getSemantics(find.text('Photos')),
-          isSemantics(label: 'Photos', isButton: true, isSelected: true),
+          isSemantics(isSelected: true, hasTapAction: true),
         );
         expect(
           t.getSemantics(find.text('Albums')),
-          isSemantics(label: 'Albums', isButton: true, isSelected: false),
+          isSemantics(isSelected: false, hasTapAction: true),
         );
       }
       handle.dispose();
@@ -162,6 +167,23 @@ void main() {
 
     await pump(t, 1360, showHeader: false);
     expect(find.text('Describe a photo'), findsOneWidget);
+  });
+
+  testWidgets('search is a Material search bar that acts as a button', (
+    t,
+  ) async {
+    final handle = t.ensureSemantics();
+    var searched = 0;
+    await pump(t, 1360, onSearch: () => searched++);
+    expect(find.byType(SearchBar), findsOneWidget);
+    expect(
+      find.semantics.byLabel('Describe a photo'),
+      isSemantics(isButton: true, hasTapAction: true),
+    );
+    // Its edge, not only the words.
+    await t.tapAt(t.getTopLeft(find.byType(SearchBar)) + const Offset(30, 8));
+    expect(searched, 1);
+    handle.dispose();
   });
 
   testWidgets('content sits on the panel', (t) async {

@@ -261,12 +261,16 @@ void main() {
       greaterThan(t.getTopLeft(field).dy + 2),
     );
 
-    final theme = nenapuTheme(Brightness.light);
-    final inUse = theme.inputDecorationTheme.focusedBorder!.borderSide;
-    expect(inUse.color, theme.colorScheme.primary);
-    expect(inUse.width, 2);
-    final wrong = theme.inputDecorationTheme.errorBorder!.borderSide;
-    expect(wrong.color, theme.colorScheme.error);
+    // Material's own filled field: its line turns green.
+    await t.tap(find.byType(TextField));
+    await t.pumpAndSettle();
+    final colors = nenapuTheme(Brightness.light).colorScheme;
+    final decoration = t.widget<InputDecorator>(field).decoration;
+    expect(decoration.filled, isTrue);
+    expect(
+      find.byType(TextField),
+      paints..line(color: colors.primary, strokeWidth: 2),
+    );
   });
 
   testWidgets('a new notice takes the place of the last', (t) async {

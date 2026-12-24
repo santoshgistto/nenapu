@@ -1,6 +1,6 @@
 # Nenapu: new look and UI package
 
-Date: 2026-12-24 · Status: approved by Santosh, 2026-12-24 · Builds on [design.md](../design.md)
+Date: 2026-12-24 · Status: approved by Santosh, 2026-12-24; follows Material Design 3 at his request since issue #128 · Builds on [design.md](../design.md)
 
 ## 1. What and why
 
@@ -62,7 +62,7 @@ Mockups show the finished state of this plan. The pictures come from the prototy
 It contains:
 - **Theme:** `nenapuTheme(Brightness)`, colours, spacing and corner sizes.
 - **Font:** DM Sans (SIL Open Font License), bundled. Text in Kannada and other scripts DM Sans lacks uses the system font.
-- **Frame:** side bar, narrow side bar, bottom bar, header with search bar, rounded panel.
+- **Frame:** Material's navigation drawer, rail and bottom bar, header with search bar, rounded panel.
 - **Widgets:** photo tile (video length, heart, tick), section heading, Days/Months/Years switch, album card, message with picture or icon, status card, settings row, confirm dialog.
 
 The message widget replaces four near-identical ones in Photos, Albums, Search and Backup.
@@ -82,15 +82,18 @@ The message widget replaces four near-identical ones in Photos, Albums, Search a
 
 Every text pair above has a contrast of at least 4.5 to 1. Light or dark follows the device.
 
-**Corners:** panel 26 (phone 22), cards 18, tiles 7 (phone 5), buttons fully round.
+**Material Design 3:** navigation, search bar, buttons, fields, menus, dialogs and notices are the standard Material 3 widgets, in Nenapu's colours and font. Two things differ on purpose: the viewer's actions lie over the photo, and the colours do not follow the phone's wallpaper.
+
+**Corners:** from Material 3's scale: panel 28, cards 12, tiles 4. Everything else keeps what Material gives it.
 
 ## 5. Layout
 
 | Window width | Navigation | Columns (normal / small tiles) |
 |---|---|---|
-| Up to 700 | Bottom bar | 3 / 4 |
-| 701 to 1100 | Narrow side bar, icon above label | 5 / 7 |
-| Over 1100 | Side bar | 6 / 8, more as the window grows so tiles stay under about 190 wide |
+| Below 600 | Bottom bar | 3 / 4 |
+| 600 to 839 | Rail, icon above label | 4 / 6 |
+| 840 to 1199 | Rail | 6 / 8 |
+| 1200 and over | Drawer that stays open | 6 / 8, more as the window grows so tiles stay under about 190 wide |
 
 Width decides, not orientation. Today every landscape window gets five columns, which makes photos very large on a desktop.
 
