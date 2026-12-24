@@ -282,6 +282,12 @@ class FakeServer {
     'updated': created,
   };
 
+  /// When a photo counts as taken.
+  static String _when(Map<String, dynamic> asset) {
+    final taken = asset['taken_at'] as String;
+    return taken.isEmpty ? asset['created'] as String : taken;
+  }
+
   static const token = 'header.eyJleHAiOjQxMDI0NDQ4MDB9.sig';
   static const userId = 'user123456789ab';
 
@@ -333,6 +339,25 @@ class FakeServer {
     }
     if (!authed || sessionExpired) {
       return _json(401, {'status': 401, 'message': 'Unauthorized.'});
+    }
+    if (path == '/api/nenapu/timeline/months') {
+      final offset = int.parse(request.url.queryParameters['offset']!);
+      final months = <String, List<Map<String, dynamic>>>{};
+      for (final a in assets) {
+        final there = DateTime.parse(_when(a)).add(Duration(minutes: offset));
+        (months[there.toIso8601String().substring(0, 7)] ??= []).add(a);
+      }
+      return _json(200, {
+        'items': [
+          for (final month
+              in months.keys.toList()..sort((a, b) => b.compareTo(a)))
+            {
+              'month': month,
+              'count': months[month]!.length,
+              'cover': months[month]!.first,
+            },
+        ],
+      });
     }
     if (path == '/api/nenapu/assets/exists') {
       return _json(200, {'exists': false, 'id': ''});
@@ -426,7 +451,11 @@ class FakeServer {
       if (favorites && !knowsFavorites) {
         return _json(400, {'status': 400, 'message': 'Invalid filter.'});
       }
+      final before = RegExp('taken_at < ["\']([^"\']+)["\']')
+          .firstMatch(filter)
+          ?.group(1);
       final matching = assets
+          .where((a) => before == null || _when(a).compareTo(before) < 0)
           .where((a) => !favorites || a['favorite'] == true)
           .where((a) => state == null || a['index_state'] == state)
           .where((a) => ids.isEmpty || ids.contains(a['id']))

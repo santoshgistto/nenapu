@@ -172,7 +172,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       showNotice(context, "Couldn't delete. Try again.");
       return;
     }
-    ref.read(timelineControllerProvider.notifier).remove(asset.id);
+    for (final timeline in openTimelines(ref)) {
+      timeline.remove(asset.id);
+    }
     ref.read(favoriteMarksProvider.notifier).forget(asset.id);
     if (mounted) _close(deleted: true);
   }
@@ -268,18 +270,20 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   /// Puts the new photo in the timeline and in front of the user, just
   /// before its original.
   Future<void> _showEdited(String? id, {required Asset original}) async {
-    final timeline = ref.read(timelineControllerProvider.notifier);
+    final timelines = openTimelines(ref);
     final Asset edited;
     try {
       if (id == null) throw const FileUnavailable(404);
       edited = await ref.read(assetRepositoryProvider).get(id);
     } on Object {
       // It is saved; only showing it did not work.
-      await timeline.refresh();
+      await Future.wait([for (final list in timelines) list.refresh()]);
       return;
     }
     if (!mounted) return;
-    timeline.insert(edited);
+    for (final list in timelines) {
+      list.insert(edited);
+    }
     final assets = [...?_assets];
     final at = assets.indexWhere((a) => a.id == original.id);
     if (at < 0) return;

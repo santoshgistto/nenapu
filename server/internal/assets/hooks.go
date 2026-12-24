@@ -13,6 +13,7 @@ import (
 //   - clients can ask whether they already hold a file (see ExistsPath).
 func Register(app core.App) {
 	registerExists(app)
+	registerMonths(app)
 
 	app.OnRecordCreateRequest("assets").BindFunc(func(e *core.RecordRequestEvent) error {
 		e.Record.Set("index_state", IndexPending)
