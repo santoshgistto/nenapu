@@ -6,10 +6,11 @@ import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../indexing/index_controller.dart';
 import '../router.dart';
-import 'asset.dart';
-import 'asset_picture.dart';
+import '../tab_taps.dart';
+import 'asset_tile.dart';
 import 'timeline.dart';
 import 'timeline_controller.dart';
+import 'timeline_layout.dart';
 
 const _gap = 2.0;
 const _headerHeight = 44.0;
@@ -51,22 +52,70 @@ class TimelineScreen extends ConsumerWidget {
   }
 }
 
-class _Grid extends ConsumerWidget {
+class _Grid extends ConsumerStatefulWidget {
   const _Grid({required this.state, required this.client});
 
   final TimelineState state;
   final NenapuClient client;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<_Grid> createState() => _GridState();
+}
+
+class _GridState extends ConsumerState<_Grid> {
+  late var _sections = groupByDay(widget.state.assets);
+  int _columns = 3;
+
+  @override
+  void didUpdateWidget(_Grid old) {
+    super.didUpdateWidget(old);
+    if (identical(old.state, widget.state)) return;
+    final before = _sections;
+    _sections = groupByDay(widget.state.assets);
+    _keepPlace(before);
+  }
+
+  /// Moves the scroll position along with the photos on screen, unless
+  /// the user is at the top, where new photos should simply appear.
+  void _keepPlace(List<TimelineSection> before) {
+    final scroll = PrimaryScrollController.maybeOf(context);
+    if (scroll == null || !scroll.hasClients) return;
+    final position = scroll.position;
+    final box = position.context.storageContext.findRenderObject();
+    if (position.pixels <= 0 || box is! RenderBox || !box.hasSize) return;
+    TimelineLayout layout(List<TimelineSection> sections) => TimelineLayout(
+      sections: sections,
+      width: box.size.width,
+      columns: _columns,
+      gap: _gap,
+      headerHeight: _headerHeight,
+    );
+    position.correctPixels(
+      layout(before).samePlace(position.pixels, layout(_sections)),
+    );
+  }
+
+  Future<void> _refresh() async {
+    final done = await ref.read(timelineControllerProvider.notifier).refresh();
+    if (done || !mounted) return;
+    ScaffoldMessenger.of(context)
+      ..hideCurrentSnackBar()
+      ..showSnackBar(
+        const SnackBar(content: Text("Couldn't refresh your photos.")),
+      );
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    scrollToTopOnTabTap(context, ref, 0);
     final controller = ref.read(timelineControllerProvider.notifier);
-    final sections = groupByDay(state.assets);
-    final columns = MediaQuery.orientationOf(context) == Orientation.landscape
-        ? 5
-        : 3;
+    final state = widget.state;
+    final source = AssetSource(name: 'timeline', assets: state.assets);
+    final columns = _columns =
+        MediaQuery.orientationOf(context) == Orientation.landscape ? 5 : 3;
 
     return RefreshIndicator(
-      onRefresh: controller.refresh,
+      onRefresh: _refresh,
       child: NotificationListener<ScrollNotification>(
         onNotification: (notification) {
           // Fetch the next page while there are still two screens of
@@ -78,9 +127,10 @@ class _Grid extends ConsumerWidget {
           return false;
         },
         child: CustomScrollView(
+          primary: true,
           physics: const AlwaysScrollableScrollPhysics(),
           slivers: [
-            for (final section in sections)
+            for (final section in _sections)
               SliverMainAxisGroup(
                 slivers: [
                   SliverPersistentHeader(
@@ -94,8 +144,11 @@ class _Grid extends ConsumerWidget {
                       crossAxisSpacing: _gap,
                     ),
                     itemCount: section.assets.length,
-                    itemBuilder: (context, index) =>
-                        AssetTile(asset: section.assets[index], client: client),
+                    itemBuilder: (context, index) => AssetTile(
+                      asset: section.assets[index],
+                      client: widget.client,
+                      source: source,
+                    ),
                   ),
                 ],
               ),
@@ -145,68 +198,6 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
 
   @override
   bool shouldRebuild(_DayHeader oldDelegate) => oldDelegate.label != label;
-}
-
-/// One photo or video in a grid. Tapping opens it in the viewer.
-class AssetTile extends StatelessWidget {
-  const AssetTile({super.key, required this.asset, required this.client});
-
-  final Asset asset;
-  final NenapuClient client;
-
-  @override
-  Widget build(BuildContext context) {
-    final isVideo = asset.kind == AssetKind.video;
-    return Semantics(
-      button: true,
-      label: isVideo ? 'Video' : 'Photo',
-      child: GestureDetector(
-        key: ValueKey('tile-${asset.id}'),
-        onTap: () => context.push(Routes.asset(asset.id)),
-        child: Stack(
-          fit: StackFit.expand,
-          children: [
-            AssetPicture(client: client, asset: asset),
-            if (isVideo)
-              Positioned(
-                right: 4,
-                bottom: 4,
-                child: _DurationBadge(asset.duration),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-}
-
-class _DurationBadge extends StatelessWidget {
-  const _DurationBadge(this.duration);
-
-  final Duration duration;
-
-  @override
-  Widget build(BuildContext context) {
-    return DecoratedBox(
-      decoration: BoxDecoration(
-        color: Colors.black.withValues(alpha: 0.6),
-        borderRadius: BorderRadius.circular(4),
-      ),
-      child: Padding(
-        padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            const Icon(Icons.play_arrow, size: 14, color: Colors.white),
-            Text(
-              formatDuration(duration),
-              style: const TextStyle(color: Colors.white, fontSize: 12),
-            ),
-          ],
-        ),
-      ),
-    );
-  }
 }
 
 class _Empty extends StatelessWidget {

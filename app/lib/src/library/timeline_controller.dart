@@ -24,6 +24,12 @@ final timelineControllerProvider =
 
 /// Loads the library a page at a time.
 class TimelineController extends AsyncNotifier<TimelineState> {
+  static const _perPage = 200;
+
+  /// The most the server returns at once.
+  static const _maxPerPage = 1000;
+
+  /// Pages of [_perPage] loaded so far.
   int _page = 1;
   Future<void>? _loadingMore;
 
@@ -31,7 +37,9 @@ class TimelineController extends AsyncNotifier<TimelineState> {
   Future<TimelineState> build() => _firstPage();
 
   Future<TimelineState> _firstPage() async {
-    final page = await ref.watch(assetRepositoryProvider).list();
+    final page = await ref
+        .watch(assetRepositoryProvider)
+        .list(perPage: _perPage);
     _page = 1;
     return TimelineState(assets: page.items, hasMore: page.hasMore);
   }
@@ -46,8 +54,12 @@ class TimelineController extends AsyncNotifier<TimelineState> {
   }
 
   Future<void> _nextPage(TimelineState current) async {
-    final page = await ref.read(assetRepositoryProvider).list(page: _page + 1);
-    _page++;
+    final next = _page + 1;
+    final page = await ref
+        .read(assetRepositoryProvider)
+        .list(page: next, perPage: _perPage);
+    // A refresh may have finished in the meantime.
+    if (next > _page) _page = next;
     // Photos may have been added or removed while the page was loading.
     current = state.value ?? current;
     // Photos added since the first page shift the later ones along, so a
@@ -97,8 +109,39 @@ class TimelineController extends AsyncNotifier<TimelineState> {
     );
   }
 
-  /// Reloads from the first page.
-  Future<void> refresh() async {
-    state = await AsyncValue.guard(_firstPage);
+  /// Reads everything loaded so far again, so that nothing the user has
+  /// scrolled past disappears. Returns false, and keeps what was there,
+  /// when the server cannot be asked.
+  Future<bool> refresh() async {
+    final before = state.value;
+    if (before == null) {
+      state = await AsyncValue.guard(_firstPage);
+      return !state.hasError;
+    }
+    try {
+      await _loadingMore;
+      final wanted = _page * _perPage;
+      final perPage = wanted < _maxPerPage ? wanted : _maxPerPage;
+      final pages = (wanted / perPage).ceil();
+      final assets = <String, Asset>{};
+      var hasMore = true;
+      for (var page = 1; page <= pages && hasMore; page++) {
+        final result = await ref
+            .read(assetRepositoryProvider)
+            .list(page: page, perPage: perPage);
+        for (final asset in result.items) {
+          assets[asset.id] = asset;
+        }
+        hasMore = result.hasMore;
+      }
+      if (!ref.mounted) return false;
+      _page = pages * perPage ~/ _perPage;
+      state = AsyncData(
+        TimelineState(assets: assets.values.toList(), hasMore: hasMore),
+      );
+      return true;
+    } on Object {
+      return false;
+    }
   }
 }

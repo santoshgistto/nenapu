@@ -18,14 +18,19 @@ class FileTokenProvider {
   DateTime? _expires;
   Future<String>? _pending;
 
-  Future<String> token() {
-    final token = _token;
+  /// The token in hand, or null when a new one has to be fetched. Lets
+  /// a picture that is already loaded be drawn without waiting.
+  String? get current {
     final expires = _expires;
-    if (token != null &&
-        expires != null &&
-        _now().isBefore(expires.subtract(margin))) {
-      return Future.value(token);
+    if (expires == null || !_now().isBefore(expires.subtract(margin))) {
+      return null;
     }
+    return _token;
+  }
+
+  Future<String> token() {
+    final token = current;
+    if (token != null) return Future.value(token);
     // Callers that arrive while a request is in flight share it.
     return _pending ??= _refresh().whenComplete(() => _pending = null);
   }

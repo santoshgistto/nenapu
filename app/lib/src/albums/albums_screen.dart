@@ -6,6 +6,7 @@ import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../library/asset_picture.dart';
 import '../router.dart';
+import '../tab_taps.dart';
 import 'album.dart';
 import 'album_dialogs.dart';
 import 'albums_controller.dart';
@@ -32,6 +33,7 @@ class AlbumsScreen extends ConsumerWidget {
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {
+    scrollToTopOnTabTap(context, ref, 1);
     final albums = ref.watch(albumsControllerProvider);
     final client = ref.watch(nenapuClientProvider);
 
@@ -53,6 +55,7 @@ class AlbumsScreen extends ConsumerWidget {
                   body: 'Make an album to keep photos of a trip or a person together.',
                 )
               : GridView.builder(
+                  primary: true,
                   padding: const EdgeInsets.fromLTRB(12, 12, 12, 96),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 220,

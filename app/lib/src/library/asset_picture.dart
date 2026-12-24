@@ -104,6 +104,7 @@ class AssetPicture extends ConsumerStatefulWidget {
     this.size = AssetImageSize.thumb,
     this.fit = BoxFit.cover,
     this.fallback,
+    this.loading,
   });
 
   final NenapuClient client;
@@ -113,6 +114,10 @@ class AssetPicture extends ConsumerStatefulWidget {
 
   /// Shown when there is no picture. Defaults to a placeholder icon.
   final Widget? fallback;
+
+  /// Shown until the picture arrives, which then fades in. Defaults to
+  /// a plain tile, replaced at once.
+  final Widget? loading;
 
   @override
   ConsumerState<AssetPicture> createState() => _AssetPictureState();
@@ -145,6 +150,8 @@ class _AssetPictureState extends ConsumerState<AssetPicture> {
 
   Future<void> _loadToken() async {
     if (!widget.asset.hasPreview) return;
+    _token = widget.client.fileTokens.current;
+    if (_token != null) return;
     try {
       final token = await widget.client.fileTokens.token();
       if (mounted) setState(() => _token = token);
@@ -172,9 +179,11 @@ class _AssetPictureState extends ConsumerState<AssetPicture> {
     final fallback = widget.fallback ?? const _Placeholder();
     if (!widget.asset.hasPreview || _failed) return fallback;
 
-    final loading = ColoredBox(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest,
-    );
+    final loading =
+        widget.loading ??
+        ColoredBox(
+          color: Theme.of(context).colorScheme.surfaceContainerHighest,
+        );
     final token = _token;
     if (token == null) return loading;
 
@@ -193,8 +202,21 @@ class _AssetPictureState extends ConsumerState<AssetPicture> {
         WidgetsBinding.instance.addPostFrameCallback((_) => _onError());
         return loading;
       },
-      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) =>
-          wasSynchronouslyLoaded || frame != null ? child : loading,
+      frameBuilder: (context, child, frame, wasSynchronouslyLoaded) {
+        if (wasSynchronouslyLoaded) return child;
+        if (widget.loading == null) return frame != null ? child : loading;
+        return Stack(
+          fit: StackFit.passthrough,
+          children: [
+            loading,
+            AnimatedOpacity(
+              opacity: frame == null ? 0 : 1,
+              duration: const Duration(milliseconds: 150),
+              child: child,
+            ),
+          ],
+        );
+      },
     );
   }
 }

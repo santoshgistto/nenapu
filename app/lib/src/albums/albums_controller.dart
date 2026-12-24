@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
+import '../library/asset.dart';
 import 'album.dart';
 import 'album_repository.dart';
 
@@ -9,6 +10,13 @@ final albumsControllerProvider =
       AlbumsController.new,
       retry: (_, _) => null,
     );
+
+/// The photos of each album opened this session, by album id, so that
+/// opening one again has something to show while it is read again.
+final albumContentsProvider = Provider<Map<String, List<Asset>>>((ref) {
+  ref.watch(albumRepositoryProvider);
+  return {};
+});
 
 /// The list of albums, kept in step with every change made to it.
 class AlbumsController extends AsyncNotifier<List<Album>> {

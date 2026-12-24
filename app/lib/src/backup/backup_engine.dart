@@ -2,6 +2,7 @@ import 'dart:async';
 import 'dart:io';
 
 import 'package:crypto/crypto.dart';
+import 'package:flutter/foundation.dart' show compute;
 import 'package:nenapu_media/nenapu_media.dart';
 
 import '../api/nenapu_client.dart';
@@ -9,9 +10,12 @@ import 'backup_store.dart';
 import 'uploader.dart';
 
 /// The SHA-256 of [file] as lowercase hex, read as a stream so a large
-/// video is never held in memory.
-Future<String> hashFile(File file) async =>
-    (await sha256.bind(file.openRead()).first).toString();
+/// video is never held in memory. Runs off the main thread, so that taps
+/// and scrolling stay quick while a backup is going on.
+Future<String> hashFile(File file) => compute(_hashPath, file.path);
+
+Future<String> _hashPath(String path) async =>
+    (await sha256.bind(File(path).openRead()).first).toString();
 
 /// A snapshot of how the backup is going.
 class BackupProgress {
