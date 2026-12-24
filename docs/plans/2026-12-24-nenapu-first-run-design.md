@@ -1,6 +1,6 @@
 # Nenapu: first-run setup and accounts
 
-Date: 2026-12-24 · Status: **waiting for Santosh's review**; nothing is built until then · Issue #105 · Builds on [design.md](../design.md)
+Date: 2026-12-24 · Status: approved by Santosh, 2026-12-24 · Issue #105 · Builds on [design.md](../design.md)
 
 ## 1. What and why
 

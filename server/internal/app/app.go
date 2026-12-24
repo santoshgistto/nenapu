@@ -6,6 +6,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
+	"nenapu/server/internal/accounts"
 	"nenapu/server/internal/assets"
 	"nenapu/server/internal/embeddings"
 	"nenapu/server/internal/search"
@@ -17,6 +18,7 @@ import (
 // New returns a fully wired, not yet started, Nenapu server.
 func New() *pocketbase.PocketBase {
 	pb := pocketbase.New()
+	pb.RootCmd.AddCommand(accounts.Commands(pb)...)
 	Register(pb)
 	return pb
 }
@@ -24,6 +26,7 @@ func New() *pocketbase.PocketBase {
 // Register attaches Nenapu's hooks and routes to app. It is shared by the
 // real server and by the test app so both behave the same.
 func Register(app core.App) {
+	accounts.Register(app)
 	spaces.Register(app)
 	assets.Register(app)
 	embeddings.Register(app)
