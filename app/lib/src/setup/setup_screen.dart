@@ -35,6 +35,9 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
   final _email = TextEditingController();
   final _password = TextEditingController();
 
+  /// First the server, then the account.
+  bool _aboutServer = true;
+
   @override
   void initState() {
     super.initState();
@@ -62,12 +65,37 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     context.go(Routes.signIn);
   }
 
+  String get _address => _pageServer.isEmpty ? _server.text : _pageServer;
+
+  /// Goes on to the account, once the server is known to be a new one.
+  Future<String?> _next() async {
+    if (_pageServer.isEmpty) {
+      try {
+        await ref
+            .read(authControllerProvider.notifier)
+            .checkNewServer(_address);
+      } on ServerCheckFailure catch (failure) {
+        return describeServerFailure(failure);
+      } on SetupFailure catch (failure) {
+        return _describe(failure);
+      }
+      if (!mounted) return null;
+    }
+    setState(() => _aboutServer = false);
+    return null;
+  }
+
+  void _back() {
+    setState(() => _aboutServer = true);
+    _page.currentState?.clearError();
+  }
+
   Future<String?> _submit() async {
     try {
       await ref
           .read(authControllerProvider.notifier)
           .setUp(
-            serverUrl: _pageServer.isEmpty ? _server.text : _pageServer,
+            serverUrl: _address,
             server: NewServer(
               code: _code.text,
               serverName: _serverName.text,
@@ -80,32 +108,49 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     } on ServerCheckFailure catch (failure) {
       return describeServerFailure(failure);
     } on SetupFailure catch (failure) {
-      return switch (failure) {
-        SetupFailure.wrongCode =>
-          "That code isn't right. It changes each time the server starts.",
-        SetupFailure.tooManyTries =>
-          'Too many wrong codes. Wait a minute and try again.',
-        SetupFailure.alreadySetUp =>
-          'This server is already set up. Sign in instead.',
-        SetupFailure.invalid =>
-          'The server did not accept that. Check the email and password.',
-        SetupFailure.failed => "Couldn't set up the server. Try again.",
-      };
+      // Back to where the code is.
+      if (mounted &&
+          (failure == SetupFailure.wrongCode ||
+              failure == SetupFailure.tooManyTries)) {
+        setState(() => _aboutServer = true);
+      }
+      return _describe(failure);
     } on Object {
-      return "Couldn't set up the server. Try again.";
+      return _describe(SetupFailure.failed);
     }
   }
 
+  static String _describe(SetupFailure failure) => switch (failure) {
+    SetupFailure.wrongCode =>
+      "That code isn't right. It changes each time the server starts.",
+    SetupFailure.tooManyTries =>
+      'Too many wrong codes. Wait a minute and try again.',
+    SetupFailure.alreadySetUp =>
+      'This server is already set up. Sign in instead.',
+    SetupFailure.invalid =>
+      'The server did not accept that. Check the email and password.',
+    SetupFailure.failed => "Couldn't set up the server. Try again.",
+  };
+
   @override
-  Widget build(BuildContext context) => AuthPage(
+  Widget build(BuildContext context) => PopScope(
+    canPop: _aboutServer,
+    onPopInvokedWithResult: (didPop, _) {
+      if (!didPop) _back();
+    },
+    child: _aboutServer ? _serverStep(context) : _accountStep(),
+  );
+
+  Widget _serverStep(BuildContext context) => AuthPage(
     key: _page,
-    title: 'Set up Nenapu',
-    intro:
-        'Your server shows a setup code when it starts. '
-        'The account you make here is its admin.',
+    step: 'Step 1 of 2',
+    title: 'Set up your server',
+    intro: 'It shows a setup code in its terminal when it starts.',
     fields: [
-      if (_pageServer.isEmpty) ServerAddressField(controller: _server),
+      if (_pageServer.isEmpty)
+        ServerAddressField(key: const ValueKey('server'), controller: _server),
       TextFormField(
+        key: const ValueKey('code'),
         controller: _code,
         decoration: const InputDecoration(
           labelText: 'Setup code',
@@ -117,25 +162,45 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
         validator: notBlank('Enter the code your server shows.'),
       ),
       TextFormField(
+        key: const ValueKey('server-name'),
         controller: _serverName,
         decoration: const InputDecoration(
           labelText: 'Server name',
           hintText: 'Home photos',
         ),
         textCapitalization: TextCapitalization.sentences,
-        textInputAction: TextInputAction.next,
+        textInputAction: TextInputAction.done,
         validator: notBlank('Give your server a name.'),
+        onFieldSubmitted: (_) => _page.currentState?.submit(),
       ),
+    ],
+    action: 'Next',
+    onSubmit: _next,
+    other: TextButton(
+      onPressed: () => context.go(Routes.signIn),
+      child: const Text('Sign in instead'),
+    ),
+  );
+
+  Widget _accountStep() => AuthPage(
+    key: _page,
+    step: 'Step 2 of 2',
+    title: 'Create your account',
+    intro: 'You will be the admin, who can add other people later.',
+    fields: [
       TextFormField(
+        key: const ValueKey('name'),
         controller: _name,
+        autofocus: true,
         decoration: const InputDecoration(labelText: 'Your name'),
         textCapitalization: TextCapitalization.words,
         textInputAction: TextInputAction.next,
         autofillHints: const [AutofillHints.name],
         validator: notBlank('Enter your name.'),
       ),
-      EmailField(controller: _email),
+      EmailField(key: const ValueKey('email'), controller: _email),
       TextFormField(
+        key: const ValueKey('password'),
         controller: _password,
         decoration: const InputDecoration(
           labelText: 'Password',
@@ -150,9 +215,6 @@ class _SetupScreenState extends ConsumerState<SetupScreen> {
     ],
     action: 'Create account',
     onSubmit: _submit,
-    other: TextButton(
-      onPressed: () => context.go(Routes.signIn),
-      child: const Text('Sign in instead'),
-    ),
+    other: TextButton(onPressed: _back, child: const Text('Back')),
   );
 }

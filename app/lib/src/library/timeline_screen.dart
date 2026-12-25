@@ -6,6 +6,7 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 import '../albums/add_to_album.dart';
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
+import '../backup/backup_controller.dart';
 import '../favorites/favorite_button.dart';
 import '../router.dart';
 import '../tab_taps.dart';
@@ -78,6 +79,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
       selected: view,
       onSelected: _show,
     );
+    final backsUp = ref.watch(backupSupportedProvider);
     final wide = FrameSize.of(context) != FrameSize.phone;
 
     // Back ends choosing, then returns to the newest photos.
@@ -140,13 +142,18 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                         : Message(
                             art: const Prints(),
                             title: 'No photos yet',
-                            body:
-                                'Photos and videos you back up from this '
-                                'phone will appear here.',
-                            action: FilledButton(
-                              onPressed: () => context.push(Routes.backup),
-                              child: const Text('Set up backup'),
-                            ),
+                            body: backsUp
+                                ? 'Photos and videos you back up from this '
+                                      'phone will appear here.'
+                                : 'Turn on backup in the Nenapu app on your '
+                                      'phone, and your photos appear here.',
+                            action: backsUp
+                                ? FilledButton(
+                                    onPressed: () =>
+                                        context.push(Routes.backup),
+                                    child: const Text('Set up backup'),
+                                  )
+                                : null,
                           ),
                   )
                 : _Grid(

@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/app.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
+import 'package:nenapu/src/backup/backup_controller.dart';
 import 'package:nenapu/src/library/asset_picture.dart';
 import 'package:nenapu/src/library/asset.dart';
 import 'package:nenapu/src/library/timeline.dart';
@@ -58,6 +59,7 @@ ProviderContainer _container(FakeServer server) {
   final container = ProviderContainer(
     overrides: [
       authControllerProvider.overrideWith(() => _SignedIn(server)),
+      backupSupportedProvider.overrideWithValue(true),
       assetImageBuilderProvider.overrideWithValue(
         (client, asset, size, token) => AssetImageProvider(client, asset, size),
       ),

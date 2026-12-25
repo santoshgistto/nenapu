@@ -175,6 +175,17 @@ class AuthController extends Notifier<AuthState> {
     await _open(url, client, auth, password: password);
   }
 
+  /// Whether this session began by setting up the server.
+  bool get justSetUp => _justSetUp;
+  bool _justSetUp = false;
+
+  /// Makes sure that [serverUrl] is a server nobody has set up yet.
+  /// Throws a [ServerCheckFailure] or a [SetupFailure].
+  Future<void> checkNewServer(String serverUrl) async {
+    final (url: _, :client) = await _connect(serverUrl);
+    if (!await setupNeeded(client)) throw SetupFailure.alreadySetUp;
+  }
+
   /// Sets up the new server at [serverUrl] and signs in to it.
   ///
   /// Throws a [ServerCheckFailure] or a [SetupFailure].
@@ -185,6 +196,7 @@ class AuthController extends Notifier<AuthState> {
     final (:url, :client) = await _connect(serverUrl);
     final auth = await setUpServer(client, server);
     client.pb.authStore.save(auth.token, auth.record);
+    _justSetUp = true;
     await _open(url, client, auth);
   }
 
@@ -382,6 +394,7 @@ class AuthController extends Notifier<AuthState> {
   }
 
   Future<void> signOut() async {
+    _justSetUp = false;
     _client = null;
     _limited = null;
     _temporary = null;
