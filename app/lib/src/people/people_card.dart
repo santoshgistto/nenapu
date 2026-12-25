@@ -1,10 +1,12 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../backup/backup_screen.dart' show withThousands;
 import '../indexing/index_card.dart' show megabytes;
 import '../indexing/index_controller.dart';
+import '../router.dart';
 import 'face_model_source.dart';
 import 'people_controller.dart';
 
@@ -84,6 +86,13 @@ class PeopleCard extends ConsumerWidget {
               onPressed: ref.read(faceScanProvider.notifier).evaluate,
               child: const Text('Try again'),
             ),
+          ),
+        if (on)
+          ListTile(
+            title: const Text('Test report'),
+            subtitle: const Text('Check speed and groups on this phone'),
+            trailing: const Icon(Icons.chevron_right),
+            onTap: () => context.push(Routes.testReport),
           ),
       ],
     );

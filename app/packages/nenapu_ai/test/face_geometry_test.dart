@@ -229,6 +229,26 @@ void main() {
     expect(off / (60 * 70), lessThan(6));
   });
 
+  test('face pictures are small squares, also at the edge', () {
+    final pictures = facePictures((
+      photo,
+      [
+        (left: 0.35, top: 0.12, width: 0.18, height: 0.22),
+        (left: 0.0, top: 0.9, width: 0.1, height: 0.1),
+        (left: 0.0, top: 0.0, width: 1.0, height: 1.0),
+      ],
+    ));
+    expect(pictures, hasLength(3));
+    for (final picture in pictures) {
+      final decoded = img.decodeJpg(picture)!;
+      expect((decoded.width, decoded.height), (96, 96));
+    }
+    // The first one has the face: skin, not the dark background.
+    final middle = img.decodeJpg(pictures.first)!.getPixel(48, 48);
+    expect(middle.r, greaterThan(120));
+    expect(facePictures((photo, const [])), isEmpty);
+  });
+
   test('something that is not a picture says so', () {
     expect(
       () => preparePhoto(Uint8List.fromList([1, 2, 3])),

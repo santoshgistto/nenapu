@@ -20,6 +20,8 @@ from skimage import data
 from faces import Reader, decode, straighten
 
 models, out = sys.argv[1], pathlib.Path(sys.argv[2])
+# The test report of the app reads the same picture on the phone.
+assets = pathlib.Path(__file__).resolve().parents[2] / "app/assets/report"
 photo = data.astronaut()[:, :, ::-1].copy()
 cv2.imwrite(str(out / "astronaut.png"), photo)
 
@@ -50,3 +52,10 @@ cv2.imwrite(str(out / "astronaut_face.png"), reader.cut(photo, points))
     "vector": [round(float(v), 6) for v in reader.read(photo, points)],
 }))
 print(len(faces), "faces", box.round(1), round(score, 3), {k: len(v) for k, v in cells.items()})
+
+assets.mkdir(parents=True, exist_ok=True)
+cv2.imwrite(str(assets / "portrait.jpg"), photo, [cv2.IMWRITE_JPEG_QUALITY, 92])
+again = cv2.imread(str(assets / "portrait.jpg"))
+vector = reader.read(again, reader.find(again)[0][2])
+(assets / "portrait.json").write_text(json.dumps([round(float(v), 6) for v in vector]))
+print("portrait.jpg against portrait.png:", round(float(vector @ reader.read(photo, points)), 4))

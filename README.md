@@ -76,7 +76,7 @@ Turn on **Group people** in the phone app's Settings. The phone then looks for f
 - It is off until you turn it on. The phone downloads two small models once (39 MB).
 - What it learns about faces is stored on your own server and nowhere else. Turning it off offers to delete all of it.
 - Nenapu would rather ask "Same person?" than guess, so one person, a child above all, can start as several groups.
-- `uv run scripts/ai/try_faces.py FOLDER` shows on your own computer how a folder of photos would be grouped.
+- `uv run scripts/ai/try_faces.py FOLDER` shows on your own computer how a folder of photos would be grouped. On the phone, Settings > Test report does the same with its own photos.
 
 ## Accounts
 

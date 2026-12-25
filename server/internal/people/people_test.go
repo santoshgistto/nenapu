@@ -364,3 +364,42 @@ func TestOnlyTheServerDecides(t *testing.T) {
 		t.Fatal("a client changed the state")
 	}
 }
+
+func TestTryingStoresNothing(t *testing.T) {
+	s := start(t)
+	a := testutil.CreateUser(t, s.app, "a@example.com")
+	body := func(photos ...[]found) map[string]any {
+		return map[string]any{"model_id": people.CurrentModel, "photos": photos}
+	}
+	three := body([]found{at(0, 1)}, []found{}, []found{at(0, 1), at(1, 1)}, []found{at(0, 0.95)})
+	levels := s.must(a, "POST", "nenapu/faces/try", three)["levels"].([]any)
+	chosen := levels[2].(map[string]any)
+	if len(levels) != 4 || chosen["chosen"] != true || chosen["join"] != 0.6 {
+		t.Fatal(levels)
+	}
+	if got := fmt.Sprint(chosen["people"], chosen["waiting"]); got != "[[0 1 3]] [2]" {
+		t.Error(got)
+	}
+	if s.count("faces") != 0 || s.count("people") != 0 {
+		t.Error("something was stored")
+	}
+
+	if code, _ := s.call(nil, "POST", "nenapu/faces/try", three); code != 401 {
+		t.Errorf("signed out: %d", code)
+	}
+	other := body()
+	other["model_id"] = "other"
+	many := make([]found, 3001)
+	for i := range many {
+		many[i] = at(0, 1)
+	}
+	for name, b := range map[string]map[string]any{
+		"other model": other,
+		"bad vector":  body([]found{{"vector": "x"}}),
+		"too many":    body(many),
+	} {
+		if code, _ := s.call(a, "POST", "nenapu/faces/try", b); code != 400 {
+			t.Errorf("%s: %d", name, code)
+		}
+	}
+}

@@ -85,20 +85,7 @@ class FaceSpot {
 
 /// Decodes a photo, turns it upright and prepares it for YuNet.
 PreparedPhoto preparePhoto(Uint8List encoded) {
-  img.Image? decoded;
-  try {
-    decoded = img.decodeImage(encoded);
-    if (decoded != null) decoded = img.bakeOrientation(decoded);
-    if (decoded != null &&
-        (decoded.format != img.Format.uint8 || decoded.numChannels != 3)) {
-      decoded = decoded.convert(format: img.Format.uint8, numChannels: 3);
-    }
-  } on Object {
-    decoded = null;
-  }
-  if (decoded == null) throw const NotAPicture();
-
-  final photo = _fitted(decoded, readEdge);
+  final photo = _fitted(_upright(encoded), readEdge);
   final small = _fitted(photo, _findEdge);
   int padded(int side) => (side + _strides.last - 1) & -_strides.last;
   final width = padded(small.width), height = padded(small.height);
@@ -121,6 +108,65 @@ PreparedPhoto preparePhoto(Uint8List encoded) {
     scale: photo.width / small.width,
   );
 }
+
+/// The photo in 8-bit RGB, turned upright.
+img.Image _upright(Uint8List encoded) {
+  img.Image? decoded;
+  try {
+    decoded = img.decodeImage(encoded);
+    if (decoded != null) decoded = img.bakeOrientation(decoded);
+    if (decoded != null &&
+        (decoded.format != img.Format.uint8 || decoded.numChannels != 3)) {
+      decoded = decoded.convert(format: img.Format.uint8, numChannels: 3);
+    }
+  } on Object {
+    decoded = null;
+  }
+  return decoded ?? (throw const NotAPicture());
+}
+
+/// Small square JPEGs of the places in [boxes], with some room around
+/// each. For looking at, not for reading.
+List<Uint8List> facePictures((Uint8List encoded, List<Rect4> boxes) from) {
+  final (encoded, boxes) = from;
+  if (boxes.isEmpty) return const [];
+  final photo = _upright(encoded);
+  return [
+    for (final box in boxes)
+      () {
+        final width = box.width * photo.width;
+        final height = box.height * photo.height;
+        final side = math
+            .max(
+              1,
+              math.min(
+                1.4 * math.max(width, height),
+                math.min(photo.width, photo.height),
+              ),
+            )
+            .round();
+        int start(double middle, int of) =>
+            (middle - side / 2).round().clamp(0, of - side);
+        return img.encodeJpg(
+          img.copyResize(
+            img.copyCrop(
+              photo,
+              x: start(box.left * photo.width + width / 2, photo.width),
+              y: start(box.top * photo.height + height / 2, photo.height),
+              width: side,
+              height: side,
+            ),
+            width: _pictureSide,
+            height: _pictureSide,
+            interpolation: img.Interpolation.average,
+          ),
+          quality: 80,
+        );
+      }(),
+  ];
+}
+
+const _pictureSide = 96;
 
 img.Image _fitted(img.Image picture, int edge) {
   final long = math.max(picture.width, picture.height);

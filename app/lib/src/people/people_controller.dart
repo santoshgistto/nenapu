@@ -74,7 +74,7 @@ class FaceScanController extends ScanController<FaceReader> {
   }
 
   @override
-  bool get mayStart => !_index.busy.value;
+  bool get mayStart => super.mayStart && !_index.busy.value;
 
   @override
   AsyncNotifierProvider<ScanSwitch, bool> get enabledProvider =>

@@ -20,6 +20,9 @@ const (
 	MaxName = 100
 
 	maxFaces = 100
+
+	// maxTried is how many faces are grouped for a test report.
+	maxTried = 3000
 )
 
 // Register attaches people to app: the routes, and the hooks that keep

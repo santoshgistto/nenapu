@@ -5,9 +5,9 @@
 library;
 
 export 'src/embedder.dart' show Embedder;
-export 'src/face_geometry.dart' show Rect4, readEdge;
+export 'src/face_geometry.dart' show Rect4, facePictures, readEdge;
 export 'src/face_reader.dart'
-    show FaceReader, FoundFace, OnnxFaceReader, faceVectorLength;
+    show FaceReader, FaceTimes, FoundFace, OnnxFaceReader, faceVectorLength;
 export 'src/image_input.dart' show NotAPicture, imageInput, imageInputLength;
 export 'src/image_model.dart' show SiglipImageModel;
 export 'src/model_catalog.dart' show ModelCatalog, ModelFile;

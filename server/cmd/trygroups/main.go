@@ -8,9 +8,9 @@ import (
 	"fmt"
 	"html/template"
 	"os"
-	"slices"
 
 	"nenapu/server/internal/grouping"
+	"nenapu/server/internal/trial"
 	"nenapu/server/internal/vectors"
 )
 
@@ -73,13 +73,21 @@ func run(from, to string) error {
 	if err := json.Unmarshal(raw, &in); err != nil {
 		return err
 	}
-	var levels []level
-	for _, join := range []float32{0.50, 0.55, 0.60, 0.65} {
-		l, err := try(in, join)
-		if err != nil {
-			return err
+	photos := make([][]trial.Face, len(in.Photos))
+	var faces []shown
+	for i, photo := range in.Photos {
+		for _, f := range photo.Faces {
+			v, err := vectors.DecodeDim(f.Vector, grouping.Dim)
+			if err != nil {
+				return fmt.Errorf("%s: %w", photo.File, err)
+			}
+			photos[i] = append(photos[i], trial.Face{Pixels: f.Pixels, Score: f.Score, Vector: v})
+			faces = append(faces, shown{photo.File, f.Picture})
 		}
-		levels = append(levels, l)
+	}
+	var levels []level
+	for _, l := range trial.Run(photos) {
+		levels = append(levels, show(l, faces))
 	}
 	out, err := os.Create(to)
 	if err != nil {
@@ -89,69 +97,26 @@ func run(from, to string) error {
 	return page.Execute(out, levels)
 }
 
-func try(in input, join float32) (level, error) {
-	rules := grouping.DefaultRules
-	rules.Join = join
-	people := 0
-	g := grouping.New(rules, func() string { people++; return fmt.Sprintf("%06d", people) })
-
-	l := level{Join: fmt.Sprintf("%.2f", join), Chosen: join == grouping.DefaultRules.Join}
-	faces := map[string]shown{}
-	person := map[string]string{}
-	var order []string
-	for p, photo := range in.Photos {
-		var added []grouping.Face
-		for i, f := range photo.Faces {
-			v, err := vectors.DecodeDim(f.Vector, grouping.Dim)
-			if err != nil {
-				return l, fmt.Errorf("%s: %w", photo.File, err)
-			}
-			id := fmt.Sprintf("%06d-%03d", p, i)
-			faces[id] = shown{photo.File, f.Picture}
-			usable := grouping.Usable(f.Pixels, f.Score)
-			if usable {
-				order = append(order, id)
-			} else {
-				l.Unusable++
-			}
-			added = append(added, grouping.Face{ID: id, Asset: fmt.Sprint(p), Pixels: f.Pixels, Usable: usable, Vector: v})
+func show(l trial.Level, faces []shown) level {
+	pick := func(numbers []int) []shown {
+		var picked []shown
+		for _, n := range numbers {
+			picked = append(picked, faces[n])
 		}
-		for _, c := range g.Add(added) {
-			person[c.Face] = c.Person
-		}
+		return picked
 	}
-
-	members := map[string][]shown{}
-	for _, id := range order {
-		if p := person[id]; p != "" {
-			members[p] = append(members[p], faces[id])
-			l.Grouped++
-		} else {
-			l.Waiting = append(l.Waiting, faces[id])
-		}
+	out := level{Join: fmt.Sprintf("%.2f", l.Join), Chosen: l.Chosen, Unusable: l.Unusable, Waiting: pick(l.Waiting)}
+	for i, p := range l.People {
+		out.Groups = append(out.Groups, group{i + 1, pick(p)})
+		out.Grouped += len(p)
 	}
-	ids := make([]string, 0, len(members))
-	for id := range members {
-		ids = append(ids, id)
-	}
-	slices.SortFunc(ids, func(a, b string) int {
-		if d := len(members[b]) - len(members[a]); d != 0 {
-			return d
-		}
-		return slices.Compare([]byte(a), []byte(b))
-	})
-	number := map[string]int{}
-	for i, id := range ids {
-		number[id] = i + 1
-		l.Groups = append(l.Groups, group{i + 1, members[id]})
-	}
-	for _, q := range g.Questions(nil, nil, 60) {
-		l.Questions = append(l.Questions, question{
-			fmt.Sprintf("%.2f", q.Likeness), number[q.Person], number[q.Other],
-			first(members[q.Person], 4), first(members[q.Other], 4),
+	for _, q := range l.Questions {
+		out.Questions = append(out.Questions, question{
+			fmt.Sprintf("%.2f", q.Likeness), q.A + 1, q.B + 1,
+			first(out.Groups[q.A].Faces, 4), first(out.Groups[q.B].Faces, 4),
 		})
 	}
-	return l, nil
+	return out
 }
 
 func first(s []shown, n int) []shown { return s[:min(len(s), n)] }

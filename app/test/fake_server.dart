@@ -80,6 +80,11 @@ class FakeServer {
   /// What phones sent about faces, by asset id.
   final faces = <String, List<dynamic>>{};
 
+  /// The photos sent to be grouped for a test report, and whether this
+  /// server is new enough for that.
+  List<dynamic>? triedFaces;
+  bool knowsTrying = true;
+
   /// How often all face data was deleted, and whether that fails.
   int faceDeletions = 0;
   void Function()? onFacesDeleted;
@@ -607,6 +612,26 @@ class FakeServer {
     }
     if (knowsPeople) {
       if (await peopleRoutes?.call(request) case final answer?) return answer;
+    }
+    if (path == '/api/nenapu/faces/try' && knowsTrying) {
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final photos = triedFaces = body['photos'] as List;
+      final count = photos.fold(0, (sum, p) => sum + (p as List).length);
+      return _json(200, {
+        'levels': [
+          for (final join in [0.5, 0.55, 0.6, 0.65])
+            {
+              'join': join,
+              'chosen': join == 0.6,
+              'people': [
+                [for (var i = 1; i < count; i++) i],
+              ],
+              'waiting': [0],
+              'unusable': 0,
+              'questions': <Object>[],
+            },
+        ],
+      });
     }
     if (path == '/api/nenapu/faces' && knowsPeople) {
       if (request.method == 'DELETE') {
