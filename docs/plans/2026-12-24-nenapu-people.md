@@ -79,8 +79,8 @@ func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question
 - `DELETE /api/nenapu/faces` removes the caller's faces, people and answers, and sets their photos back to pending.
 - `people.Register(app core.App)`. One lock per account around grouping; faces, changes and the photo's state are one transaction. The account's `Groups` load on first use and are dropped when a transaction fails.
 
-- [ ] Tests: faces stored and grouped across three requests; no faces still marks the photo; the same photo sent twice at once stores one set; another account's photo is 404; each 400; deleting a photo removes its faces from storage and memory, and a person left empty is removed; `DELETE` leaves another account untouched; removing an account leaves nothing behind; the collections cannot be read through PocketBase's own routes; the migration runs on a database with photos; restart gives the same groups.
-- [ ] Benchmark: placing one face among 100,000. Record it, no limit in CI.
+- [x] Tests: faces stored and grouped across three requests; no faces still marks the photo; the same photo sent twice at once stores one set; another account's photo is 404; each 400; deleting a photo removes its faces from storage and memory, and a person left empty is removed; `DELETE` leaves another account untouched; removing an account leaves nothing behind; the collections cannot be read through PocketBase's own routes; the migration runs on a database with photos; restart gives the same groups.
+- [x] Benchmark (in `internal/grouping`): placing one face among 100,000 takes 26 ms on two x86 cores; working out the questions 0.2 s.
 
 ### Task 3: Server serves and corrects people
 **Files:** create `server/internal/people/{people_api,questions_api}.go` and tests.

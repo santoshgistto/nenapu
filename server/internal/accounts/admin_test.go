@@ -6,6 +6,7 @@ import (
 	"path/filepath"
 	"strings"
 	"testing"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
@@ -211,9 +212,14 @@ func TestRemoving(t *testing.T) {
 			t.Errorf("%s = %d (%v), want %d", table, n, err, want)
 		}
 	}
+	// PocketBase deletes files in the background, after the record.
+	deadline := time.Now().Add(5 * time.Second)
 	for _, asset := range theirs {
-		if files(t, app, asset) {
-			t.Fatal("a file was left behind")
+		for files(t, app, asset) {
+			if time.Now().After(deadline) {
+				t.Fatal("a file was left behind")
+			}
+			time.Sleep(10 * time.Millisecond)
 		}
 	}
 	if !files(t, app, mine) {

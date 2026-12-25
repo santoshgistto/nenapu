@@ -198,13 +198,22 @@ func TestStorageIsCounted(t *testing.T) {
 	}
 }
 
-// atVersion undoes the accounts migration, lets prepare fill the
+// atVersion undoes the accounts migration and all later ones, lets prepare fill the
 // database as it was before, and updates it again.
 func atVersion(t *testing.T, app *tests.TestApp, prepare func()) {
 	t.Helper()
 	runner := core.NewMigrationsRunner(app, core.AppMigrations)
-	if _, err := runner.Down(1); err != nil {
-		t.Fatal(err)
+	for {
+		users, err := app.FindCollectionByNameOrId("users")
+		if err != nil {
+			t.Fatal(err)
+		}
+		if users.Fields.GetByName(accounts.FieldAdmin) == nil {
+			break
+		}
+		if _, err := runner.Down(1); err != nil {
+			t.Fatal(err)
+		}
 	}
 	prepare()
 	if _, err := runner.Up(); err != nil {
