@@ -18,7 +18,14 @@ class PersonTile extends StatelessWidget {
 
   /// The height a tile needs at the text size in use.
   static double heightOf(BuildContext context) =>
-      pictureSize + 16 + MediaQuery.textScalerOf(context).scale(46) + 14;
+      pictureSize +
+      _nameHeight(context) +
+      MediaQuery.textScalerOf(context).scale(20) +
+      8;
+
+  /// The same with and without a name, so that the counts line up.
+  static double _nameHeight(BuildContext context) =>
+      16 + MediaQuery.textScalerOf(context).scale(22);
 
   /// Empty when nobody has named them yet.
   final String name;
@@ -65,32 +72,32 @@ class PersonTile extends StatelessWidget {
             ),
           ),
         ),
-        const SizedBox(height: 4),
-        if (name.isEmpty)
-          TextButton(
-            onPressed: onAddName,
-            style: TextButton.styleFrom(
-              padding: const EdgeInsets.symmetric(horizontal: 8),
-              visualDensity: VisualDensity.compact,
-            ),
-            child: const Text(
-              'Add name',
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-            ),
-          )
-        else ...[
-          const SizedBox(height: 6),
-          ExcludeSemantics(
-            child: Text(
-              name,
-              maxLines: 1,
-              overflow: TextOverflow.ellipsis,
-              textAlign: TextAlign.center,
-              style: theme.textTheme.titleSmall,
-            ),
+        SizedBox(
+          height: _nameHeight(context),
+          child: Center(
+            child: name.isEmpty
+                ? TextButton(
+                    onPressed: onAddName,
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                    ),
+                    child: const Text(
+                      'Add name',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                    ),
+                  )
+                : ExcludeSemantics(
+                    child: Text(
+                      name,
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      textAlign: TextAlign.center,
+                      style: theme.textTheme.titleSmall,
+                    ),
+                  ),
           ),
-        ],
+        ),
         ExcludeSemantics(
           child: Text(
             detail,

@@ -12,6 +12,7 @@ import 'people.dart';
 import 'people_controller.dart';
 import 'person.dart';
 import 'person_dialogs.dart';
+import 'question_card.dart';
 
 /// The People section: everybody in the photos.
 class PeopleScreen extends ConsumerStatefulWidget {
@@ -71,6 +72,7 @@ class _PeopleScreenState extends ConsumerState<PeopleScreen> {
                     primary: true,
                     physics: const AlwaysScrollableScrollPhysics(),
                     slivers: [
+                      const SliverToBoxAdapter(child: QuestionCard()),
                       SliverPadding(
                         padding: const EdgeInsets.all(photoMargin),
                         sliver: SliverGrid.builder(

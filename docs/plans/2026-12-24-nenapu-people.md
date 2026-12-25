@@ -146,7 +146,7 @@ class OnnxFaceReader implements FaceReader { static Future<OnnxFaceReader> load(
 **Files:** create `app/lib/src/people/{question_card,photo_people,person_picker}.dart`; modify `person_screen.dart`, `viewer/viewer_screen.dart`.
 
 **Consumes:** Tasks 3 and 6.
-- [ ] Tests: "Not Amma" on several photos removes them at once and puts them back with a notice when saving fails; the question card shows the next one after an answer, and goes away after the last; details list the people and follow the photo when swiping; naming, moving and "not this person" from details show on the People page without a reload; details without faces, on videos and on older servers look as they do today.
+- [x] Tests: "Not Amma" on several photos removes them at once and puts them back with a notice when saving fails; the question card shows the next one after an answer, and goes away after the last; details list the people and follow the photo when swiping; naming, moving and "not this person" from details show on the People page without a reload; details without faces, on videos and on older servers look as they do today.
 
 ### Task 8: Whole check and documents
 - [ ] `scripts/ai/e2e_people.py` against a real binary with the real models, on public domain photos: people found, a correction, a restart, deleting everything.
