@@ -109,4 +109,6 @@ Every change: GitHub issue, then a branch, then a pull request that closes the i
 
 ## Next
 
-Candidates, none planned yet: a search score cut-off set from real scores; faces and people (YuNet + SFace); memories and highlights; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).
+Candidates without a plan: a search score cut-off set from real scores; memories and highlights; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).
+
+Planned, not started: people, issue #99 ([design](plans/2026-12-24-nenapu-people-design.md), [plan](plans/2026-12-24-nenapu-people.md)).
