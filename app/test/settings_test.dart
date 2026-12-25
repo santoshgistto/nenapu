@@ -107,7 +107,7 @@ void main() {
     await settle(t);
 
     expect(find.text('Sign out'), findsOneWidget);
-    expect(find.text('Search'), findsNothing);
+    expect(find.text('Search and people'), findsNothing);
     await t.tap(find.text('Backup'));
     await settle(t);
     expect(
@@ -121,7 +121,7 @@ void main() {
     c.read(routerProvider).go(Routes.settings);
     await settle(t);
     expect(find.text('Search index'), findsNothing);
-    await t.tap(find.text('Search'));
+    await t.tap(find.text('Search and people'));
     await settle(t);
     expect(find.text('Search index'), findsOneWidget);
   });

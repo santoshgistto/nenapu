@@ -16,6 +16,8 @@ import 'favorites/favorites_screen.dart';
 import 'home_shell.dart';
 import 'library/asset_tile.dart';
 import 'library/timeline_screen.dart';
+import 'people/people_screen.dart';
+import 'people/person_screen.dart';
 import 'search/search_screen.dart';
 import 'settings/about_screen.dart';
 import 'settings/search_settings_screen.dart';
@@ -34,6 +36,7 @@ abstract final class Routes {
   static const timeline = '/';
   static const albums = '/albums';
   static const favorites = '/favorites';
+  static const people = '/people';
   static const backup = '/backup';
   static const search = '/search';
   static const settings = '/settings';
@@ -43,6 +46,7 @@ abstract final class Routes {
 
   static String asset(String id) => '/asset/$id';
   static String album(String id) => '/albums/$id';
+  static String person(String id) => '/people/$id';
 }
 
 /// In a wide window the side bar is around these pages too, and has to
@@ -183,6 +187,23 @@ final routerProvider = Provider<GoRouter>((ref) {
               GoRoute(
                 path: Routes.favorites,
                 builder: (context, state) => const FavoritesScreen(),
+              ),
+            ],
+          ),
+          StatefulShellBranch(
+            routes: [
+              GoRoute(
+                path: Routes.people,
+                builder: (context, state) => const PeopleScreen(),
+                routes: [
+                  GoRoute(
+                    path: ':id',
+                    builder: (context, state) {
+                      final id = state.pathParameters['id']!;
+                      return PersonScreen(key: ValueKey(id), personId: id);
+                    },
+                  ),
+                ],
               ),
             ],
           ),

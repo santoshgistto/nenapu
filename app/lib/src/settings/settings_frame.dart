@@ -13,7 +13,7 @@ enum SettingsSection {
   account('Your account', Icons.person_outline, Routes.settings),
   accounts('Accounts', Icons.group_outlined, Routes.accounts),
   backup('Backup', Icons.cloud_upload_outlined, Routes.backup),
-  search('Search', Icons.search, Routes.searchSettings),
+  search('Search and people', Icons.search, Routes.searchSettings),
   about('About', Icons.info_outline, Routes.about);
 
   const SettingsSection(this.label, this.icon, this.route);

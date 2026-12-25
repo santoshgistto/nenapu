@@ -140,7 +140,7 @@ class OnnxFaceReader implements FaceReader { static Future<OnnxFaceReader> load(
 
 `FacePicture` cuts a square 1.6 times the face from the 448 copy, or from the preview when the face is under 64 pixels wide in the 448 one.
 
-- [ ] People is the section after Favorites, index 3. Tests: order and labels; hidden people only with "Show hidden"; empty and scanning texts; the grid, viewer swiping and selecting work as in Favorites; rename to an existing name offers to join; join asks first and names both; a person who disappeared leads back to People with a notice; the address `/people/:id` survives a refresh; not offered on an older server; layouts at 390, 900 and 1360 wide and at 200% text, light and dark.
+- [x] People is the section after Favorites, index 3. Tests: order and labels; hidden people only with "Show hidden"; empty and scanning texts; the grid, viewer swiping and selecting work as in Favorites; rename to an existing name offers to join; join asks first and names both; a person who disappeared leads back to People with a notice; the address `/people/:id` survives a refresh; not offered on an older server; layouts at 390, 900 and 1360 wide and at 200% text, light and dark.
 
 ### Task 7: Corrections in the app
 **Files:** create `app/lib/src/people/{question_card,photo_people,person_picker}.dart`; modify `person_screen.dart`, `viewer/viewer_screen.dart`.

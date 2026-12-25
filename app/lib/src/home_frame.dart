@@ -8,6 +8,8 @@ import 'backup/backup_screen.dart' show withThousands;
 import 'favorites/favorite_marks.dart';
 import 'favorites/favorites_screen.dart';
 import 'indexing/index_controller.dart';
+import 'people/people.dart';
+import 'people/people_screen.dart';
 import 'router.dart';
 import 'settings/account.dart';
 import 'settings/account_badge.dart';
@@ -24,7 +26,12 @@ class HomeFrame extends ConsumerWidget {
   });
 
   /// Where each section starts.
-  static const sections = [Routes.timeline, Routes.albums, Routes.favorites];
+  static const sections = [
+    Routes.timeline,
+    Routes.albums,
+    Routes.favorites,
+    Routes.people,
+  ];
 
   /// Null in Settings, which is none of the [sections].
   final int? selected;
@@ -58,11 +65,18 @@ class HomeFrame extends ConsumerWidget {
           selectedIcon: Icons.collections_bookmark,
         ),
         if (ref.watch(favoritesOfferedProvider) ||
-            selected == FavoritesScreen.tab)
+            selected == FavoritesScreen.tab ||
+            selected == PeopleScreen.tab)
           const FrameItem(
             label: 'Favorites',
             icon: Icons.favorite_border,
             selectedIcon: Icons.favorite,
+          ),
+        if (ref.watch(peopleOfferedProvider) || selected == PeopleScreen.tab)
+          const FrameItem(
+            label: 'People',
+            icon: Icons.people_outline,
+            selectedIcon: Icons.people,
           ),
       ],
       selected: selected,
