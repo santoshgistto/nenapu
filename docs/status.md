@@ -48,6 +48,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 | App logic | 517 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | People, end to end | `scripts/ai/e2e_people.py` against a real binary with the real models. Strictness: 479 faces from Santosh's family photos, children included, checked by him (`scripts/ai/try_faces.py`). Screens in Chrome with real faces, wide and phone-sized, outside network blocked |
+| Grouping people on a phone | Test report from Santosh's Pixel 10, 2026-12-25: 300 photos, 1,110 faces, all photos read, the known portrait matches 0.999, about 0.8 s a photo. At 0.60: 56 groups, no clear mix-up seen in the pictures |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 
 ## Not checked yet
@@ -60,7 +61,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Indexing speed on a phone, and battery and heat while it runs.
 - Background backup actually being started by Android while the app is closed (issue #51).
 - The photo editor on a phone: the five tools, saving to the gallery, HEIC photos, and memory use with the largest photos.
-- Grouping people on a phone: whether the models load, how long a photo takes, battery and heat. The app's test report shows all of it; waiting for the first one from Santosh's phone. The report's own readings from Android and the share sheet have not run on a phone either.
+- Grouping people on a phone: battery use and heat over a long run, and the memory of the app (about 1.1 GB on a Pixel 10, 0.9 GB of it before the test; the cause is not known). The first report was made plugged in and with the app paused in between.
 - Placing faces on a Raspberry Pi (one among 100,000 took 26 ms on two x86 cores).
 - Anything on iOS.
 - The arm64 and macOS binaries with the web gallery inside (they build; nobody has run them).
