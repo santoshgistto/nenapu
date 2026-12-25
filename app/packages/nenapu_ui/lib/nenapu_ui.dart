@@ -9,6 +9,7 @@ export 'src/message.dart';
 export 'src/napi.dart';
 export 'src/notice.dart';
 export 'src/page_column.dart';
+export 'src/person_tile.dart';
 export 'src/photo_grid.dart';
 export 'src/photo_tile.dart';
 export 'src/prints.dart';

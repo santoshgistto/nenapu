@@ -74,6 +74,9 @@ class FakeServer {
   /// Whether this server is new enough to group people.
   bool knowsPeople = true;
 
+  /// The routes about people, when a test needs them (see FakePeople).
+  http.Response? Function(http.Request request)? peopleRoutes;
+
   /// What phones sent about faces, by asset id.
   final faces = <String, List<dynamic>>{};
 
@@ -600,6 +603,9 @@ class FakeServer {
         asset['index_state'] = 'done';
       }
       return _json(200, record);
+    }
+    if (knowsPeople) {
+      if (peopleRoutes?.call(request) case final answer?) return answer;
     }
     if (path == '/api/nenapu/faces' && knowsPeople) {
       if (request.method == 'DELETE') {

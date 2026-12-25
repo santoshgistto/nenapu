@@ -42,8 +42,12 @@ class _HomeShellState extends ConsumerState<HomeShell> {
 
   /// Null for a screen above the frame, which leaves it as it was.
   static bool? _isInside(String path) => switch (path) {
-    Routes.timeline || Routes.albums || Routes.favorites => false,
+    Routes.timeline ||
+    Routes.albums ||
+    Routes.favorites ||
+    Routes.people => false,
     _ when path.startsWith('${Routes.albums}/') => true,
+    _ when path.startsWith('${Routes.people}/') => true,
     _ => null,
   };
 

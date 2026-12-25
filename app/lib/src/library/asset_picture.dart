@@ -4,13 +4,18 @@ import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/foundation.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ai/nenapu_ai.dart' show Rect4;
 
 import '../api/nenapu_client.dart';
+import '../people/face_picture.dart' show faceSquare;
 import 'asset.dart';
 
 enum AssetImageSize {
   /// The 300x300 square used in grids.
   thumb,
+
+  /// The whole picture, at most 448 on either side.
+  whole,
 
   /// The screen-sized preview used in the viewer.
   preview,
@@ -30,6 +35,7 @@ String assetImageUrl(
   String token,
 ) => switch (size) {
   AssetImageSize.thumb => client.thumbUrl(asset, token),
+  AssetImageSize.whole => client.indexUrl(asset, token),
   AssetImageSize.preview => client.previewUrl(asset, token),
 }.toString();
 
@@ -105,6 +111,7 @@ class AssetPicture extends ConsumerStatefulWidget {
     this.fit = BoxFit.cover,
     this.fallback,
     this.loading,
+    this.crop,
   });
 
   final NenapuClient client;
@@ -118,6 +125,9 @@ class AssetPicture extends ConsumerStatefulWidget {
   /// Shown until the picture arrives, which then fades in. Defaults to
   /// a plain tile, replaced at once.
   final Widget? loading;
+
+  /// Shows only the square around this face, whatever [fit] says.
+  final Rect4? crop;
 
   @override
   ConsumerState<AssetPicture> createState() => _AssetPictureState();
@@ -187,15 +197,25 @@ class _AssetPictureState extends ConsumerState<AssetPicture> {
     final token = _token;
     if (token == null) return loading;
 
+    final image = ref.watch(assetImageBuilderProvider)(
+      widget.client,
+      widget.asset,
+      widget.size,
+      token,
+    );
+    if (widget.crop case final crop?) {
+      return _Cropped(
+        key: ValueKey(token),
+        image: image,
+        face: crop,
+        loading: loading,
+        onError: _onError,
+      );
+    }
     return Image(
       // A new token means a new attempt, so the old error is dropped.
       key: ValueKey(token),
-      image: ref.watch(assetImageBuilderProvider)(
-        widget.client,
-        widget.asset,
-        widget.size,
-        token,
-      ),
+      image: image,
       fit: widget.fit,
       gaplessPlayback: true,
       errorBuilder: (context, error, stackTrace) {
@@ -219,6 +239,97 @@ class _AssetPictureState extends ConsumerState<AssetPicture> {
       },
     );
   }
+}
+
+/// The square around a face. It is worked out from the picture itself, so
+/// it holds however the photo was stored.
+class _Cropped extends StatefulWidget {
+  const _Cropped({
+    super.key,
+    required this.image,
+    required this.face,
+    required this.loading,
+    required this.onError,
+  });
+
+  final ImageProvider image;
+  final Rect4 face;
+  final Widget loading;
+  final VoidCallback onError;
+
+  @override
+  State<_Cropped> createState() => _CroppedState();
+}
+
+class _CroppedState extends State<_Cropped> {
+  ImageStream? _stream;
+  ImageInfo? _info;
+  late final _listener = ImageStreamListener(
+    (info, _) {
+      if (!mounted) return info.dispose();
+      setState(() {
+        _info?.dispose();
+        _info = info;
+      });
+    },
+    onError: (_, _) =>
+        WidgetsBinding.instance.addPostFrameCallback((_) => widget.onError()),
+  );
+
+  void _resolve() {
+    final stream = widget.image.resolve(createLocalImageConfiguration(context));
+    if (stream.key == _stream?.key) return;
+    _stream?.removeListener(_listener);
+    _stream = stream..addListener(_listener);
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _resolve();
+  }
+
+  @override
+  void didUpdateWidget(_Cropped old) {
+    super.didUpdateWidget(old);
+    if (old.image != widget.image) _resolve();
+  }
+
+  @override
+  void dispose() {
+    _stream?.removeListener(_listener);
+    _info?.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final image = _info?.image;
+    if (image == null) return widget.loading;
+    return CustomPaint(
+      painter: _FacePainter(image, widget.face),
+      size: Size.infinite,
+    );
+  }
+}
+
+class _FacePainter extends CustomPainter {
+  const _FacePainter(this.image, this.face);
+
+  final ui.Image image;
+  final Rect4 face;
+
+  @override
+  void paint(Canvas canvas, Size size) => canvas.drawImageRect(
+    image,
+    faceSquare(face, image.width.toDouble(), image.height.toDouble()),
+    Offset.zero & size,
+    Paint()..filterQuality = FilterQuality.medium,
+  );
+
+  @override
+  bool shouldRepaint(_FacePainter old) =>
+      old.image != image || old.face != face;
 }
 
 class _Placeholder extends StatelessWidget {

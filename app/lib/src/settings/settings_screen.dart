@@ -7,6 +7,7 @@ import '../auth/auth_controller.dart';
 import '../backup/backup_controller.dart';
 import '../backup/backup_screen.dart' show withThousands;
 import '../indexing/index_card.dart';
+import '../people/people_card.dart';
 import '../router.dart';
 import 'about_screen.dart';
 import 'account.dart';
@@ -98,6 +99,7 @@ class SettingsScreen extends ConsumerWidget {
             onTap: onThisDevice ? () => context.push(Routes.backup) : null,
           ),
           const IndexCard(),
+          const PeopleCard(),
           const Divider(height: 32),
           const LicencesTile(),
         ],
