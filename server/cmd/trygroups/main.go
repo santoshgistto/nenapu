@@ -74,7 +74,7 @@ func run(from, to string) error {
 		return err
 	}
 	var levels []level
-	for _, join := range []float32{0.45, 0.50, 0.55, 0.60} {
+	for _, join := range []float32{0.50, 0.55, 0.60, 0.65} {
 		l, err := try(in, join)
 		if err != nil {
 			return err

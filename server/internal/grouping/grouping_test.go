@@ -17,9 +17,12 @@ func at(plane int, likeness float64) []float32 {
 	return v
 }
 
+// testRules stay as they are when DefaultRules are tuned.
+var testRules = Rules{Join: 0.50, Ask: 0.363, Margin: 0.05, Start: 3, Best: 3}
+
 func newTest() *Groups {
 	n := 0
-	return New(DefaultRules, func() string { n++; return fmt.Sprintf("p%d", n) })
+	return New(testRules, func() string { n++; return fmt.Sprintf("p%d", n) })
 }
 
 func face(id, asset string, v []float32) Face {
