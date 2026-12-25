@@ -1,8 +1,9 @@
 import 'package:flutter/foundation.dart';
 import 'package:flutter/widgets.dart'
-    show FadeTransition, GlobalKey, NavigatorState;
+    show BuildContext, FadeTransition, GlobalKey, NavigatorState, Page, Widget;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:material_ui/material_ui.dart' show MaterialPage;
 
 import 'accounts/accounts_screen.dart';
 import 'albums/album_screen.dart';
@@ -16,6 +17,9 @@ import 'home_shell.dart';
 import 'library/asset_tile.dart';
 import 'library/timeline_screen.dart';
 import 'search/search_screen.dart';
+import 'settings/about_screen.dart';
+import 'settings/search_settings_screen.dart';
+import 'settings/settings_frame.dart';
 import 'settings/settings_screen.dart';
 import 'setup/ready_screen.dart';
 import 'setup/setup_screen.dart';
@@ -34,10 +38,22 @@ abstract final class Routes {
   static const search = '/search';
   static const settings = '/settings';
   static const accounts = '/settings/accounts';
+  static const searchSettings = '/settings/search';
+  static const about = '/settings/about';
 
   static String asset(String id) => '/asset/$id';
   static String album(String id) => '/albums/$id';
 }
+
+/// In a wide window the side bar is around these pages too, and has to
+/// stay in its place while they open.
+Page<void> _settingsPage(
+  BuildContext context,
+  GoRouterState state,
+  Widget child,
+) => SettingsFrame.isWide(context)
+    ? NoTransitionPage(key: state.pageKey, child: child)
+    : MaterialPage(key: state.pageKey, child: child);
 
 final routerProvider = Provider<GoRouter>((ref) {
   // In the browser, an open photo or album shows in the address, so that
@@ -108,19 +124,40 @@ final routerProvider = Provider<GoRouter>((ref) {
                   GoRoute(
                     path: Routes.settings.substring(1),
                     parentNavigatorKey: root,
-                    builder: (context, state) => const SettingsScreen(),
+                    pageBuilder: (context, state) =>
+                        _settingsPage(context, state, const SettingsScreen()),
                     routes: [
                       GoRoute(
                         path: 'accounts',
                         parentNavigatorKey: root,
-                        builder: (context, state) => const AccountsScreen(),
+                        pageBuilder: (context, state) => _settingsPage(
+                          context,
+                          state,
+                          const AccountsScreen(),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'search',
+                        parentNavigatorKey: root,
+                        pageBuilder: (context, state) => _settingsPage(
+                          context,
+                          state,
+                          const SearchSettingsScreen(),
+                        ),
+                      ),
+                      GoRoute(
+                        path: 'about',
+                        parentNavigatorKey: root,
+                        pageBuilder: (context, state) =>
+                            _settingsPage(context, state, const AboutScreen()),
                       ),
                     ],
                   ),
                   GoRoute(
                     path: Routes.backup.substring(1),
                     parentNavigatorKey: root,
-                    builder: (context, state) => const BackupScreen(),
+                    pageBuilder: (context, state) =>
+                        _settingsPage(context, state, const BackupScreen()),
                   ),
                 ],
               ),

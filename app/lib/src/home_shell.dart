@@ -1,16 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nenapu_ui/nenapu_ui.dart';
 
-import 'backup/backup_controller.dart';
-import 'backup/backup_screen.dart' show withThousands;
-import 'favorites/favorite_marks.dart';
-import 'favorites/favorites_screen.dart';
+import 'home_frame.dart';
 import 'indexing/index_controller.dart';
 import 'router.dart';
-import 'settings/account.dart';
-import 'settings/account_badge.dart';
 import 'tab_taps.dart';
 
 /// The signed-in frame around the sections of the app.
@@ -67,8 +61,6 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // Keeps indexing going on every tab, without redrawing this frame
     // for each photo.
     ref.listen(indexControllerProvider, (_, _) {});
-    final backup = ref.watch(backupControllerProvider);
-    final dark = Theme.of(context).brightness == Brightness.dark;
 
     // Back leads to Photos first; only from there does it leave the app.
     return PopScope(
@@ -76,26 +68,7 @@ class _HomeShellState extends ConsumerState<HomeShell> {
       onPopInvokedWithResult: (didPop, _) {
         if (!didPop) shell.goBranch(0);
       },
-      child: NenapuFrame(
-        items: [
-          const FrameItem(
-            label: 'Photos',
-            icon: Icons.photo_library_outlined,
-            selectedIcon: Icons.photo_library,
-          ),
-          const FrameItem(
-            label: 'Albums',
-            icon: Icons.collections_bookmark_outlined,
-            selectedIcon: Icons.collections_bookmark,
-          ),
-          if (ref.watch(favoritesOfferedProvider) ||
-              shell.currentIndex == FavoritesScreen.tab)
-            const FrameItem(
-              label: 'Favorites',
-              icon: Icons.favorite_border,
-              selectedIcon: Icons.favorite,
-            ),
-        ],
+      child: HomeFrame(
         selected: shell.currentIndex,
         onSelected: (index) {
           // Tapping the current section again returns to its first
@@ -104,56 +77,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
           shell.goBranch(index, initialLocation: again);
           if (again) ref.read(tabTapsProvider.notifier).again(index);
         },
-        logo: Image.asset(
-          'assets/logo/wordmark${dark ? '_dark' : ''}.png',
-          width: 130,
-          height: 32,
-          semanticLabel: 'Nenapu',
-        ),
-        mark: Image.asset(
-          'assets/logo/mark${dark ? '_dark' : ''}.png',
-          width: 42,
-          height: 34,
-          semanticLabel: 'Nenapu',
-        ),
-        searchHint: 'Describe a photo',
-        // Search runs a model on the device, so it is offered only
-        // where indexing is.
-        onSearch: ref.watch(indexSupportedProvider)
-            ? () => context.push(Routes.search)
-            : null,
-        actions: [
-          if (backup.phase != BackupPhase.unsupported)
-            _BackupButton(waiting: backup.isActive ? backup.waiting : 0),
-          IconButton(
-            tooltip: 'Settings',
-            onPressed: () => context.push(Routes.settings),
-            icon: AccountBadge(account: ref.watch(accountProvider)),
-          ),
-        ],
         showHeader: !_inside,
         child: shell,
       ),
     );
   }
-}
-
-/// Opens Backup, and says how much is still waiting.
-class _BackupButton extends StatelessWidget {
-  const _BackupButton({required this.waiting});
-
-  final int waiting;
-
-  @override
-  Widget build(BuildContext context) => IconButton(
-    tooltip: waiting > 0
-        ? 'Backup: ${withThousands(waiting)} waiting'
-        : 'Backup',
-    onPressed: () => context.push(Routes.backup),
-    icon: Badge(
-      isLabelVisible: waiting > 0,
-      label: Text(waiting > 999 ? '999+' : '$waiting'),
-      child: const Icon(Icons.cloud_upload_outlined),
-    ),
-  );
 }

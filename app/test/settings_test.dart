@@ -106,9 +106,24 @@ void main() {
     await t.tap(find.byTooltip('Settings'));
     await settle(t);
 
-    expect(find.text('Runs from the Nenapu app on your phone'), findsOneWidget);
-    expect(find.text('Search index'), findsNothing);
     expect(find.text('Sign out'), findsOneWidget);
+    expect(find.text('Search'), findsNothing);
+    await t.tap(find.text('Backup'));
+    await settle(t);
+    expect(
+      find.text('Backup runs from the Nenapu app on your phone.'),
+      findsOneWidget,
+    );
+  });
+
+  testWidgets('on a tablet the search index has its own page', (t) async {
+    final c = await open(t, window: const Size(1024, 768));
+    c.read(routerProvider).go(Routes.settings);
+    await settle(t);
+    expect(find.text('Search index'), findsNothing);
+    await t.tap(find.text('Search'));
+    await settle(t);
+    expect(find.text('Search index'), findsOneWidget);
   });
 
   testWidgets('signing out asks first', (t) async {

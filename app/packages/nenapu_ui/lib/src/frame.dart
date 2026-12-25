@@ -54,7 +54,10 @@ class NenapuFrame extends StatefulWidget {
   });
 
   final List<FrameItem> items;
-  final int selected;
+
+  /// Null when what is shown belongs to none of [items]. A phone has
+  /// no frame around such a page.
+  final int? selected;
   final ValueChanged<int> onSelected;
 
   /// The full logo, and the small one for the narrow side bar.
@@ -178,7 +181,7 @@ class _NenapuFrameState extends State<NenapuFrame> {
         ),
       ),
       bottomNavigationBar: NavigationBar(
-        selectedIndex: widget.selected,
+        selectedIndex: widget.selected ?? 0,
         onDestinationSelected: widget.onSelected,
         destinations: [
           for (final item in widget.items)

@@ -8,9 +8,11 @@ import '../backup/backup_controller.dart';
 import '../backup/backup_screen.dart' show withThousands;
 import '../indexing/index_card.dart';
 import '../router.dart';
+import 'about_screen.dart';
 import 'account.dart';
 import 'account_badge.dart';
 import 'own_account.dart';
+import 'settings_frame.dart';
 
 /// The account, what the app does in the background, and signing out.
 class SettingsScreen extends ConsumerWidget {
@@ -24,51 +26,53 @@ class SettingsScreen extends ConsumerWidget {
     final backup = ref.watch(backupControllerProvider);
     final onThisDevice = backup.phase != BackupPhase.unsupported;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Settings')),
-      body: PageColumn(
-        children: [
-          Padding(
-            padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
-            child: Row(
-              children: [
-                AccountBadge(account: account, size: 54),
-                const SizedBox(width: 14),
-                Expanded(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
+    final wide = SettingsFrame.isWide(context);
+
+    final body = PageColumn(
+      children: [
+        Padding(
+          padding: const EdgeInsets.fromLTRB(16, 8, 16, 20),
+          child: Row(
+            children: [
+              AccountBadge(account: account, size: 54),
+              const SizedBox(width: 14),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(
+                      account.name.isEmpty ? account.email : account.name,
+                      style: theme.textTheme.titleMedium,
+                    ),
+                    for (final line in [
+                      if (account.name.isNotEmpty) account.email,
+                      if (auth is SignedIn) auth.serverUrl,
+                    ])
                       Text(
-                        account.name.isEmpty ? account.email : account.name,
-                        style: theme.textTheme.titleMedium,
-                      ),
-                      for (final line in [
-                        if (account.name.isNotEmpty) account.email,
-                        if (auth is SignedIn) auth.serverUrl,
-                      ])
-                        Text(
-                          line,
-                          style: theme.textTheme.bodySmall?.copyWith(
-                            color: theme.colorScheme.onSurfaceVariant,
-                          ),
+                        line,
+                        style: theme.textTheme.bodySmall?.copyWith(
+                          color: theme.colorScheme.onSurfaceVariant,
                         ),
-                    ],
-                  ),
+                      ),
+                  ],
                 ),
-              ],
-            ),
+              ),
+            ],
           ),
-          ListTile(
-            leading: const Icon(Icons.badge_outlined),
-            title: const Text('Name'),
-            subtitle: account.name.isEmpty ? null : Text(account.name),
-            onTap: () => changeOwnName(context, ref),
-          ),
-          ListTile(
-            leading: const Icon(Icons.key_outlined),
-            title: const Text('Password'),
-            onTap: () => changeOwnPassword(context, ref),
-          ),
+        ),
+        ListTile(
+          leading: const Icon(Icons.badge_outlined),
+          title: const Text('Name'),
+          subtitle: account.name.isEmpty ? null : Text(account.name),
+          onTap: () => changeOwnName(context, ref),
+        ),
+        ListTile(
+          leading: const Icon(Icons.key_outlined),
+          title: const Text('Password'),
+          onTap: () => changeOwnPassword(context, ref),
+        ),
+        // Beside this page in a wide window.
+        if (!wide) ...[
           if (account.admin)
             ListTile(
               leading: const Icon(Icons.group_outlined),
@@ -95,21 +99,22 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const IndexCard(),
           const Divider(height: 32),
-          ListTile(
-            leading: const Icon(Icons.description_outlined),
-            title: const Text('Licences'),
-            trailing: const Icon(Icons.chevron_right),
-            onTap: () =>
-                showLicensePage(context: context, applicationName: 'Nenapu'),
-          ),
-          ListTile(
-            leading: const Icon(Icons.logout),
-            title: const Text('Sign out'),
-            onTap: () => _signOut(context, ref),
-          ),
+          const LicencesTile(),
         ],
-      ),
+        if (wide) const Divider(height: 32),
+        ListTile(
+          leading: const Icon(Icons.logout),
+          title: const Text('Sign out'),
+          onTap: () => _signOut(context, ref),
+        ),
+      ],
     );
+    return wide
+        ? SettingsFrame(section: SettingsSection.account, body: body)
+        : Scaffold(
+            appBar: AppBar(title: const Text('Settings')),
+            body: body,
+          );
   }
 
   Future<void> _signOut(BuildContext context, WidgetRef ref) async {
