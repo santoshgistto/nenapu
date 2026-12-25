@@ -117,7 +117,7 @@ class OnnxFaceReader implements FaceReader { static Future<OnnxFaceReader> load(
 
 **Reading.** From the 1440 copy: the best-fitting turn, scale and shift (least squares, no mirroring) that takes the five points, in YuNet's order, to (38.2946, 51.6963), (73.5318, 51.5014), (56.0252, 71.7366), (41.5493, 92.3655), (70.7299, 92.2041) in a 112 square, bilinear. Input `data`: NCHW float32, red-green-blue, 0 to 255. Output `fc1`, scaled to length 1. Decoding and geometry run off the main thread.
 
-- [ ] Tests, against values the script writes with Python and OpenCV: decoding fixed outputs gives the reference boxes and points within 0.5 pixel; the fitted transform within 0.001; the 112 square within 2 levels on average. Boxes at the picture's edge stay within 0 to 1. A sideways camera photo gives upright boxes. 60 faces all come back. Not a picture throws `NotAPicture`. Test pictures must be ones the repository may contain (public domain; note the source).
+- [x] Tests, against values the script writes with Python and OpenCV: decoding fixed outputs gives the reference boxes and points within 0.5 pixel; the fitted transform within 0.001; the 112 square within 2 levels on average. Boxes at the picture's edge stay within 0 to 1. A sideways camera photo gives upright boxes. 60 faces all come back. Not a picture throws `NotAPicture`. Test pictures must be ones the repository may contain (public domain; note the source).
 - [ ] The models themselves are checked on the phone in Task 8 (likeness to the reference vector 0.98 or more).
 
 ### Task 5: The app scans for faces

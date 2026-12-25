@@ -7,10 +7,11 @@ const vectorLength = 768;
 
 /// How a vector travels to the server: scaled to length 1, each value
 /// as a little-endian float32, the whole thing base64-encoded. Every
-/// client and the server use this one form.
-String encodeVector(Float32List vector) {
-  if (vector.length != vectorLength) {
-    throw ArgumentError('Expected $vectorLength values, got ${vector.length}');
+/// client and the server use this one form. [length] is what the server
+/// expects of this kind of vector.
+String encodeVector(Float32List vector, {int length = vectorLength}) {
+  if (vector.length != length) {
+    throw ArgumentError('Expected $length values, got ${vector.length}');
   }
   // Scale exactly as the Go server does (float32 scale, float32
   // multiply), so both sides store the same bytes.
@@ -22,12 +23,12 @@ String encodeVector(Float32List vector) {
     throw ArgumentError('A vector of all zeros has no direction.');
   }
   final scale = Float32List(1)..[0] = 1 / math.sqrt(sum);
-  final unit = Float32List(vectorLength);
-  for (var i = 0; i < vectorLength; i++) {
+  final unit = Float32List(length);
+  for (var i = 0; i < length; i++) {
     unit[i] = vector[i] * scale[0];
   }
-  final bytes = ByteData(vectorLength * 4);
-  for (var i = 0; i < vectorLength; i++) {
+  final bytes = ByteData(length * 4);
+  for (var i = 0; i < length; i++) {
     bytes.setFloat32(i * 4, unit[i], Endian.little);
   }
   return base64Encode(bytes.buffer.asUint8List());
