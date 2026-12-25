@@ -52,7 +52,7 @@ Open a person and see all their photos. Nenapu groups photos by the faces in the
 | ONNX Runtime without OpenCV | Same faces, same vectors |
 | Time per photo at 960 pixels | 17 ms to find faces. About 9 ms per face to read it, measured through OpenCV |
 
-**Not measured:** children, relatives, side views, sunglasses, speed on a phone. OpenCV publishes 99.60% for SFace on its easiest test and 91 to 95% on tests with side views and age gaps, and 0.363 as the likeness from which two faces count as the same person. Its tests compare pairs; a library compares every face with thousands, so grouping needs a higher bar.
+**Not measured here:** side views, speed on a phone. Children and relatives: see the trial in section 5. OpenCV publishes 99.60% for SFace on its easiest test and 91 to 95% on tests with side views and age gaps, and 0.363 as the likeness from which two faces count as the same person. Its tests compare pairs; a library compares every face with thousands, so grouping needs a higher bar.
 
 ## 4. How it works
 
@@ -66,14 +66,23 @@ Photos already in the search index are looked at once more for faces. The two sw
 ## 5. Grouping
 
 - **Likeness to a person** is the average of the face's three best matches among that person's faces. It is not measured against an average face, so one name can hold a baby and the same child at six.
-- **Joins a person** when the likeness is at least **0.50**, and no other person is within 0.05 of it.
-- **Starts a new person** when three faces from three photos all match each other at 0.50 or more. Until then a face waits, unseen. Strangers in the background mostly stay there.
-- **Asks** when the likeness is between **0.363** and 0.50, or two people are too close to call.
+- **Joins a person** when the likeness is at least **0.60**, and no other person is within 0.05 of it.
+- **Starts a new person** when three faces from three photos all match each other at 0.60 or more. Until then a face waits, unseen. Strangers in the background mostly stay there.
+- **Asks** when the likeness is between **0.363** and 0.60, or two people are too close to call.
 - **Never the same person twice in one photo,** unless someone says so by hand. This keeps siblings who are photographed together apart.
 - **Small or unclear faces** (under 35 pixels wide in the 1440 copy, or a score under 0.8) are kept and can be named by hand, but are neither grouped nor used as examples.
 - **A face that has a person is never moved by Nenapu.** Only a person can move it.
 
-0.50 and 0.05 are starting values. The first step of the build tries several on Santosh's own photos, before any screen is built. They live in one place in the server and can change later without scanning again.
+0.60 comes from a trial on Santosh's family photos on 2026-12-25 (479 faces, 402 of them clear enough to group):
+
+| Join from | Faces grouped | Seen in the groups |
+|---|---|---|
+| 0.45 | 274 | Different children together in two groups; one mixed group of men |
+| 0.50 | 264 | Different children together in one group; adults apart |
+| 0.55 | 258 | Different children together in one group |
+| 0.60 | 253 | None seen; the children are in more groups, and Nenapu asks about them |
+
+Adults were recognized with masks and sunglasses, and over four years. This is one family, and 0.60 was the strictest level tried, so there is no measured room to spare. 0.05 has not been varied. Both live in one place in the server and can change later without scanning again.
 
 ## 6. Screens
 

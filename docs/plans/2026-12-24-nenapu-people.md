@@ -18,7 +18,7 @@
 - Model files, downloaded on first use and checked:
   - YuNet, 229,738 bytes, SHA-256 `ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0`, `https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2026may.onnx`
   - SFace, 38,696,353 bytes, SHA-256 `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79`, `https://huggingface.co/opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec.onnx`
-- Grouping values: join 0.50, ask 0.363, margin 0.05, start 3 faces, best matches 3. Usable face: `pixels >= 35` and `score >= 0.8`.
+- Grouping values: join 0.60 (0.50 until the trial), ask 0.363, margin 0.05, start 3 faces, best matches 3. Usable face: `pixels >= 35` and `score >= 0.8`.
 - Face vector on the wire: base64 of 128 little-endian float32 (684 characters), length 1.
 - Every route needs a signed-in user and answers 404 for anything that is not the caller's.
 - The web build must compile. An app on an older server hides People.
@@ -43,7 +43,7 @@ func DecodeDim(s string, dim int) ([]float32, error)
 
 // grouping
 type Rules struct { Join, Ask, Margin float32; Start, Best int }
-var DefaultRules = Rules{Join: 0.50, Ask: 0.363, Margin: 0.05, Start: 3, Best: 3}
+var DefaultRules = Rules{Join: 0.60, Ask: 0.363, Margin: 0.05, Start: 3, Best: 3}
 
 type Face struct { ID, Asset, Person string; Pixels int; Usable bool; Vector []float32 } // Person "" = waiting
 type Change struct { Face, Person string }
@@ -66,8 +66,8 @@ func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question
 
 - [x] Tests, with vectors made in the test from chosen angles: three alike from three photos make a person, two do not, three from two photos do not; 0.49 waits and 0.51 joins; two people 0.03 apart leaves it waiting; two alike faces in one photo never share a person, but `Set` allows it; a refused face does not come back; an unusable face never joins and never attracts; one person holding two unlike sets attracts faces like either; a waiting face joins when a later one links it; `Join` moves refusals and aparts to the surviving person, and removes an apart between the two; a hand-set face is never in a later `Change`; the same faces give the same result every time.
 - [x] `go test ./internal/grouping/ ./internal/vectors/` fails, implement, passes.
-- [x] `try_faces.py FOLDER`: reads photos upright at 1440, finds and reads faces as in Task 4, writes `faces.json` and calls `trygroups`, which writes one local page with the groups at join 0.45, 0.50, 0.55 and 0.60, the waiting faces, and the questions. Nothing is uploaded. It prints the time and the number of faces.
-- [ ] Santosh runs it on a few hundred photos with family, children included, and says which column is right. Put the chosen values in `DefaultRules` and the numbers in the design. **If no column keeps the children apart,** stop and discuss before Task 6; Tasks 2 to 4 do not depend on the answer.
+- [x] `try_faces.py FOLDER`: reads photos upright at 1440, finds and reads faces as in Task 4, writes `faces.json` and calls `trygroups`, which writes one local page with the groups at four levels of join, the waiting faces, and the questions. Nothing is uploaded. It prints the time and the number of faces.
+- [x] Santosh runs it on a few hundred photos with family, children included, and says which column is right. Put the chosen values in `DefaultRules` and the numbers in the design. **If no column keeps the children apart,** stop and discuss before Task 6; Tasks 2 to 4 do not depend on the answer.
 
 ### Task 2: Server stores faces
 **Files:** create `server/migrations/009_people.go`, `server/internal/people/{people,store,faces_api}.go` and tests; modify `internal/app/app.go`, `internal/assets/hooks.go`.
