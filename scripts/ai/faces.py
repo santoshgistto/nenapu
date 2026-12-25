@@ -4,6 +4,7 @@ scripts here; the numbers are those in docs/plans/2026-12-24-nenapu-people.md.
 
 import hashlib
 import pathlib
+import ssl
 import urllib.request
 
 import cv2
@@ -40,6 +41,15 @@ PLACES = np.array([
 ])
 
 
+def tls():
+    """Checks certificates and host names as usual, without the extra
+    strictness of Python 3.13 and later. That refuses the certificates of
+    some office networks and virus scanners, which re-sign all traffic."""
+    context = ssl.create_default_context()
+    context.verify_flags &= ~ssl.VERIFY_X509_STRICT
+    return context
+
+
 def fetch(model, folder):
     """The model file in folder, downloaded and checked if needed."""
     name, url, sha = model
@@ -47,7 +57,7 @@ def fetch(model, folder):
     if not path.exists():
         path.parent.mkdir(parents=True, exist_ok=True)
         print("Downloading", name)
-        with urllib.request.urlopen(url) as answer:
+        with urllib.request.urlopen(url, context=tls()) as answer:
             data = answer.read()
         if hashlib.sha256(data).hexdigest() != sha:
             raise SystemExit(f"{name} is not the expected file")
