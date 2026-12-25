@@ -100,6 +100,7 @@ class FaceScanController extends ScanController<FaceReader> {
   PhotoScan scan(ScanSetup setup, FaceReader model) => FaceScanner(
     client: setup.client,
     ownerId: setup.ownerId,
+    givenUp: setup.givenUp,
     source: setup.source(longEdge),
     reader: model,
   );

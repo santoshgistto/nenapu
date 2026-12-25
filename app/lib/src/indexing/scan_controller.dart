@@ -130,10 +130,14 @@ class ScanSetup {
     required this.client,
     required this.ownerId,
     required this.source,
+    required this.givenUp,
   });
 
   final NenapuClient client;
   final String ownerId;
+
+  /// The photos that could not be read, remembered from run to run.
+  final Set<String> givenUp;
 
   /// Where pictures come from, given how large a copy is wanted.
   final IndexSource Function(int longEdge) source;
@@ -170,7 +174,14 @@ abstract class ScanController<Model extends Object>
 
   Model? _model;
   PhotoScan? _scan;
-  Object? _scanKey;
+
+  /// Whose photos [_givenUp] are.
+  Object? _session;
+  Set<String> _givenUp = {};
+
+  /// How things stood when a run last went through to the end. While they
+  /// are the same there is nothing to load the model for.
+  ({int total, int indexed, bool mayDownload})? _finished;
   Future<void> _queue = Future.value();
 
   /// Done when no photo is being worked on.
@@ -207,7 +218,7 @@ abstract class ScanController<Model extends Object>
     ref.onDispose(() {
       lifecycle.dispose();
       _scan?.stop();
-      _release();
+      _release().ignore();
     });
 
     Future.microtask(evaluate);
@@ -245,17 +256,13 @@ abstract class ScanController<Model extends Object>
     final enabled = await ref.read(enabledProvider.future);
     if (!ref.mounted) return;
     if (!enabled) {
-      _release();
-      _scan = null;
+      // Turned on again, everything gets another try.
+      _session = null;
       state = state.copyWith(phase: IndexPhase.off);
       return;
     }
 
-    if (ref.read(scansHeldProvider)) {
-      _release();
-      _scan = null;
-      return;
-    }
+    if (ref.read(scansHeldProvider)) return;
 
     final client = ref.read(nenapuClientProvider);
     final auth = ref.read(authControllerProvider);
@@ -286,13 +293,33 @@ abstract class ScanController<Model extends Object>
       state = state.copyWith(phase: IndexPhase.waitingForTurn);
       return;
     }
+    final session = (client, auth.userId);
+    if (_session != session) {
+      _session = session;
+      _givenUp = {};
+      _finished = null;
+    }
+    if (_finished == _standing) {
+      // Only what was given up on, or waits for Wi-Fi, is left.
+      if (state.phase != IndexPhase.waitingForWifi) {
+        state = state.copyWith(phase: IndexPhase.upToDate);
+      }
+      return;
+    }
     busy.value = true;
     try {
       await _work(client, auth.userId);
     } finally {
+      // It takes a lot of memory; give it back before somebody else's
+      // turn.
+      await _release();
+      _scan = null;
       if (ref.mounted) busy.value = false;
     }
   }
+
+  ({int total, int indexed, bool mayDownload}) get _standing =>
+      (total: state.total, indexed: state.indexed, mayDownload: _mayDownload());
 
   Future<void> _work(NenapuClient client, String userId) async {
     var model = _model;
@@ -330,7 +357,7 @@ abstract class ScanController<Model extends Object>
       return;
     }
 
-    final scan = _scanFor(client, userId, store, model);
+    final scan = _scan = _scanFor(client, userId, store, model);
     state = state.copyWith(phase: IndexPhase.running);
     final before = state.indexed;
     final run = scan.run(
@@ -344,9 +371,15 @@ abstract class ScanController<Model extends Object>
     );
     // However it ends; the error itself is for the caller below.
     _run = run.then((_) {}, onError: (_) {});
+    final givenUp = {..._givenUp};
     final IndexProgress result;
     try {
       result = await run;
+    } on Object {
+      // Something was wrong with more than those photos: they get
+      // another try.
+      _givenUp = givenUp;
+      rethrow;
     } finally {
       _run = null;
     }
@@ -354,6 +387,7 @@ abstract class ScanController<Model extends Object>
     await _count(client, userId);
     if (!ref.mounted) return;
     if (ref.read(enabledProvider).value != true) return;
+    _finished = mayStart ? _standing : null;
     state = state.copyWith(
       skipped: result.skipped,
       phase: !mayStart
@@ -367,11 +401,15 @@ abstract class ScanController<Model extends Object>
   /// Ends the current run once the photo in hand is finished.
   void pause() => _scan?.stop();
 
-  void _release() {
+  Future<void> _release() async {
     final model = _model;
     _model = null;
-    // It takes a lot of memory; give it back.
-    if (model != null) release(model).ignore();
+    if (model == null) return;
+    try {
+      await release(model);
+    } on Object {
+      // Nothing can be done about it, and nothing depends on it.
+    }
   }
 
   /// Whether backup's "Use Wi-Fi only" is on, as last read.
@@ -386,27 +424,21 @@ abstract class ScanController<Model extends Object>
     String userId,
     BackupStore store,
     Model model,
-  ) {
-    final key = (client, userId, store, model);
-    final existing = _scan;
-    // The same session keeps what it has already given up on.
-    if (existing != null && _scanKey == key) return existing;
-    _scanKey = key;
-    return _scan = scan(
-      ScanSetup(
+  ) => scan(
+    ScanSetup(
+      client: client,
+      ownerId: userId,
+      givenUp: _givenUp,
+      source: (longEdge) => DefaultIndexSource(
         client: client,
-        ownerId: userId,
-        source: (longEdge) => DefaultIndexSource(
-          client: client,
-          backupStore: store,
-          library: ref.read(localLibraryProvider),
-          mayDownload: _mayDownload,
-          longEdge: longEdge,
-        ),
+        backupStore: store,
+        library: ref.read(localLibraryProvider),
+        mayDownload: _mayDownload,
+        longEdge: longEdge,
       ),
-      model,
-    );
-  }
+    ),
+    model,
+  );
 
   Future<void> _count(NenapuClient client, String userId) async {
     Future<int> count(String filter) => client.guard(() async {

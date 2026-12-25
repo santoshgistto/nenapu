@@ -108,8 +108,9 @@ class TestReport {
     required this.reference,
     required this.photos,
     required this.pictures,
-    required this.readings,
+    required this.moments,
     required this.took,
+    this.repeats = const [],
     this.levels,
     this.groupsProblem,
     this.stoppedBy,
@@ -135,7 +136,10 @@ class TestReport {
   final List<Uint8List> pictures;
 
   /// The phone before, during and after.
-  final List<PhoneReading> readings;
+  final List<Moment> moments;
+
+  /// Photos read once more in the long test, for their times only.
+  final List<TestedPhoto> repeats;
 
   /// Looking at the photos, all together.
   final Duration took;
@@ -155,27 +159,36 @@ class TestReport {
       if (photo.result == PhotoResult.read) photo,
   ];
 
+  /// Every time a photo was read, repeats included.
+  late final List<TestedPhoto> _runs = [
+    ...read,
+    for (final photo in repeats)
+      if (photo.result == PhotoResult.read) photo,
+  ];
+
+  int get reads => _runs.length;
+
   int count(PhotoResult result) =>
       photos.where((photo) => photo.result == result).length;
 
   /// Times beyond any real work: the phone paused the app meanwhile,
   /// because the screen went off or another app was opened.
   late final Duration _pause = () {
-    final tenfold = median([for (final photo in read) photo.total]) * 10;
+    final tenfold = median([for (final photo in _runs) photo.total]) * 10;
     const least = Duration(seconds: 5);
     return tenfold > least ? tenfold : least;
   }();
 
   /// The photos whose times can be trusted.
   late final List<TestedPhoto> timed = [
-    for (final photo in read)
+    for (final photo in _runs)
       if (photo.total < _pause) photo,
   ];
 
-  int get pauses => read.length - timed.length;
+  int get pauses => _runs.length - timed.length;
 
   /// How long the photos took during which the app was paused.
-  Duration get paused => read
+  Duration get paused => _runs
       .where((photo) => photo.total >= _pause)
       .fold(Duration.zero, (sum, photo) => sum + photo.total);
 
@@ -206,12 +219,58 @@ class TestReport {
 
   T? highest<T extends num>(T? Function(PhoneReading reading) value) {
     T? top;
-    for (final reading in readings) {
+    for (final Moment(:reading) in moments) {
       final v = value(reading);
       if (v != null) top = top == null ? v : math.max<T>(top, v);
     }
     return top;
   }
+
+  bool get charged => moments.any((moment) => moment.reading.charging ?? false);
+
+  /// What reading the photos took out of the battery, screen included.
+  /// Null when it was charging or the phone does not count it.
+  BatteryUse? get battery {
+    if (charged || _runs.isEmpty) return null;
+    final during = [
+      for (final moment in moments)
+        if (moment.step == null) moment,
+    ];
+    if (during.length < 2) return null;
+    final from = during.first.reading, to = during.last.reading;
+    if (from.charge == null || to.charge == null) return null;
+    final used = from.charge! - to.charge!;
+    if (used <= 0) return null;
+    final photos = during.last.photos - during.first.photos;
+    final level = from.battery ?? 0;
+    return BatteryUse(
+      used: used,
+      // A full battery, from what is left and how many percent that is.
+      percent: level == 0 ? null : used / (from.charge! / level),
+      photos: photos,
+      time: during.last.at - during.first.at,
+    );
+  }
+}
+
+class BatteryUse {
+  const BatteryUse({
+    required this.used,
+    required this.percent,
+    required this.photos,
+    required this.time,
+  });
+
+  /// Milliampere-hours.
+  final double used;
+  final double? percent;
+
+  /// For this many photos in this time.
+  final int photos;
+  final Duration time;
+
+  double? percentFor(int count) =>
+      percent == null || photos == 0 ? null : percent! * count / photos;
 }
 
 Duration median(List<Duration> times) {

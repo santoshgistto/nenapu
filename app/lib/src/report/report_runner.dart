@@ -13,6 +13,9 @@ import 'test_report.dart';
 const testedPhotos = 300;
 const _maxFaces = 2900; // and up to 100 more in the last photo
 
+/// How long the long test reads photos.
+const longTest = Duration(minutes: 15);
+
 /// A face is grouped from this width and score on, as on the server.
 bool usableFace(FoundFace face) => face.pixels >= 35 && face.score >= 0.8;
 
@@ -64,6 +67,8 @@ class ReportRunner {
     required this.portrait,
     required this.group,
     required this.cut,
+    this.opened,
+    this.atLeast,
     this.scan,
   });
 
@@ -80,6 +85,12 @@ class ReportRunner {
   final Future<List<Uint8List>> Function(Uint8List encoded, List<Rect4> boxes)
   cut;
 
+  /// The phone before anything was done for the test.
+  final PhoneReading? opened;
+
+  /// Goes round the photos again until they have been read for this long.
+  final Duration? atLeast;
+
   /// How far the real scan is, in words.
   final String? scan;
 
@@ -95,12 +106,16 @@ class ReportRunner {
   /// The report, or null when cancelled.
   Future<TestReport?> run({
     void Function(int done, int total)? onProgress,
+    void Function(Duration left)? onRepeating,
     void Function()? onGrouping,
   }) async {
     final all = [await for (final item in library.items()) item];
     final gallerySize = all.where((i) => i.kind == AssetKind.photo).length;
     final items = pickPhotos(all);
-    final readings = [await phone.read()];
+    final moments = [
+      if (opened case final opened?) Moment(opened, step: 'Before the test'),
+      Moment(await phone.read(), step: 'Scans stopped'),
+    ];
     if (_cancelled) return null;
 
     final loading = Stopwatch()..start();
@@ -108,6 +123,7 @@ class ReportRunner {
     loading.stop();
 
     final photos = <TestedPhoto>[];
+    final repeats = <TestedPhoto>[];
     final faces = <List<FoundFace>>[];
     final pictures = <Uint8List>[];
     final looking = Stopwatch();
@@ -116,21 +132,38 @@ class ReportRunner {
     try {
       // Also gets the first, slow run of the models out of the way.
       reference = await _reference(reader);
+      moments.add(Moment(await phone.read(), step: 'Models loaded'));
       onProgress?.call(0, items.length);
       looking.start();
+      // Time at work, without what the phone spent on something else.
+      var worked = Duration.zero;
+      Future<void> look() async => moments.add(
+        Moment(
+          await phone.read(),
+          at: looking.elapsed,
+          photos: photos.length + repeats.length,
+        ),
+      );
+      void add(List<TestedPhoto> to, TestedPhoto photo) {
+        to.add(photo);
+        const most = Duration(seconds: 5);
+        worked += photo.total < most ? photo.total : most;
+      }
+
+      await look();
       var failures = 0;
       for (final item in items) {
         if (_cancelled) return null;
         if (_finish || pictures.length >= _maxFaces) break;
         final (photo, found, copy) = await _test(reader, item);
-        photos.add(photo);
+        add(photos, photo);
         if (found.isNotEmpty) {
           final cuts = await cut(copy!, [for (final f in found) f.box]);
           faces.add(found);
           pictures.addAll(cuts);
         }
         onProgress?.call(photos.length, items.length);
-        if (photos.length % 10 == 0) readings.add(await phone.read());
+        if (photos.length % 10 == 0) await look();
 
         // When it keeps failing it is the model, not the photos.
         failures = photo.result == PhotoResult.failed ? failures + 1 : 0;
@@ -139,11 +172,32 @@ class ReportRunner {
           break;
         }
       }
+      final again = [
+        for (final (i, photo) in photos.indexed)
+          if (photo.result == PhotoResult.read) items[i],
+      ];
+      if (atLeast case final atLeast? when stoppedBy == null) {
+        for (
+          var i = 0;
+          worked < atLeast && again.isNotEmpty && !_finish;
+          i = (i + 1) % again.length
+        ) {
+          if (_cancelled) return null;
+          onRepeating?.call(atLeast - worked);
+          // Lets the screen catch up, however fast the photos go.
+          await Future<void>.delayed(Duration.zero);
+          final (photo, _, _) = await _test(reader, again[i]);
+          add(repeats, photo);
+          if (photo.result != PhotoResult.read) break;
+          if (repeats.length % 10 == 0) await look();
+        }
+      }
       looking.stop();
-      readings.add(await phone.read());
+      await look();
     } finally {
       await reader.close();
     }
+    moments.add(Moment(await phone.read(), step: 'Models freed'));
     if (_cancelled) return null;
 
     onGrouping?.call();
@@ -167,7 +221,8 @@ class ReportRunner {
       reference: reference,
       photos: photos,
       pictures: pictures,
-      readings: readings,
+      moments: moments,
+      repeats: repeats,
       took: looking.elapsed,
       levels: levels,
       groupsProblem: problem,

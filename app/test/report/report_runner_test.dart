@@ -121,6 +121,48 @@ void main() {
       expect(report.groupsProblem, 'The server could not be reached.');
     });
 
+    test('the steps are recorded in order', () async {
+      library.add('a');
+      final report = (await runner().run())!;
+      expect(report.moments.map((m) => m.step), [
+        'Scans stopped',
+        'Models loaded',
+        null,
+        null,
+        'Models freed',
+      ]);
+      expect(report.battery!.photos, 1);
+    });
+
+    test('the long test goes round again, for the times only', () async {
+      library
+        ..add('a')
+        ..add('b');
+      library.contents['b'] = null;
+      late final ReportRunner r;
+      var again = 0;
+      r = ReportRunner(
+        library: library,
+        load: () async => reader,
+        phone: phone,
+        portrait: fakePortrait,
+        group: (_) async => const [],
+        cut: fakeCut,
+        atLeast: const Duration(minutes: 1),
+      );
+      final report = (await r.run(
+        onRepeating: (left) {
+          expect(left, lessThanOrEqualTo(const Duration(minutes: 1)));
+          if (++again == 25) r.finish();
+        },
+      ))!;
+      expect(report.photos, hasLength(2));
+      expect(report.repeats, hasLength(25));
+      expect(report.pictures, hasLength(1));
+      expect(report.moments.last.step, 'Models freed');
+      expect(report.battery!.photos, 27);
+    });
+
     test('finish keeps what there is; cancel keeps nothing', () async {
       for (var i = 0; i < 30; i++) {
         library.add('$i');

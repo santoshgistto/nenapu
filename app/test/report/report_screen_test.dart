@@ -129,6 +129,41 @@ void main() {
     expect(container.read(scansHeldProvider), isFalse);
   });
 
+  testWidgets('charging: asks first', (t) async {
+    phone.charging = true;
+    await open(t);
+    await t.tap(find.text('Start test'));
+    await settle(t);
+    expect(find.text('The phone is charging'), findsOneWidget);
+    expect(models.loads, 0);
+
+    // Still plugged in.
+    await t.tap(find.text('Unplugged, start'));
+    await settle(t);
+    expect(models.loads, 0);
+
+    await t.tap(find.text('Start without the battery'));
+    await settle(t);
+    expect(find.textContaining('the phone was charging'), findsOneWidget);
+    expect(find.text('4 photos, 4 faces'), findsOneWidget);
+  });
+
+  testWidgets('the long test, finished early', (t) async {
+    await open(t);
+    await t.tap(find.text('Start 15-minute test'));
+    for (var i = 0; i < 20; i++) {
+      await t.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 10)),
+      );
+      await t.pump();
+    }
+    expect(find.textContaining('15 minutes left'), findsOneWidget);
+    await t.tap(find.text('Finish now'));
+    await settle(t);
+    expect(find.text('4 photos, 4 faces'), findsOneWidget);
+    expect(server.triedFaces, hasLength(4));
+  });
+
   testWidgets('an older server: measurements without groups', (t) async {
     server.knowsTrying = false;
     await open(t);

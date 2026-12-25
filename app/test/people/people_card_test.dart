@@ -300,6 +300,29 @@ void main() {
     expect(find.textContaining("couldn't be deleted"), findsOneWidget);
   });
 
+  testWidgets('finished: the model is freed, and not loaded again for '
+      'photos that cannot be read', (t) async {
+    seed(3);
+    server.assets[1]['preview'] = '';
+    final container = await open(t, settings: on);
+    expect(find.text('1 could not be read and was left out'), findsOneWidget);
+    expect(models.reader.closed, isTrue);
+    expect(models.loads, 1);
+
+    await t.runAsync(container.read(faceScanProvider.notifier).evaluate);
+    await settle(t);
+    expect(models.loads, 1);
+    expect(find.text('1 could not be read and was left out'), findsOneWidget);
+
+    // A new photo is worth it.
+    server.assets.add(FakeServer.assetJson('new')..['face_state'] = '');
+    await t.runAsync(container.read(faceScanProvider.notifier).evaluate);
+    await settle(t);
+    expect(models.loads, 2);
+    expect(server.faces.keys, ['a0', 'a2', 'new']);
+    expect(models.reader.reads, 3);
+  });
+
   testWidgets('held: both stop, give back their memory, and go on later', (
     t,
   ) async {
