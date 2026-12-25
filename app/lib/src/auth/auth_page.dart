@@ -1,7 +1,7 @@
 import 'package:material_ui/material_ui.dart';
-import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/server_url.dart';
+import 'entry_layout.dart';
 
 /// The shortest password the server accepts.
 const shortestPassword = 8;
@@ -25,11 +25,11 @@ String describeServerFailure(ServerCheckFailure failure) => switch (failure) {
     'Use https for servers outside your home network.',
 };
 
-/// The layout of the screens before the app opens: the logo, a title,
-/// some fields and one button.
+/// A screen before the app opens: a title, some fields and one button.
 class AuthPage extends StatefulWidget {
   const AuthPage({
     super.key,
+    this.step,
     required this.title,
     required this.intro,
     required this.fields,
@@ -38,6 +38,9 @@ class AuthPage extends StatefulWidget {
     this.other,
     this.prints = false,
   });
+
+  /// Such as "Step 1 of 2".
+  final String? step;
 
   final String title;
   final String intro;
@@ -65,6 +68,9 @@ class AuthPageState extends State<AuthPage> {
   bool _busy = false;
   String? _error;
 
+  /// Drops what was said, such as when going a step back.
+  void clearError() => setState(() => _error = null);
+
   Future<void> submit() async {
     if (_busy || !_form.currentState!.validate()) return;
     setState(() {
@@ -83,83 +89,63 @@ class AuthPageState extends State<AuthPage> {
   @override
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
-    return Scaffold(
-      body: SafeArea(
-        child: Center(
-          child: SingleChildScrollView(
-            padding: const EdgeInsets.all(24),
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 420),
-              child: Form(
-                key: _form,
-                child: AutofillGroup(
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Not where they would push the button out of view.
-                      if (widget.prints &&
-                          MediaQuery.sizeOf(context).height >= 720) ...[
-                        const Prints(),
-                        const SizedBox(height: 24),
-                      ],
-                      Align(
-                        alignment: AlignmentDirectional.centerStart,
-                        child: Image.asset(
-                          theme.brightness == Brightness.dark
-                              ? 'assets/logo/wordmark_dark.png'
-                              : 'assets/logo/wordmark.png',
-                          width: 130,
-                          height: 32,
-                          semanticLabel: 'Nenapu',
-                        ),
-                      ),
-                      const SizedBox(height: 12),
-                      Text(widget.title, style: theme.textTheme.headlineMedium),
-                      const SizedBox(height: 8),
-                      Text(
-                        widget.intro,
-                        style: theme.textTheme.bodyMedium?.copyWith(
-                          color: theme.colorScheme.onSurfaceVariant,
-                        ),
-                      ),
-                      const SizedBox(height: 32),
-                      for (final (index, field) in widget.fields.indexed) ...[
-                        if (index > 0) const SizedBox(height: 16),
-                        field,
-                      ],
-                      if (_error != null) ...[
-                        const SizedBox(height: 16),
-                        Semantics(
-                          liveRegion: true,
-                          child: Text(
-                            _error!,
-                            style: theme.textTheme.bodyMedium?.copyWith(
-                              color: theme.colorScheme.error,
-                            ),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 24),
-                      FilledButton(
-                        onPressed: _busy ? null : submit,
-                        child: _busy
-                            ? const SizedBox.square(
-                                dimension: 20,
-                                child: CircularProgressIndicator(
-                                  strokeWidth: 2,
-                                ),
-                              )
-                            : Text(widget.action),
-                      ),
-                      if (widget.other case final other?) ...[
-                        const SizedBox(height: 8),
-                        Center(child: other),
-                      ],
-                    ],
+    return EntryLayout(
+      prints: widget.prints,
+      child: Form(
+        key: _form,
+        child: AutofillGroup(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
+            children: [
+              if (widget.step case final step?) ...[
+                Text(
+                  step,
+                  style: theme.textTheme.labelLarge?.copyWith(
+                    color: theme.colorScheme.primary,
                   ),
                 ),
+                const SizedBox(height: 4),
+              ],
+              Text(widget.title, style: theme.textTheme.headlineMedium),
+              const SizedBox(height: 8),
+              Text(
+                widget.intro,
+                style: theme.textTheme.bodyMedium?.copyWith(
+                  color: theme.colorScheme.onSurfaceVariant,
+                ),
               ),
-            ),
+              const SizedBox(height: 32),
+              for (final (index, field) in widget.fields.indexed) ...[
+                if (index > 0) const SizedBox(height: 16),
+                field,
+              ],
+              if (_error != null) ...[
+                const SizedBox(height: 16),
+                Semantics(
+                  liveRegion: true,
+                  child: Text(
+                    _error!,
+                    style: theme.textTheme.bodyMedium?.copyWith(
+                      color: theme.colorScheme.error,
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(height: 24),
+              FilledButton(
+                onPressed: _busy ? null : submit,
+                child: _busy
+                    ? const SizedBox.square(
+                        dimension: 20,
+                        child: CircularProgressIndicator(strokeWidth: 2),
+                      )
+                    : Text(widget.action),
+              ),
+              if (widget.other case final other?) ...[
+                const SizedBox(height: 8),
+                Center(child: other),
+              ],
+            ],
           ),
         ),
       ),

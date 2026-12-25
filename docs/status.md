@@ -15,7 +15,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Binaries for linux/arm64, linux/amd64 and darwin/arm64 are built by the **Server** workflow when it is run by hand or for a `v*` tag (artifact `nenapu-binaries`).
 
 **App** (Flutter 3.50.4, `com.santosh.nenapu`, Android 10+, iOS 16+)
-- Setting up a new server, in the gallery and the phone app. Accounts in Settings for admins; own name and password for everyone.
+- Setting up a new server in two steps, in the gallery and the phone app, ending with what to do next. In wide windows, signing in and setting up have pictures beside the form. Accounts in Settings for admins; own name and password for everyone.
 - A temporary password has to be replaced before anything opens. Sessions are renewed when the app starts.
 - Sign-in by server address, with https-then-http fallback for home-network addresses.
 - Timeline, viewer (photos and videos), albums.
@@ -44,7 +44,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 423 Flutter tests and 105 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
+| App logic | 433 Flutter tests and 105 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 

@@ -17,6 +17,7 @@ import 'library/asset_tile.dart';
 import 'library/timeline_screen.dart';
 import 'search/search_screen.dart';
 import 'settings/settings_screen.dart';
+import 'setup/ready_screen.dart';
 import 'setup/setup_screen.dart';
 import 'viewer/viewer_screen.dart';
 
@@ -25,6 +26,7 @@ abstract final class Routes {
   static const signIn = '/sign-in';
   static const setup = '/setup';
   static const newPassword = '/new-password';
+  static const ready = '/ready';
   static const timeline = '/';
   static const albums = '/albums';
   static const favorites = '/favorites';
@@ -62,6 +64,11 @@ final routerProvider = Provider<GoRouter>((ref) {
           at == Routes.signIn || at == Routes.setup ? null : Routes.signIn,
         MustChoosePassword() =>
           at == Routes.newPassword ? null : Routes.newPassword,
+        // Setting up ends with what to do next.
+        SignedIn()
+            when at == Routes.setup &&
+                ref.read(authControllerProvider.notifier).justSetUp =>
+          Routes.ready,
         SignedIn() => outside.contains(at) ? Routes.timeline : null,
       };
     },
@@ -78,6 +85,10 @@ final routerProvider = Provider<GoRouter>((ref) {
           code: state.uri.queryParameters['code'] ?? '',
           serverAddress: state.uri.queryParameters['server'] ?? '',
         ),
+      ),
+      GoRoute(
+        path: Routes.ready,
+        builder: (context, state) => const ReadyScreen(),
       ),
       GoRoute(
         path: Routes.newPassword,

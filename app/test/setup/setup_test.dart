@@ -5,9 +5,13 @@ import 'package:nenapu/src/app.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/auth/session_store.dart';
 import 'package:nenapu/src/auth/sign_in_screen.dart';
+import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/router.dart';
 import 'package:nenapu/src/settings/account.dart';
+import 'package:nenapu/src/setup/ready_screen.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
+import '../backup/backup_fakes.dart';
 import '../fake_server.dart';
 
 /// Opens the app signed out. [gallery] is the address of the page when it
@@ -18,9 +22,11 @@ Future<ProviderContainer> _open(
   String gallery = '',
   String? at,
   SessionStore? session,
+  bool phone = false,
+  Size window = const Size(400, 900),
 }) async {
   t.view
-    ..physicalSize = const Size(400, 900)
+    ..physicalSize = window
     ..devicePixelRatio = 1;
   addTearDown(t.view.reset);
   final c = ProviderContainer(
@@ -28,6 +34,12 @@ Future<ProviderContainer> _open(
       sessionStoreProvider.overrideWithValue(session ?? MemorySessionStore()),
       httpClientFactoryProvider.overrideWithValue(server.client),
       pageServerProvider.overrideWithValue(gallery),
+      ...backupOverrides(
+        library: FakeLibrary(),
+        uploader: FakeUploader(),
+        store: MemoryBackupStore(),
+        supported: phone,
+      ),
     ],
   );
   addTearDown(c.dispose);
@@ -58,11 +70,15 @@ Future<void> _fillIn(
     ('Server address', server),
     ('Setup code', code),
     ('Server name', 'Family photos'),
+  ]) {
+    if (text != null) await t.enterText(_field(label), text);
+  }
+  await _press(t, 'Next');
+  for (final (label, text) in [
     ('Your name', 'Asha'),
     ('Email', 'asha@example.com'),
     ('Password', password),
   ]) {
-    if (text == null) continue;
     await t.enterText(_field(label), text);
   }
 }
@@ -70,6 +86,8 @@ Future<void> _fillIn(
 String _path(ProviderContainer c) => c.read(routerProvider).state.uri.path;
 
 void main() {
+  setUp(() => SharedPreferences.setMockInitialValues({}));
+
   const gallery = 'http://192.168.1.20:8090';
 
   group('setting up', () {
@@ -87,7 +105,11 @@ void main() {
       await _press(t, 'Create account');
 
       expect(c.read(authControllerProvider), isA<SignedIn>());
+      expect(find.text('Your server is ready'), findsOneWidget);
+      expect(find.text(gallery), findsOneWidget);
+      await _press(t, 'Open Nenapu');
       expect(find.byTooltip('Settings'), findsOneWidget);
+      expect(find.text('Set up backup'), findsNothing);
       expect(server.setUpWith, {
         'code': 'K7M4-QX2P',
         'server_name': 'Family photos',
@@ -100,7 +122,7 @@ void main() {
 
     testWidgets('the gallery of a new server opens on it', (t) async {
       await _open(t, FakeServer()..needsSetup = true, gallery: gallery);
-      expect(find.text('Set up Nenapu'), findsOneWidget);
+      expect(find.text('Set up your server'), findsOneWidget);
     });
 
     testWidgets('the link works where the page is already open', (t) async {
@@ -184,10 +206,86 @@ void main() {
         await _press(t, 'Create account');
         expect(find.text(message), findsOneWidget);
         // Nothing has to be typed again.
-        expect(find.text('asha@example.com'), findsOneWidget);
-        expect(find.text('Family photos'), findsOneWidget);
+        final aboutCode = status == 403 || status == 429;
+        expect(
+          find.text(aboutCode ? 'Family photos' : 'asha@example.com'),
+          findsOneWidget,
+        );
+        if (aboutCode) {
+          await _press(t, 'Next');
+          expect(find.text('asha@example.com'), findsOneWidget);
+          expect(find.text(message), findsNothing);
+        }
       });
     }
+
+    testWidgets('the phone app checks the server before going on', (t) async {
+      final server = FakeServer();
+      await _open(t, server, at: '/setup');
+      await t.enterText(_field('Server address'), 'photos.example.com');
+      await t.enterText(_field('Setup code'), 'K7M4-QX2P');
+      await t.enterText(_field('Server name'), 'Family photos');
+      await _press(t, 'Next');
+      expect(
+        find.text('This server is already set up. Sign in instead.'),
+        findsOneWidget,
+      );
+      server.reachable = false;
+      await _press(t, 'Next');
+      expect(find.textContaining("Can't reach that address"), findsOneWidget);
+      expect(find.text('Step 1 of 2'), findsOneWidget);
+    });
+
+    testWidgets('one can go a step back', (t) async {
+      await _open(
+        t,
+        FakeServer()..needsSetup = true,
+        gallery: gallery,
+        at: '/setup',
+      );
+      await _fillIn(t, code: 'K7M4-QX2P');
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(find.text('Step 1 of 2'), findsOneWidget);
+      expect(find.text('K7M4-QX2P'), findsOneWidget);
+      await _press(t, 'Next');
+      expect(find.text('Asha'), findsOneWidget);
+    });
+
+    testWidgets('on a phone it ends with backup', (t) async {
+      final c = await _open(t, FakeServer()..needsSetup = true, phone: true);
+      await t.tap(find.text('Set up a new server'));
+      await t.pumpAndSettle();
+      await _fillIn(t, server: 'photos.example.com', code: 'K7M4QX2P');
+      await _press(t, 'Create account');
+      expect(find.text('Back up this phone'), findsOneWidget);
+      await _press(t, 'Turn on backup');
+      expect(_path(c), Routes.backup);
+      await t.binding.handlePopRoute();
+      await t.pumpAndSettle();
+      expect(_path(c), Routes.timeline);
+    });
+
+    testWidgets('it leads to adding someone', (t) async {
+      final c = await _open(
+        t,
+        FakeServer()..needsSetup = true,
+        gallery: gallery,
+        at: '/setup',
+      );
+      await _fillIn(t, code: 'K7M4QX2P');
+      await _press(t, 'Create account');
+      await t.tap(find.text('Add someone'));
+      await t.pumpAndSettle();
+      expect(_path(c), Routes.accounts);
+    });
+
+    test('an address that phones cannot use', () {
+      expect(worksOnlyHere('http://localhost:8090'), isTrue);
+      expect(worksOnlyHere('http://127.0.0.1:8090'), isTrue);
+      expect(worksOnlyHere('http://192.168.1.20:8090'), isFalse);
+      expect(worksOnlyHere('https://photos.example.com'), isFalse);
+    });
 
     testWidgets('what is missing is said before asking the server', (t) async {
       final server = FakeServer()..needsSetup = true;
@@ -199,6 +297,29 @@ void main() {
       expect(server.requests, hasLength(asked));
     });
   });
+
+  for (final (window, wide) in const [
+    (Size(1440, 900), true),
+    (Size(900, 480), true),
+    (Size(899, 900), false),
+    (Size(1000, 400), false),
+    (Size(360, 640), false),
+  ]) {
+    testWidgets('sign-in and setup fit $window', (t) async {
+      await _open(t, FakeServer(), window: window);
+      expect(
+        find.text('Your photos, on your own server'),
+        wide ? findsOneWidget : findsNothing,
+      );
+      expect(find.bySemanticsLabel('Nenapu'), findsOneWidget);
+      await t.ensureVisible(find.text('Set up a new server'));
+      await t.pumpAndSettle();
+      await t.tap(find.text('Set up a new server'));
+      await t.pumpAndSettle();
+      expect(find.text('Step 1 of 2'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+  }
 
   group('a temporary password', () {
     Future<void> signIn(WidgetTester t) async {
