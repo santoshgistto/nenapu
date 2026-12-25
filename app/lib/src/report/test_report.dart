@@ -101,7 +101,7 @@ class TriedLevel {
 }
 
 class TestReport {
-  const TestReport({
+  TestReport({
     required this.made,
     required this.gallerySize,
     required this.load,
@@ -158,13 +158,34 @@ class TestReport {
   int count(PhotoResult result) =>
       photos.where((photo) => photo.result == result).length;
 
+  /// Times beyond any real work: the phone paused the app meanwhile,
+  /// because the screen went off or another app was opened.
+  late final Duration _pause = () {
+    final tenfold = median([for (final photo in read) photo.total]) * 10;
+    const least = Duration(seconds: 5);
+    return tenfold > least ? tenfold : least;
+  }();
+
+  /// The photos whose times can be trusted.
+  late final List<TestedPhoto> timed = [
+    for (final photo in read)
+      if (photo.total < _pause) photo,
+  ];
+
+  int get pauses => read.length - timed.length;
+
+  /// How long the photos took during which the app was paused.
+  Duration get paused => read
+      .where((photo) => photo.total >= _pause)
+      .fold(Duration.zero, (sum, photo) => sum + photo.total);
+
   /// The usual time for a photo.
-  Duration get usual => median([for (final photo in read) photo.total]);
+  Duration get usual => median([for (final photo in timed) photo.total]);
 
   /// The usual time at the start and at the end, to see whether the phone
   /// gets slower as it warms up. Null with too few photos to tell.
   (Duration, Duration)? get startAndEnd {
-    final all = [for (final photo in read) photo.total];
+    final all = [for (final photo in timed) photo.total];
     if (all.length < 40) return null;
     final part = all.length ~/ 5;
     return (
@@ -175,9 +196,9 @@ class TestReport {
 
   /// Every photo on the phone at this speed.
   Duration get wholeGallery {
-    if (read.isEmpty) return Duration.zero;
-    final sum = read.fold(Duration.zero, (sum, photo) => sum + photo.total);
-    return sum * (gallerySize / read.length);
+    if (timed.isEmpty) return Duration.zero;
+    final sum = timed.fold(Duration.zero, (sum, photo) => sum + photo.total);
+    return sum * (gallerySize / timed.length);
   }
 
   /// The reference portrait is read as it should be.
