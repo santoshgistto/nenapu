@@ -27,7 +27,7 @@ type question struct {
 func (s *store) questions(e *core.RequestEvent) error {
 	items := []question{}
 	err := s.read(e.App, e.Auth.Id, func(g *grouping.Groups) error {
-		all, err := list(e.App, e.Auth.Id, "")
+		all, err := list(e.App, g, e.Auth.Id, "")
 		if err != nil {
 			return err
 		}

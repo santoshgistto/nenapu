@@ -147,7 +147,7 @@ func (s *store) load(app core.App, owner string, a *account) error {
 			continue
 		}
 		faces = append(faces, grouping.Face{
-			ID: r.ID, Asset: r.Asset, Person: r.Person, Pixels: r.Pixels,
+			ID: r.ID, Asset: r.Asset, Person: r.Person, Pixels: r.Pixels, Score: r.Score,
 			Usable: grouping.Usable(r.Pixels, r.Score), Vector: v,
 		})
 	}

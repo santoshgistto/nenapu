@@ -171,7 +171,7 @@ func (s *store) storeFaces(e *core.RequestEvent) error {
 				return nil, err
 			}
 			added = append(added, grouping.Face{
-				ID: record.Id, Asset: photo.Id, Pixels: f.Pixels,
+				ID: record.Id, Asset: photo.Id, Pixels: f.Pixels, Score: f.Score,
 				Usable: grouping.Usable(f.Pixels, f.Score), Vector: f.vector,
 			})
 		}

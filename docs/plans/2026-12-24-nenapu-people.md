@@ -89,7 +89,7 @@ func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question
 
 | Route | Does |
 |---|---|
-| `GET people?hidden=1` | `{"items":[Person]}`, named first, then by photos. `photos` counts photos, not faces. Without a chosen cover: the largest usable face |
+| `GET people?hidden=1` | `{"items":[Person]}`, named first, then by photos. `photos` counts photos, not faces. Without a chosen cover: a clear, typical face (the largest usable one until #186) |
 | `GET people/{id}` | One Person |
 | `GET people/{id}/assets?page=` | `{"items":[asset records],"more":bool}`, 200 a page, newest first as in the timeline |
 | `PATCH people/{id}` | `name` (trimmed, up to 100), `hidden`, `cover` (a face of theirs) |
