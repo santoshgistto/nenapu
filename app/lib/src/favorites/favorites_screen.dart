@@ -73,7 +73,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
           assets.isEmpty
               ? const MessagePage(
                   message: Message(
-                    icon: Icons.favorite_border,
+                    art: Napi(NapiPose.favorite),
                     title: 'No favorites yet',
                     body: 'Tap the heart on a photo to keep it here.',
                   ),
@@ -104,7 +104,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
             ),
           ),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const NapiLoading(),
       },
     );
   }

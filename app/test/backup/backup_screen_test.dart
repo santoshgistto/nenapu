@@ -5,9 +5,11 @@ import 'package:nenapu/src/backup/backup_controller.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/library/timeline_controller.dart';
 import 'package:nenapu/src/router.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:nenapu_media/nenapu_media.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../find_napi.dart';
 import '../fake_server.dart';
 import '../signed_in.dart';
 import 'backup_fakes.dart';
@@ -263,6 +265,7 @@ void main() {
       expect(uploader.uploaded, ['a']);
       expect(find.text('1 of 1 backed up'), findsOneWidget);
       expect(find.text('Up to date'), findsOneWidget);
+      expect(find.byNapi(NapiPose.saved), findsOneWidget);
     });
 
     testWidgets('denied access explains and offers Settings', (t) async {

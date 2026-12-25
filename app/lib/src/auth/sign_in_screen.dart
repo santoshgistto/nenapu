@@ -119,7 +119,7 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
   @override
   Widget build(BuildContext context) => AuthPage(
     key: _page,
-    prints: true,
+    napiOnPhone: true,
     title: 'Sign in to Nenapu',
     intro: 'Use the account your server admin created for you.',
     fields: [

@@ -11,9 +11,11 @@ import 'package:nenapu/src/search/search_controller.dart';
 import 'package:nenapu/src/search/search_model_source.dart';
 import 'package:nenapu/src/search/search_screen.dart';
 import 'package:nenapu/src/viewer/viewer_screen.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:nenapu_ai/nenapu_ai.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../find_napi.dart';
 import '../backup/backup_fakes.dart';
 import '../backup/backup_screen_test.dart' show settle;
 import '../fake_server.dart';
@@ -171,6 +173,7 @@ void main() {
     await type(t, 'cat');
 
     expect(find.text('No matches.'), findsOneWidget);
+    expect(find.byNapi(NapiPose.search), findsOneWidget);
   });
 
   testWidgets('a server error offers a retry, which searches again', (t) async {

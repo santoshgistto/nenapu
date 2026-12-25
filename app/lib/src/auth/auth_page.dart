@@ -36,7 +36,7 @@ class AuthPage extends StatefulWidget {
     required this.action,
     required this.onSubmit,
     this.other,
-    this.prints = false,
+    this.napiOnPhone = false,
   });
 
   /// Such as "Step 1 of 2".
@@ -56,8 +56,8 @@ class AuthPage extends StatefulWidget {
   /// Another way on, under the button.
   final Widget? other;
 
-  /// Shows the three prints where there is room.
-  final bool prints;
+  /// Shows Napi on a phone too, where there is room.
+  final bool napiOnPhone;
 
   @override
   State<AuthPage> createState() => AuthPageState();
@@ -90,7 +90,7 @@ class AuthPageState extends State<AuthPage> {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     return EntryLayout(
-      prints: widget.prints,
+      napiOnPhone: widget.napiOnPhone,
       child: Form(
         key: _form,
         child: AutofillGroup(

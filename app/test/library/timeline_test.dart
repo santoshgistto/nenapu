@@ -14,6 +14,7 @@ import 'package:pocketbase/pocketbase.dart';
 
 import 'package:nenapu_ui/nenapu_ui.dart';
 
+import '../find_napi.dart';
 import '../fake_server.dart';
 
 Asset _asset(
@@ -297,7 +298,7 @@ void main() {
       final container = await _pumpApp(t, FakeServer());
 
       expect(find.text('No photos yet'), findsOneWidget);
-      expect(find.byType(Prints), findsOneWidget);
+      expect(find.byNapi(NapiPose.welcome), findsOneWidget);
       await t.tap(find.widgetWithText(FilledButton, 'Set up backup'));
       await t.pumpAndSettle();
       expect(container.read(routerProvider).state.uri.path, Routes.backup);

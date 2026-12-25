@@ -54,3 +54,7 @@ final darkColors =
       inverseSurface: const Color(0xFFE2EEEA),
       onInverseSurface: const Color(0xFF182E2B),
     );
+
+/// Around Napi in the dark theme, where its dark limbs would be lost. White
+/// like the edge of the prints.
+const napiOutline = Color(0xFFFFFFFF);

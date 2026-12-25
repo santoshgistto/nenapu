@@ -7,6 +7,7 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:pocketbase/pocketbase.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import 'find_napi.dart';
 import 'fake_server.dart';
 import 'signed_in.dart';
 
@@ -125,6 +126,7 @@ void main() {
     await pumpSignedInApp(t, _library(2));
     await _tap(t, _section);
     expect(find.text('No favorites yet'), findsOneWidget);
+    expect(find.byNapi(NapiPose.favorite), findsOneWidget);
     expect(
       find.text('Tap the heart on a photo to keep it here.'),
       findsOneWidget,

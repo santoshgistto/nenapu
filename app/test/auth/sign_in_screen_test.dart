@@ -6,6 +6,7 @@ import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/auth/session_store.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
+import '../find_napi.dart';
 import '../fake_server.dart';
 
 Future<ProviderContainer> _pump(WidgetTester t, FakeServer server) async {
@@ -40,22 +41,32 @@ Future<void> _submit(
 }
 
 void main() {
-  testWidgets('welcomes with the prints and the name', (t) async {
+  testWidgets('welcomes with Napi and the name', (t) async {
     addTearDown(t.view.reset);
     t.view
       ..physicalSize = const Size(400, 800)
       ..devicePixelRatio = 1;
     await _pump(t, FakeServer());
-    expect(find.byType(Prints), findsOneWidget);
+    expect(find.byNapi(NapiPose.welcome), findsOneWidget);
     final button = find.widgetWithText(FilledButton, 'Sign in');
     expect(button.hitTestable(), findsOneWidget);
 
     // A short screen keeps the button instead.
     t.view.physicalSize = const Size(360, 640);
     await t.pumpAndSettle();
-    expect(find.byType(Prints), findsNothing);
+    expect(find.byType(Napi), findsNothing);
     expect(button.hitTestable(), findsOneWidget);
     expect(find.bySemanticsLabel('Nenapu'), findsOneWidget);
+  });
+
+  testWidgets('on a computer Napi waves from the photos', (t) async {
+    addTearDown(t.view.reset);
+    t.view
+      ..physicalSize = const Size(1440, 900)
+      ..devicePixelRatio = 1;
+    await _pump(t, FakeServer());
+    expect(find.byType(Prints), findsOneWidget);
+    expect(find.byNapi(NapiPose.welcome), findsOneWidget);
   });
 
   for (final (brightness, asset) in [

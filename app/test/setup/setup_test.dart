@@ -9,8 +9,10 @@ import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/router.dart';
 import 'package:nenapu/src/settings/account.dart';
 import 'package:nenapu/src/setup/ready_screen.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
+import '../find_napi.dart';
 import '../backup/backup_fakes.dart';
 import '../fake_server.dart';
 
@@ -106,6 +108,7 @@ void main() {
 
       expect(c.read(authControllerProvider), isA<SignedIn>());
       expect(find.text('Your server is ready'), findsOneWidget);
+      expect(find.byNapi(NapiPose.saved), findsOneWidget);
       expect(find.text(gallery), findsOneWidget);
       await _press(t, 'Open Nenapu');
       expect(find.byTooltip('Settings'), findsOneWidget);

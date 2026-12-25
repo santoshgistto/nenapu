@@ -6,6 +6,7 @@ export 'src/album_card.dart';
 export 'src/confirm.dart';
 export 'src/frame.dart';
 export 'src/message.dart';
+export 'src/napi.dart';
 export 'src/notice.dart';
 export 'src/page_column.dart';
 export 'src/photo_grid.dart';
