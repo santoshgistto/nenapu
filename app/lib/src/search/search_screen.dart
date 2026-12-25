@@ -89,6 +89,7 @@ class SearchScreen extends ConsumerWidget {
           client == null
               ? const SizedBox.shrink()
               : GridView.builder(
+                  padding: photoPadding(context),
                   gridDelegate: photoGrid(context, small: small),
                   itemCount: assets.length,
                   itemBuilder: (context, index) => AssetTile(

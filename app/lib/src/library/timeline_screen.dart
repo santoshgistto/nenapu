@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show listEquals;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
@@ -10,6 +11,7 @@ import '../backup/backup_controller.dart';
 import '../favorites/favorite_button.dart';
 import '../router.dart';
 import '../tab_taps.dart';
+import 'asset.dart';
 import 'asset_tile.dart';
 import 'selection.dart';
 import 'tile_size.dart';
@@ -243,21 +245,35 @@ class _GridState extends ConsumerState<_Grid> {
   /// the top, where new photos should simply appear.
   ///
   /// Called just before the photos are laid out at [width].
-  void _keepPlace(double width, int columns, double gap) {
+  TimelineLayout _keepPlace(
+    double width,
+    int columns,
+    double gap, {
+    required double headingWidth,
+  }) {
+    // Each heading needs room above as little as one photo.
+    final shared =
+        FrameSize.of(context) != FrameSize.phone &&
+        width / columns >= headingWidth;
     final last = _layout;
-    if (last != null && last.isFor(_sections, width, columns)) return;
+    if (last != null && last.isFor(_sections, width, columns, shared: shared)) {
+      return last;
+    }
     final next = _layout = TimelineLayout(
       sections: _sections,
       width: width,
       columns: columns,
       gap: gap,
       headerHeight: _headerHeight,
+      shared: shared,
     );
     final scroll = PrimaryScrollController.maybeOf(context);
-    if (last == null || scroll == null || !scroll.hasClients) return;
+    if (last == null || scroll == null || !scroll.hasClients) return next;
     final position = scroll.position;
-    if (position.pixels <= 0) return;
-    position.correctPixels(last.samePlace(position.pixels, next));
+    if (position.pixels > 0) {
+      position.correctPixels(last.samePlace(position.pixels, next));
+    }
+    return next;
   }
 
   Future<void> _refresh() async {
@@ -289,36 +305,39 @@ class _GridState extends ConsumerState<_Grid> {
         },
         child: LayoutBuilder(
           builder: (context, constraints) {
-            _keepPlace(
-              constraints.maxWidth,
+            final margin = (photoPadding(context)?.horizontal ?? 0) / 2;
+            final layout = _keepPlace(
+              constraints.maxWidth - 2 * margin,
               grid.crossAxisCount,
               grid.mainAxisSpacing,
+              headingWidth: MediaQuery.textScalerOf(context).scale(110),
             );
             return CustomScrollView(
               primary: true,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
-                for (final section in _sections)
+                for (final block in layout.blocks)
                   SliverMainAxisGroup(
                     slivers: [
                       SliverPersistentHeader(
                         pinned: true,
-                        delegate: _DayHeader(
-                          widget.months
-                              ? monthLabel(section.day)
-                              : dayLabel(section.day),
-                          widget.months ? null : dayDetail(section.day),
-                        ),
+                        delegate: _DayHeader([
+                          for (final section in block.sections)
+                            _heading(section, block),
+                        ]),
                       ),
-                      SliverGrid.builder(
-                        gridDelegate: grid,
-                        itemCount: section.assets.length,
-                        itemBuilder: (context, index) => AssetTile(
-                          asset: section.assets[index],
-                          client: widget.client,
-                          source: source,
-                          selection: widget.selection,
-                        ),
+                      SliverPadding(
+                        padding: EdgeInsets.symmetric(horizontal: margin),
+                        sliver: block.isShared
+                            ? SliverToBoxAdapter(
+                                child: _sharedRow(block, source),
+                              )
+                            : SliverGrid.builder(
+                                gridDelegate: grid,
+                                itemCount: block.assets.length,
+                                itemBuilder: (context, index) =>
+                                    _tile(block.assets[index], source),
+                              ),
                       ),
                     ],
                   ),
@@ -336,13 +355,55 @@ class _GridState extends ConsumerState<_Grid> {
       ),
     );
   }
+
+  _Heading _heading(TimelineSection section, TimelineBlock block) {
+    final photos = section.assets.length;
+    // Beside others, no wider than its own photos.
+    final narrow = block.isShared && photos == 1;
+    return (
+      label: widget.months
+          ? monthLabel(section.day)
+          : narrow
+          ? shortDayLabel(section.day)
+          : dayLabel(section.day),
+      detail: widget.months || narrow ? null : dayDetail(section.day),
+      width: block.widthOf(section),
+    );
+  }
+
+  Widget _tile(Asset asset, AssetSource source) => AssetTile(
+    asset: asset,
+    client: widget.client,
+    source: source,
+    selection: widget.selection,
+  );
+
+  Widget _sharedRow(TimelineBlock block, AssetSource source) => Row(
+    spacing: block.gap + TimelineBlock.daySpace,
+    children: [
+      for (final section in block.sections)
+        Row(
+          spacing: block.gap,
+          children: [
+            for (final asset in section.assets)
+              SizedBox.square(
+                dimension: block.tile,
+                child: _tile(asset, source),
+              ),
+          ],
+        ),
+    ],
+  );
 }
 
-class _DayHeader extends SliverPersistentHeaderDelegate {
-  const _DayHeader(this.label, this.detail);
+/// What a heading says, and how far it is to the one beside it.
+typedef _Heading = ({String label, String? detail, double width});
 
-  final String label;
-  final String? detail;
+/// The headings of the days that share a row, or of one day.
+class _DayHeader extends SliverPersistentHeaderDelegate {
+  const _DayHeader(this.headings);
+
+  final List<_Heading> headings;
 
   @override
   double get minExtent => _headerHeight;
@@ -355,9 +416,26 @@ class _DayHeader extends SliverPersistentHeaderDelegate {
     BuildContext context,
     double shrinkOffset,
     bool overlapsContent,
-  ) => SizedBox.expand(child: SectionHeading(label, detail: detail));
+  ) => Row(
+    crossAxisAlignment: CrossAxisAlignment.stretch,
+    children: [
+      for (final (index, heading) in headings.indexed)
+        if (index < headings.length - 1)
+          SizedBox(
+            width: heading.width,
+            child: SectionHeading(
+              heading.label,
+              detail: heading.detail,
+              tight: true,
+            ),
+          )
+        else
+          Expanded(
+            child: SectionHeading(heading.label, detail: heading.detail),
+          ),
+    ],
+  );
 
   @override
-  bool shouldRebuild(_DayHeader oldDelegate) =>
-      oldDelegate.label != label || oldDelegate.detail != detail;
+  bool shouldRebuild(_DayHeader old) => !listEquals(old.headings, headings);
 }

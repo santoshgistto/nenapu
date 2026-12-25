@@ -57,6 +57,7 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
                     return false;
                   },
                   child: GridView.builder(
+                    padding: photoPadding(context),
                     gridDelegate: photoGrid(context, small: small),
                     itemCount: value.assets.length,
                     itemBuilder: (context, index) {

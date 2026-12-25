@@ -164,6 +164,22 @@ void main() {
     expect(find.text('Describe a photo'), findsOneWidget);
   });
 
+  testWidgets('without search the panel starts at the top', (t) async {
+    for (final width in [900.0, 1360.0]) {
+      await pump(t, width);
+      final list = find.byKey(const ValueKey('list'));
+      expect(t.getTopLeft(list).dy, greaterThan(60));
+      await pump(t, width, search: false);
+      expect(t.getTopLeft(list).dy, lessThan(20));
+      // The actions move to the bottom of the side bar.
+      final settings = t.getCenter(find.byTooltip('Settings'));
+      expect(settings.dy, greaterThan(740));
+      expect(settings.dx, lessThan(t.getTopLeft(list).dx));
+    }
+    await pump(t, 1360, search: false, height: 320, textScale: 2);
+    expect(t.takeException(), isNull);
+  });
+
   testWidgets('content sits on the panel', (t) async {
     await pump(t, 1360);
     final context = t.element(find.byKey(const ValueKey('list')));
