@@ -91,16 +91,26 @@ func TestCover(t *testing.T) {
 	big := at(0, 1)
 	big["pixels"] = 400
 	largest := s.seen(a, big)
+	// Larger, but hard to make out, or not what she usually looks like.
+	blurry, side := at(0, 1), at(0, 0.7)
+	blurry["pixels"], blurry["score"], side["pixels"] = 900, 0.81, 900
+	s.seen(a, blurry)
+	s.seen(a, side)
 	cover := func() any {
 		return s.must(a, "GET", "nenapu/people/"+amma, nil)["cover"].(map[string]any)["face"]
 	}
 	if cover() != s.faceIn(largest) {
-		t.Fatal("not the largest")
+		t.Fatal("not the largest clear one")
 	}
 	chosen := s.faceIn(photos[1])
 	s.must(a, "PATCH", "nenapu/people/"+amma, map[string]any{"cover": chosen})
 	if cover() != chosen {
 		t.Fatal("not the chosen one")
+	}
+	for _, p := range s.must(a, "GET", "nenapu/people", nil)["items"].([]any) {
+		if got := p.(map[string]any)["cover"].(map[string]any)["face"]; got != chosen {
+			t.Fatal("the list has another cover", got)
+		}
 	}
 	_, others := s.known(a, 1, "")
 	if code, _ := s.call(a, "PATCH", "nenapu/people/"+amma, map[string]any{"cover": s.faceIn(others[0])}); code != 404 {

@@ -54,6 +54,7 @@ type Face struct {
 	ID, Asset string
 	Person    string // empty while it waits
 	Pixels    int
+	Score     float64 // how sure the detector was
 	Usable    bool
 	Vector    []float32
 }
@@ -489,6 +490,43 @@ func meet(a, b map[string]bool) bool {
 		}
 	}
 	return false
+}
+
+// Cover returns the face that shows a person best, empty for nobody.
+//
+// The largest face is often blurred or seen from the side. Such a face is
+// found with a lower score, and is less like the person's other faces, so
+// both count. The weights were compared on 60 people from Santosh's
+// photos: the score alone took a side view, the likeness alone dark faces.
+func (g *Groups) Cover(person string) string {
+	faces := g.people[person]
+	var sum [Dim]float32
+	for _, f := range faces {
+		for i, v := range f.Vector {
+			sum[i] += v
+		}
+	}
+	var best *Face
+	var top float64
+	for _, f := range faces {
+		value := 4 * f.Score
+		if len(faces) > 1 {
+			// The average likeness to the others.
+			value += float64(vectors.Dot(f.Vector, sum[:])-1) / float64(len(faces)-1)
+		}
+		// Narrower than this it looks soft as a cover.
+		value -= 0.3 * max(0, 1-float64(f.Pixels)/120)
+		if !f.Usable {
+			value--
+		}
+		if best == nil || cmp.Or(cmp.Compare(value, top), cmp.Compare(f.Pixels, best.Pixels), cmp.Compare(best.ID, f.ID)) > 0 {
+			best, top = f, value
+		}
+	}
+	if best == nil {
+		return ""
+	}
+	return best.ID
 }
 
 func largest(faces []*Face, n int) []*Face {

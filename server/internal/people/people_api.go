@@ -4,7 +4,9 @@ import (
 	"database/sql"
 	"encoding/json"
 	"errors"
+	"maps"
 	"net/http"
+	"slices"
 	"strconv"
 	"strings"
 
@@ -44,7 +46,7 @@ type person struct {
 
 func (s *store) peopleRoutes(api *router.RouterGroup[*core.RequestEvent]) {
 	api.GET("/people", func(e *core.RequestEvent) error {
-		all, err := list(e.App, e.Auth.Id, "")
+		all, err := s.list(e.App, e.Auth.Id, "")
 		if err != nil {
 			return failed(e, err)
 		}
@@ -57,7 +59,7 @@ func (s *store) peopleRoutes(api *router.RouterGroup[*core.RequestEvent]) {
 		return e.JSON(http.StatusOK, map[string]any{"items": items})
 	})
 	api.GET("/people/{id}", func(e *core.RequestEvent) error {
-		return answerPerson(e, e.Request.PathValue("id"))
+		return s.answerPerson(e, e.Request.PathValue("id"))
 	})
 	api.GET("/people/{id}/assets", listAssets)
 	api.PATCH("/people/{id}", s.edit)
@@ -70,9 +72,17 @@ func (s *store) peopleRoutes(api *router.RouterGroup[*core.RequestEvent]) {
 // list returns the account's people who have photos: named ones first,
 // then by how many. With an id, only that person.
 //
-// The cover is the chosen one while it is theirs, else the largest clear
-// face.
-func list(app core.App, owner, id string) ([]*person, error) {
+// The cover is the chosen one while it is theirs, else the one that shows
+// them best.
+func (s *store) list(app core.App, owner, id string) (people []*person, err error) {
+	err = s.read(app, owner, func(g *grouping.Groups) error {
+		people, err = list(app, g, owner, id)
+		return err
+	})
+	return people, err
+}
+
+func list(app core.App, g *grouping.Groups, owner, id string) ([]*person, error) {
 	var rows []struct {
 		ID     string        `db:"id"`
 		Name   string        `db:"name"`
@@ -81,9 +91,10 @@ func list(app core.App, owner, id string) ([]*person, error) {
 		Face   string        `db:"face"`
 		Box    types.JSONRaw `db:"box"`
 		Asset  string        `db:"asset"`
+		Chosen bool          `db:"chosen"`
 	}
 	err := app.DB().NewQuery(`
-		SELECT p.id, p.name, p.hidden, c.photos, f.id AS face, f.box, f.asset
+		SELECT p.id, p.name, p.hidden, c.photos, f.id AS face, f.box, f.asset, f.id = p.cover AS chosen
 		FROM people p
 		INNER JOIN spaces s ON s.id = p.space AND s.owner = {:owner}
 		INNER JOIN (SELECT person, COUNT(DISTINCT asset) AS photos FROM faces
@@ -97,6 +108,30 @@ func list(app core.App, owner, id string) ([]*person, error) {
 	if err != nil {
 		return nil, err
 	}
+	best := map[int]string{}
+	for i, r := range rows {
+		if face := g.Cover(r.ID); !r.Chosen && face != "" {
+			best[i] = face
+		}
+	}
+	records, err := app.FindRecordsByIds("faces", slices.Collect(maps.Values(best)))
+	if err != nil {
+		return nil, err
+	}
+	faces := make(map[string]*core.Record, len(records))
+	for _, f := range records {
+		faces[f.Id] = f
+	}
+	for i, id := range best {
+		// Without it, for example deleted just now, the largest stays.
+		if f := faces[id]; f != nil {
+			rows[i].Face, rows[i].Asset = f.Id, f.GetString("asset")
+			if err := f.UnmarshalJSONField("box", &rows[i].Box); err != nil {
+				return nil, err
+			}
+		}
+	}
+
 	ids := make([]string, len(rows))
 	for i, r := range rows {
 		ids[i] = r.Asset
@@ -128,11 +163,11 @@ func assetsByID(app core.App, ids []string) (map[string]*core.Record, error) {
 	return byID, nil
 }
 
-func answerPerson(e *core.RequestEvent, id string) error {
+func (s *store) answerPerson(e *core.RequestEvent, id string) error {
 	if id == "" {
 		return failed(e, sql.ErrNoRows)
 	}
-	found, err := list(e.App, e.Auth.Id, id)
+	found, err := s.list(e.App, e.Auth.Id, id)
 	if err == nil && len(found) == 0 {
 		err = sql.ErrNoRows
 	}
@@ -247,7 +282,7 @@ func (s *store) edit(e *core.RequestEvent) error {
 	if err != nil {
 		return failed(e, err)
 	}
-	return answerPerson(e, id)
+	return s.answerPerson(e, id)
 }
 
 func (s *store) join(e *core.RequestEvent) error {
@@ -264,7 +299,7 @@ func (s *store) join(e *core.RequestEvent) error {
 	if err != nil {
 		return failed(e, err)
 	}
-	return answerPerson(e, into)
+	return s.answerPerson(e, into)
 }
 
 // joinPeople moves everything of from to into. The name of into stays,

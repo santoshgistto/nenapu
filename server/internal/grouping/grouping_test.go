@@ -375,3 +375,37 @@ func TestARefusedGroupIsNoQuestion(t *testing.T) {
 		t.Fatalf("asked although one of them is not her: %+v", q)
 	}
 }
+
+func TestCover(t *testing.T) {
+	for name, c := range map[string]struct {
+		odd  Face // beside three clear, typical faces
+		want bool
+	}{
+		"blurry and large": {Face{Pixels: 600, Score: 0.82, Vector: at(0, 1)}, false},
+		"from the side":    {Face{Pixels: 600, Score: 0.94, Vector: at(0, 0.6)}, false},
+		"tiny":             {Face{Pixels: 36, Score: 0.94, Vector: at(0, 1)}, false},
+		"clear and larger": {Face{Pixels: 300, Score: 0.94, Vector: at(0, 1)}, true},
+	} {
+		g := newTest()
+		for i := range 3 {
+			f := face(fmt.Sprint("a", i), fmt.Sprint(i), at(0, 1))
+			f.Person, f.Score = "amma", 0.92
+			g.Load([]Face{f})
+		}
+		c.odd.ID, c.odd.Asset, c.odd.Person, c.odd.Usable = "odd", "odd", "amma", true
+		g.Load([]Face{c.odd})
+		if got := g.Cover("amma"); (got == "odd") != c.want {
+			t.Errorf("%s: %q", name, got)
+		}
+	}
+
+	g := newTest()
+	if got := g.Cover("nobody"); got != "" {
+		t.Error(got)
+	}
+	// All they have, put there by hand.
+	g.Load([]Face{{ID: "one", Asset: "1", Person: "ravi", Pixels: 20, Score: 0.7, Vector: at(1, 1)}})
+	if got := g.Cover("ravi"); got != "one" {
+		t.Error(got)
+	}
+}
