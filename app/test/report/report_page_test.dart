@@ -117,6 +117,19 @@ void main() {
     expect(report.wholeGallery, const Duration(seconds: 700));
   });
 
+  test('time the phone paused the app is not counted as work', () {
+    final report = _report(
+      photos: [for (var i = 0; i < 50; i++) _photo(i % 25 == 3 ? 600000 : 400)],
+    );
+    expect(report.paused, const Duration(milliseconds: 1200200));
+    expect(report.usual, const Duration(milliseconds: 500));
+    expect(report.wholeGallery, const Duration(seconds: 500));
+    final page = reportPage(report, faces: false);
+    expect(page, contains('2 times, 20 min in all'));
+    expect(page, contains('<th>Slowest<td>500 ms'));
+    expect(reportPage(_report(), faces: false), isNot(contains('Paused')));
+  });
+
   test('nothing could be read: still a page', () {
     final page = reportPage(
       _report(

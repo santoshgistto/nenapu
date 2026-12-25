@@ -79,8 +79,8 @@ void _summary(StringBuffer page, TestReport report) {
 
   final read = report.read;
   Duration of(Duration Function(TestedPhoto photo) part) =>
-      median([for (final photo in read) part(photo)]);
-  final sorted = [for (final photo in read) photo.total]..sort();
+      median([for (final photo in report.timed) part(photo)]);
+  final sorted = [for (final photo in report.timed) photo.total]..sort();
   final count = report.count;
   final found = read.fold(0, (sum, photo) => sum + photo.faces);
   final usable = read.fold(0, (sum, photo) => sum + photo.usable);
@@ -126,6 +126,12 @@ void _summary(StringBuffer page, TestReport report) {
       ('At the start, at the end', '${duration(start)}, ${duration(end)}'),
     ('Loading the models', duration(report.load)),
     ('This test', duration(report.took)),
+    if (report.pauses > 0)
+      (
+        'Paused by the phone',
+        '${_several(report.pauses, 'time', 'times')}, '
+            '${duration(report.paused)} in all; not counted above',
+      ),
     ('All photos on the phone', 'about ${duration(report.wholeGallery)}'),
   ]);
   final first = report.readings.firstOrNull ?? const PhoneReading();

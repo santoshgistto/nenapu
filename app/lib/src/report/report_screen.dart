@@ -114,7 +114,11 @@ class _Body extends ConsumerWidget {
     const SizedBox(height: 12),
     LinearProgressIndicator(value: progress),
     const SizedBox(height: 12),
-    Text('Keep this page open. Leaving it ends the test.', style: quiet),
+    Text(
+      'Keep this page open and the screen on. Leaving the page ends the test; '
+      'another app pauses it.',
+      style: quiet,
+    ),
   ];
 
   Future<void> _share(
