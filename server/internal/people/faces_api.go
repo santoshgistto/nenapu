@@ -13,6 +13,7 @@ import (
 
 	"nenapu/server/internal/assets"
 	"nenapu/server/internal/grouping"
+	"nenapu/server/internal/trial"
 	"nenapu/server/internal/vectors"
 )
 
@@ -26,6 +27,7 @@ func (s *store) routes(se *core.ServeEvent) {
 
 func (s *store) faceRoutes(api *router.RouterGroup[*core.RequestEvent]) {
 	api.POST("/faces", s.storeFaces)
+	api.POST("/faces/try", s.tryFaces)
 	api.DELETE("/faces", func(e *core.RequestEvent) error {
 		if err := s.deleteAll(e.App, e.Auth.Id); err != nil {
 			return e.InternalServerError("Could not delete the face data.", err)
@@ -59,6 +61,41 @@ func (f *foundFace) check() error {
 	v, err := vectors.DecodeDim(f.Vector, grouping.Dim)
 	f.vector = v
 	return err
+}
+
+// tryFaces shows how the faces in some photos would be grouped at
+// different levels, for the test report of the phone app. It stores
+// nothing and leaves the account's own people alone.
+func (s *store) tryFaces(e *core.RequestEvent) error {
+	var form struct {
+		ModelID string `json:"model_id"`
+		Photos  [][]struct {
+			Pixels int     `json:"pixels"`
+			Score  float64 `json:"score"`
+			Vector string  `json:"vector"`
+		} `json:"photos"`
+	}
+	if err := e.BindBody(&form); err != nil {
+		return e.BadRequestError("The request must be JSON with model_id and photos.", err)
+	}
+	if form.ModelID != CurrentModel {
+		return e.BadRequestError("This server groups faces from "+CurrentModel+".", nil)
+	}
+	total := 0
+	photos := make([][]trial.Face, len(form.Photos))
+	for i, photo := range form.Photos {
+		if total += len(photo); total > maxTried {
+			return e.BadRequestError(fmt.Sprintf("At most %d faces can be tried at once.", maxTried), nil)
+		}
+		for _, f := range photo {
+			v, err := vectors.DecodeDim(f.Vector, grouping.Dim)
+			if err != nil {
+				return e.BadRequestError(err.Error(), nil)
+			}
+			photos[i] = append(photos[i], trial.Face{Pixels: f.Pixels, Score: f.Score, Vector: v})
+		}
+	}
+	return e.JSON(http.StatusOK, map[string]any{"levels": trial.Run(photos)})
 }
 
 // storeFaces takes in what a phone found in one photo, which can be
