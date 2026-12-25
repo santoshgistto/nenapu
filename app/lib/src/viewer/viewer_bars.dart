@@ -48,7 +48,7 @@ class ViewerTopBar extends StatelessWidget {
   final VoidCallback onBack;
   final Asset? asset;
 
-  /// Only where there is no room for them at the bottom.
+  /// In wide windows, and where there is no room for them at the bottom.
   final List<ViewerAction> actions;
 
   @override

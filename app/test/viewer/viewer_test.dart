@@ -157,7 +157,7 @@ void main() {
     await t.tap(find.byTooltip('Delete'));
     await t.pumpAndSettle();
     expect(
-      find.text('Delete from Nenapu? The copy on this phone is not affected.'),
+      find.text('Delete from Nenapu? Copies on your phone are not affected.'),
       findsOneWidget,
     );
 

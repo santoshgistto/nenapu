@@ -82,6 +82,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   /// Whether the date and the actions are shown around the photo.
   bool _bars = true;
 
+  /// Whether the details are beside the photo, in a wide window.
+  bool _details = false;
+
   /// Whether a photo is being fetched for the editor.
   bool _opening = false;
 
@@ -160,7 +163,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   Future<void> _delete(Asset asset) async {
     final confirmed = await askToConfirm(
       context,
-      message: 'Delete from Nenapu? The copy on this phone is not affected.',
+      message: ref.read(backupSupportedProvider)
+          ? 'Delete from Nenapu? The copy on this phone is not affected.'
+          : 'Delete from Nenapu? Copies on your phone are not affected.',
       confirm: 'Delete',
     );
     if (!confirmed || !mounted) return;
@@ -293,7 +298,22 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     });
   }
 
+  static bool _isWide(BuildContext context) =>
+      FrameSize.of(context) != FrameSize.phone;
+
+  void _escape() {
+    if (_details && _isWide(context)) {
+      setState(() => _details = false);
+    } else {
+      _close();
+    }
+  }
+
   void _showDetails(Asset asset) {
+    if (_isWide(context)) {
+      setState(() => _details = !_details);
+      return;
+    }
     showModalBottomSheet<void>(
       context: context,
       showDragHandle: true,
@@ -330,6 +350,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     final window = MediaQuery.sizeOf(context);
     // Two bars would leave little of the photo on a phone held sideways.
     final low = window.height < 500;
+    final wide = _isWide(context);
+    final actionsAtTop = low || wide;
     // A video is tapped to pause it, and somebody using a screen reader
     // could not find hidden buttons again.
     final bars =
@@ -383,7 +405,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       bindings: {
         const SingleActivator(LogicalKeyboardKey.arrowLeft): () => _turn(-1),
         const SingleActivator(LogicalKeyboardKey.arrowRight): () => _turn(1),
-        const SingleActivator(LogicalKeyboardKey.escape): _close,
+        const SingleActivator(LogicalKeyboardKey.escape): _escape,
       },
       child: Focus(
         autofocus: true,
@@ -392,64 +414,76 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
           // Over the photo, yet known to the screen, so that notices
           // appear above it instead of on the buttons.
           extendBody: true,
-          bottomNavigationBar: low || actions.isEmpty
+          bottomNavigationBar: actionsAtTop || actions.isEmpty
               ? null
               : surrounding(ViewerBottomBar(actions: actions)),
-          body: Stack(
-            fit: StackFit.expand,
+          body: Row(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              if (_missing)
-                const Center(
-                  child: Text(
-                    "This photo isn't available any more.",
-                    style: TextStyle(color: Colors.white),
-                  ),
-                )
-              else if (assets == null || client == null)
-                const Center(child: CircularProgressIndicator())
-              else ...[
-                _photos(assets, client),
-                if (window.width > 700) ...[
-                  if (_index > 0)
-                    Align(
-                      alignment: Alignment.centerLeft,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: surrounding(
-                          ViewerTurnButton(
-                            label: 'Previous',
-                            icon: Icons.chevron_left,
-                            onPressed: () => _turn(-1),
+              Expanded(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    if (_missing)
+                      const Center(
+                        child: Text(
+                          "This photo isn't available any more.",
+                          style: TextStyle(color: Colors.white),
+                        ),
+                      )
+                    else if (assets == null || client == null)
+                      const Center(child: CircularProgressIndicator())
+                    else ...[
+                      _photos(assets, client),
+                      if (wide) ...[
+                        if (_index > 0)
+                          Align(
+                            alignment: Alignment.centerLeft,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: surrounding(
+                                ViewerTurnButton(
+                                  label: 'Previous',
+                                  icon: Icons.chevron_left,
+                                  onPressed: () => _turn(-1),
+                                ),
+                              ),
+                            ),
                           ),
+                        if (_index < assets.length - 1)
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: Padding(
+                              padding: const EdgeInsets.all(16),
+                              child: surrounding(
+                                ViewerTurnButton(
+                                  label: 'Next',
+                                  icon: Icons.chevron_right,
+                                  onPressed: () => _turn(1),
+                                ),
+                              ),
+                            ),
+                          ),
+                      ],
+                    ],
+                    Align(
+                      alignment: Alignment.topCenter,
+                      child: surrounding(
+                        ViewerTopBar(
+                          onBack: _close,
+                          asset: current,
+                          actions: actionsAtTop ? actions : const [],
                         ),
                       ),
                     ),
-                  if (_index < assets.length - 1)
-                    Align(
-                      alignment: Alignment.centerRight,
-                      child: Padding(
-                        padding: const EdgeInsets.all(16),
-                        child: surrounding(
-                          ViewerTurnButton(
-                            label: 'Next',
-                            icon: Icons.chevron_right,
-                            onPressed: () => _turn(1),
-                          ),
-                        ),
-                      ),
-                    ),
-                ],
-              ],
-              Align(
-                alignment: Alignment.topCenter,
-                child: surrounding(
-                  ViewerTopBar(
-                    onBack: _close,
-                    asset: current,
-                    actions: low ? actions : const [],
-                  ),
+                  ],
                 ),
               ),
+              if (wide && _details && current != null)
+                _DetailsPanel(
+                  asset: current,
+                  onClose: () => setState(() => _details = false),
+                ),
             ],
           ),
         ),
@@ -642,6 +676,54 @@ class _VideoPageState extends ConsumerState<_VideoPage> {
       ],
     );
   }
+}
+
+/// The details beside the photo.
+class _DetailsPanel extends StatelessWidget {
+  const _DetailsPanel({required this.asset, required this.onClose});
+
+  final Asset asset;
+  final VoidCallback onClose;
+
+  @override
+  Widget build(BuildContext context) => Material(
+    key: const ValueKey('details panel'),
+    color: Theme.of(context).colorScheme.surface,
+    child: SizedBox(
+      width: 320,
+      child: SafeArea(
+        left: false,
+        child: Column(
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(16, 4, 4, 4),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Details',
+                      style: Theme.of(context).textTheme.titleLarge,
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close details',
+                    icon: const Icon(Icons.close),
+                    onPressed: onClose,
+                  ),
+                ],
+              ),
+            ),
+            Expanded(
+              child: Align(
+                alignment: Alignment.topCenter,
+                child: _Details(asset: asset),
+              ),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _Details extends StatelessWidget {
