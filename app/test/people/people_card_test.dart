@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/indexing/image_model_source.dart';
 import 'package:nenapu/src/indexing/index_controller.dart';
+import 'package:nenapu/src/indexing/scan_controller.dart';
 import 'package:nenapu/src/people/people.dart';
 import 'package:nenapu/src/people/people_card.dart';
 import 'package:nenapu/src/people/people_controller.dart';
@@ -297,6 +298,35 @@ void main() {
     await t.tap(find.text('Delete all'));
     await settle(t);
     expect(find.textContaining("couldn't be deleted"), findsOneWidget);
+  });
+
+  testWidgets('held: both stop, give back their memory, and go on later', (
+    t,
+  ) async {
+    seed(3);
+    models.reader.hold = Completer<void>();
+    final container = await open(t, settings: on);
+    expect(models.reader.reads, 1);
+
+    container.read(scansHeldProvider.notifier).set(true);
+    models.reader.hold!.complete();
+    await settle(t);
+    expect(models.reader.reads, 1);
+    expect(models.reader.closed, isTrue);
+
+    container.read(scansHeldProvider.notifier).set(false);
+    await settle(t);
+    expect(server.faces, hasLength(3));
+  });
+
+  testWidgets('the test report is offered once it is on', (t) async {
+    seed(1);
+    await open(t);
+    expect(find.text('Test report'), findsNothing);
+    await tapSwitch(t);
+    await t.tap(find.text('Turn on'));
+    await settle(t);
+    expect(find.text('Test report'), findsOneWidget);
   });
 
   testWidgets('waits while the search index is at work', (t) async {

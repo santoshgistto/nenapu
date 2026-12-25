@@ -18,7 +18,7 @@ class FakeFaceReader implements FaceReader {
   Completer<void>? hold;
 
   @override
-  Future<List<FoundFace>> read(Uint8List encoded) async {
+  Future<List<FoundFace>> read(Uint8List encoded, {FaceTimes? times}) async {
     reads++;
     await hold?.future;
     if (failures > 0) {

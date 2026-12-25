@@ -29,14 +29,26 @@ class FoundFace {
   final Float32List vector;
 }
 
+/// Where the time went while one photo was read.
+class FaceTimes {
+  /// Decoding the photo and making it ready for the models.
+  Duration prepare = Duration.zero;
+
+  /// Finding the faces.
+  Duration find = Duration.zero;
+
+  /// Cutting the faces out and reading them.
+  Duration read = Duration.zero;
+}
+
 /// Finds the faces in a photo.
 abstract class FaceReader {
   /// The faces in an encoded photo (JPEG, PNG, ...), clearest first;
   /// empty when there are none. Best given a copy with a long edge of
-  /// [readEdge].
+  /// [readEdge]. [times] is filled in when given.
   ///
   /// Throws [NotAPicture] when the bytes cannot be read.
-  Future<List<FoundFace>> read(Uint8List encoded);
+  Future<List<FoundFace>> read(Uint8List encoded, {FaceTimes? times});
 
   /// Frees the models.
   Future<void> close();
@@ -66,18 +78,23 @@ class OnnxFaceReader implements FaceReader {
   }
 
   @override
-  Future<List<FoundFace>> read(Uint8List encoded) async {
+  Future<List<FoundFace>> read(Uint8List encoded, {FaceTimes? times}) async {
+    final watch = Stopwatch()..start();
     // Decoding and cutting run off the main thread, so that scrolling
     // stays smooth.
     final photo = await compute(preparePhoto, encoded);
+    times?.prepare = watch.elapsed;
+    watch.reset();
     final outputs = await _run(_finder, 'input', photo.input, [
       1,
       3,
       photo.height,
       photo.width,
     ]);
+    times?.find = watch.elapsed;
+    watch.reset();
     final (spots, inputs) = await compute(_cut, (outputs, photo));
-    return [
+    final faces = [
       for (final (i, spot) in spots.indexed)
         FoundFace(
           box: spot.box,
@@ -93,6 +110,8 @@ class OnnxFaceReader implements FaceReader {
           ),
         ),
     ];
+    times?.read = watch.elapsed;
+    return faces;
   }
 
   @override

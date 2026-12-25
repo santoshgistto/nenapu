@@ -31,6 +31,17 @@ abstract class ScanSwitch extends AsyncNotifier<bool> {
   }
 }
 
+/// Set while something else needs the phone to itself. The scans finish
+/// the photo in hand, give their memory back, and wait.
+final scansHeldProvider = NotifierProvider<ScansHeld, bool>(ScansHeld.new);
+
+class ScansHeld extends Notifier<bool> {
+  @override
+  bool build() => false;
+
+  void set(bool held) => state = held;
+}
+
 enum IndexPhase {
   /// This device cannot index (a browser, a desktop).
   unsupported,
@@ -151,7 +162,8 @@ abstract class ScanController<Model extends Object>
   PhotoScan scan(ScanSetup setup, Model model);
 
   /// Asked before the heavy work starts.
-  bool get mayStart => true;
+  @mustCallSuper
+  bool get mayStart => !ref.read(scansHeldProvider);
 
   /// Whether this is loading its model or working through photos.
   final busy = ValueNotifier(false);
@@ -175,6 +187,10 @@ abstract class ScanController<Model extends Object>
       ..listen(enabledProvider, (_, next) {
         // Stop at once; the queued evaluation then settles the state.
         if (next.value == false) _scan?.stop();
+        evaluate();
+      })
+      ..listen(scansHeldProvider, (_, held) {
+        if (held) pause();
         evaluate();
       })
       ..listen(backupSettingsProvider, (_, _) => evaluate())
@@ -232,6 +248,12 @@ abstract class ScanController<Model extends Object>
       _release();
       _scan = null;
       state = state.copyWith(phase: IndexPhase.off);
+      return;
+    }
+
+    if (ref.read(scansHeldProvider)) {
+      _release();
+      _scan = null;
       return;
     }
 

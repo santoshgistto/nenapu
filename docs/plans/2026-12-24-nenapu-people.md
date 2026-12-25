@@ -151,7 +151,7 @@ class OnnxFaceReader implements FaceReader { static Future<OnnxFaceReader> load(
 ### Task 8: Whole check and documents
 - [x] `scripts/ai/e2e_people.py` against a real binary with the real models, on public domain photos: people found, a correction, a restart, deleting everything.
 - [x] Web gallery in Chrome with outside network blocked: People, a person, corrections.
-- [ ] One APK by hand. Santosh checks on his phone: the reference vector, time per photo, heat over 500 photos, the groups, one correction of each kind.
+- [ ] One APK by hand. Santosh checks on his phone: the reference vector, time per photo, heat over 500 photos, the groups, one correction of each kind. The app's test report (#175) measures the first four.
 - [x] Update `docs/design.md` (sections 4 to 8), `docs/status.md`, `README.md`, and the Project's copies.
 
 ## Order

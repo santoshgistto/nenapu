@@ -30,7 +30,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Photos by day, month or year. A year opens its months straight away, with a way back to the newest. Years needs the same newer server.
 - Search index (a switch in Settings, off by default): indexes photos on the phone with SigLIP 2 while the app is open.
 - Search by description (search bar at the top; not on web).
-- People ([design](plans/2026-12-24-nenapu-people-design.md)): "Group people" in Settings, off by default, looks for faces on the phone while the app is open, after the search index. The People section, on phones and in the web gallery, shows everybody who is in three photos or more; people can be named, joined, hidden and given a cover. Nenapu asks "Same person?" when it is not sure. A wrong match is corrected from the person's page, for several photos at once, or from the details of a photo. All face data can be deleted. On an older server the app hides all of it.
+- People ([design](plans/2026-12-24-nenapu-people-design.md)): "Group people" in Settings, off by default, looks for faces on the phone while the app is open, after the search index. The People section, on phones and in the web gallery, shows everybody who is in three photos or more; people can be named, joined, hidden and given a cover. Nenapu asks "Same person?" when it is not sure. A wrong match is corrected from the person's page, for several photos at once, or from the details of a photo. All face data can be deleted. On an older server the app hides all of it. **Test report**, below the switch, tests this on the phone: it reads up to 300 photos, measures speed, memory, battery and heat, checks the models against a known portrait, and shows how the faces would be grouped at four levels, as one web page to share, with faces or numbers only. Nothing of it is stored on the server.
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
 
 **AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding, and finding and reading faces with YuNet and SFace.
@@ -60,7 +60,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Indexing speed on a phone, and battery and heat while it runs.
 - Background backup actually being started by Android while the app is closed (issue #51).
 - The photo editor on a phone: the five tools, saving to the gallery, HEIC photos, and memory use with the largest photos.
-- Grouping people on a phone: whether the models load, how long a photo takes, battery and heat.
+- Grouping people on a phone: whether the models load, how long a photo takes, battery and heat. The app's test report shows all of it; waiting for the first one from Santosh's phone. The report's own readings from Android and the share sheet have not run on a phone either.
 - Placing faces on a Raspberry Pi (one among 100,000 took 26 ms on two x86 cores).
 - Anything on iOS.
 - The arm64 and macOS binaries with the web gallery inside (they build; nobody has run them).
