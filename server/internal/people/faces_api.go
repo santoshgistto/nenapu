@@ -20,6 +20,8 @@ func (s *store) routes(se *core.ServeEvent) {
 	api := se.Router.Group("/api/nenapu")
 	api.Bind(apis.RequireAuth("users"))
 	s.faceRoutes(api)
+	s.peopleRoutes(api)
+	s.questionRoutes(api)
 }
 
 func (s *store) faceRoutes(api *router.RouterGroup[*core.RequestEvent]) {
@@ -162,6 +164,9 @@ func ownAsset(app core.App, owner, id string) (*core.Record, error) {
 func failed(e *core.RequestEvent, err error) error {
 	if errors.Is(err, sql.ErrNoRows) {
 		return e.NotFoundError("", nil)
+	}
+	if errors.Is(err, errInvalid) {
+		return e.BadRequestError("", nil)
 	}
 	return e.InternalServerError("Something went wrong.", err)
 }
