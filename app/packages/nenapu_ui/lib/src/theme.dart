@@ -48,6 +48,19 @@ ThemeData nenapuTheme(Brightness brightness) {
     ),
     navigationBarTheme: NavigationBarThemeData(backgroundColor: background),
     dialogTheme: DialogThemeData(backgroundColor: colors.surface),
+    menuTheme: MenuThemeData(
+      style: MenuStyle(
+        backgroundColor: WidgetStatePropertyAll(colors.surfaceContainerHighest),
+        shape: WidgetStatePropertyAll(
+          RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(NenapuCorners.field),
+          ),
+        ),
+        padding: const WidgetStatePropertyAll(
+          EdgeInsets.symmetric(vertical: 8),
+        ),
+      ),
+    ),
     popupMenuTheme: PopupMenuThemeData(
       color: colors.surface,
       shape: RoundedRectangleBorder(

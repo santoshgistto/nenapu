@@ -23,7 +23,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Photo editor (Edit in the viewer, not on web): crop and rotate, light and colour, filters, draw, text. Saves a new full-size JPEG to Nenapu, and to the phone's gallery when the original is on the phone.
 - Backup of the phone gallery: SHA-256 check, preview creation, upload, retry with backoff, Wi-Fi only option, count of items waiting (shown on the Backup screen and on the backup button).
 - Background backup on Android through WorkManager.
-- Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; Settings and Backup are screens of their own.
+- Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; Settings and Backup are screens of their own on a phone; in wider windows the side bar stays, and Your account, Accounts, Backup and About (and Search, where it runs) are listed beside the chosen page.
 - Photos side by side by window width (3 on a phone, 6 or more on a desktop), or small ones with more side by side. Several photos can be ticked and added to an album, or taken out of one.
 - Viewer: date at the top and actions at the bottom, hidden or shown by a tap. Next and previous buttons on wide windows, arrow keys and Escape.
 - Favorites: a heart in the viewer, on tiles and for several photos at once, and a Favorites section. Needs a server with the `favorite` field; on an older one the app hides all of it.
@@ -44,7 +44,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 434 Flutter tests and 118 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
+| App logic | 442 Flutter tests and 118 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 

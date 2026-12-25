@@ -3,6 +3,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_media/nenapu_media.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
+import '../settings/settings_frame.dart';
 import 'backup_controller.dart';
 import 'backup_settings.dart';
 
@@ -33,8 +34,8 @@ class BackupScreen extends ConsumerWidget {
         settings.enabled &&
         status.phase != BackupPhase.unsupported;
 
-    return Scaffold(
-      appBar: AppBar(title: const Text('Backup')),
+    return SettingsFrame(
+      section: SettingsSection.backup,
       body: PageColumn(
         children: [
           switch (status.phase) {

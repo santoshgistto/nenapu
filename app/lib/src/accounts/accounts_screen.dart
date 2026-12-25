@@ -8,12 +8,36 @@ import '../auth/auth_page.dart';
 import '../backup/backup_screen.dart' show withThousands;
 import '../settings/account.dart';
 import '../settings/account_badge.dart';
+import '../settings/settings_frame.dart';
 import 'accounts_repository.dart';
 import 'copy_text.dart';
 import 'form_dialog.dart';
 import 'server_account.dart';
 
-enum _Action { makeAdmin, stopAdmin, resetPassword, turnOff, turnOn, remove }
+enum _Action {
+  resetPassword('Reset password', Icons.key_outlined),
+  makeAdmin('Make admin', Icons.add_moderator_outlined),
+  stopAdmin('Stop being admin', Icons.remove_moderator_outlined),
+  turnOn('Turn on', Icons.toggle_on_outlined),
+  turnOff('Turn off', Icons.toggle_off_outlined),
+  remove('Remove', Icons.delete_outline);
+
+  const _Action(this.label, this.icon);
+
+  final String label;
+  final IconData icon;
+
+  /// What can be done to [account].
+  static List<_Action> on(ServerAccount account) => [
+    resetPassword,
+    account.admin ? stopAdmin : makeAdmin,
+    if (account.disabled) ...[turnOn, remove] else turnOff,
+  ];
+
+  /// Null for the usual colour.
+  Color? color(BuildContext context) =>
+      this == remove ? Theme.of(context).colorScheme.error : null;
+}
 
 /// Who may use this server, for its admins.
 class AccountsScreen extends ConsumerStatefulWidget {
@@ -127,7 +151,10 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       constraints: const BoxConstraints(maxWidth: 640),
       builder: (_) => _ActionSheet(account: account),
     );
-    if (action == null || !mounted) return;
+    if (action != null && mounted) await _do(action, account);
+  }
+
+  Future<void> _do(_Action action, ServerAccount account) async {
     final name = account.label;
     switch (action) {
       case _Action.makeAdmin:
@@ -221,21 +248,20 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
       SignedIn(:final userId) => userId,
       _ => '',
     };
-    return Scaffold(
-      appBar: AppBar(
-        title: const Text('Accounts'),
-        actions: [
-          if (loaded?.hasValue ?? false)
-            Padding(
-              padding: const EdgeInsets.only(right: 12),
-              child: FilledButton.tonalIcon(
-                onPressed: _add,
-                icon: const Icon(Icons.person_add_outlined),
-                label: const Text('Add'),
-              ),
+    final wide = SettingsFrame.isWide(context);
+    return SettingsFrame(
+      section: SettingsSection.accounts,
+      actions: [
+        if (loaded?.hasValue ?? false)
+          Padding(
+            padding: const EdgeInsets.only(right: 12),
+            child: FilledButton.tonalIcon(
+              onPressed: _add,
+              icon: const Icon(Icons.person_add_outlined),
+              label: const Text('Add'),
             ),
-        ],
-      ),
+          ),
+      ],
       body: switch (loaded) {
         null => MessagePage(
           message: Message(
@@ -258,7 +284,12 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               _AccountTile(
                 account: account,
                 own: account.id == ownId,
-                onTap: account.id == ownId ? null : () => _choose(account),
+                wide: wide,
+                // On a phone all the actions are in a sheet.
+                onTap: wide || account.id == ownId
+                    ? null
+                    : () => _choose(account),
+                onAction: (action) => _do(action, account),
               ),
           ],
         ),
@@ -285,11 +316,17 @@ class _AccountTile extends StatelessWidget {
   const _AccountTile({
     required this.account,
     required this.own,
+    required this.wide,
     required this.onTap,
+    required this.onAction,
   });
 
   final ServerAccount account;
   final bool own;
+
+  /// Whether the actions are in a menu at the end of the row.
+  final bool wide;
+  final ValueChanged<_Action> onAction;
   final VoidCallback? onTap;
 
   @override
@@ -317,13 +354,58 @@ class _AccountTile extends StatelessWidget {
             ),
         ],
       ),
-      trailing: Text(
-        formatBytes(account.bytes),
-        style: theme.textTheme.bodyMedium?.copyWith(color: quiet),
+      trailing: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            formatBytes(account.bytes),
+            style: theme.textTheme.bodyMedium?.copyWith(color: quiet),
+          ),
+          if (wide) ...[
+            const SizedBox(width: 8),
+            // Nothing can be done to oneself here; the sizes still line up.
+            own
+                ? const Visibility.maintain(
+                    visible: false,
+                    child: IconButton(
+                      onPressed: null,
+                      icon: Icon(Icons.more_vert),
+                    ),
+                  )
+                : _ActionMenu(account: account, onAction: onAction),
+          ],
+        ],
       ),
       onTap: onTap,
     );
   }
+}
+
+class _ActionMenu extends StatelessWidget {
+  const _ActionMenu({required this.account, required this.onAction});
+
+  final ServerAccount account;
+  final ValueChanged<_Action> onAction;
+
+  @override
+  Widget build(BuildContext context) => MenuAnchor(
+    menuChildren: [
+      for (final action in _Action.on(account))
+        MenuItemButton(
+          leadingIcon: Icon(action.icon, color: action.color(context)),
+          onPressed: () => onAction(action),
+          child: Text(
+            action.label,
+            style: TextStyle(color: action.color(context)),
+          ),
+        ),
+    ],
+    builder: (context, menu, _) => IconButton(
+      tooltip: 'Actions for ${account.label}',
+      icon: const Icon(Icons.more_vert),
+      onPressed: () => menu.isOpen ? menu.close() : menu.open(),
+    ),
+  );
 }
 
 class _ActionSheet extends StatelessWidget {
@@ -332,59 +414,33 @@ class _ActionSheet extends StatelessWidget {
   final ServerAccount account;
 
   @override
-  Widget build(BuildContext context) {
-    final error = Theme.of(context).colorScheme.error;
-    Widget choice(
-      _Action action,
-      IconData icon,
-      String label, {
-      Color? color,
-    }) => ListTile(
-      leading: Icon(icon, color: color),
-      title: Text(label, style: TextStyle(color: color)),
-      onTap: () => Navigator.of(context).pop(action),
-    );
-    return SafeArea(
-      child: SingleChildScrollView(
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            Padding(
-              padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
-              child: Text(
-                account.email,
-                style: Theme.of(context).textTheme.titleMedium,
-              ),
+  Widget build(BuildContext context) => SafeArea(
+    child: SingleChildScrollView(
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 0, 16, 8),
+            child: Text(
+              account.email,
+              style: Theme.of(context).textTheme.titleMedium,
             ),
-            choice(_Action.resetPassword, Icons.key_outlined, 'Reset password'),
-            account.admin
-                ? choice(
-                    _Action.stopAdmin,
-                    Icons.remove_moderator_outlined,
-                    'Stop being admin',
-                  )
-                : choice(
-                    _Action.makeAdmin,
-                    Icons.add_moderator_outlined,
-                    'Make admin',
-                  ),
-            if (account.disabled) ...[
-              choice(_Action.turnOn, Icons.toggle_on_outlined, 'Turn on'),
-              choice(
-                _Action.remove,
-                Icons.delete_outline,
-                'Remove',
-                color: error,
+          ),
+          for (final action in _Action.on(account))
+            ListTile(
+              leading: Icon(action.icon, color: action.color(context)),
+              title: Text(
+                action.label,
+                style: TextStyle(color: action.color(context)),
               ),
-            ] else
-              choice(_Action.turnOff, Icons.toggle_off_outlined, 'Turn off'),
-            const SizedBox(height: 8),
-          ],
-        ),
+              onTap: () => Navigator.of(context).pop(action),
+            ),
+          const SizedBox(height: 8),
+        ],
       ),
-    );
-  }
+    ),
+  );
 }
 
 /// Shows a temporary password, the only time it can be seen.

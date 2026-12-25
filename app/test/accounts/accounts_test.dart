@@ -264,8 +264,17 @@ void main() {
       addTearDown(t.platformDispatcher.clearTextScaleFactorTestValue);
       await _open(t, _family(), window: window);
       expect(t.takeException(), isNull);
-      await t.scrollUntilVisible(find.text('Priya'), 120);
-      await _tap(t, find.text('Priya'));
+      await t.scrollUntilVisible(
+        find.text('Priya'),
+        120,
+        scrollable: find.byType(Scrollable).last,
+      );
+      await _tap(
+        t,
+        window.width > 700
+            ? find.byTooltip('Actions for Priya')
+            : find.text('Priya'),
+      );
       expect(t.takeException(), isNull);
       await _tap(t, find.text('Remove'));
       expect(t.takeException(), isNull);
