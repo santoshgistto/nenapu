@@ -333,3 +333,23 @@ func TestNobodyElsesPeople(t *testing.T) {
 		t.Fatal("changed somebody else's photo")
 	}
 }
+
+func TestTakenOutTogetherIsNotAskedAbout(t *testing.T) {
+	s := start(t)
+	a := testutil.CreateUser(t, s.app, "a@example.com")
+	amma, _ := s.known(a, 0, "Amma")
+	var sister []string
+	for range 3 {
+		sister = append(sister, s.seen(a, at(0, 0.8)).Id)
+	}
+	s.must(a, "POST", "nenapu/people/"+amma+"/not", map[string]any{"assets": sister})
+	if s.count("people") != 2 {
+		t.Fatalf("%d people, want Amma and her sister", s.count("people"))
+	}
+	if q := s.questions(a); len(q) != 0 {
+		t.Fatalf("asked what was just answered: %v", q)
+	}
+	if q := s.again().questions(a); len(q) != 0 {
+		t.Fatalf("asked again after a restart: %v", q)
+	}
+}

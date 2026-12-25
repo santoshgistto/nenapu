@@ -36,6 +36,9 @@ class FakePeople {
   /// When set, every change is answered with a server error.
   bool refuses = false;
 
+  /// Runs before the questions are answered, which can take its time.
+  Future<void> Function()? beforeQuestions;
+
   FakePerson add(String id, String name, List<String> assets) {
     final person = FakePerson(id, name, assets);
     people.add(person);
@@ -62,7 +65,15 @@ class FakePeople {
     };
   }
 
-  http.Response? handle(http.Request request) {
+  Future<http.Response?> handle(http.Request request) async {
+    if (request.url.path.endsWith('/people/questions') &&
+        request.method == 'GET') {
+      await beforeQuestions?.call();
+    }
+    return _handle(request);
+  }
+
+  http.Response? _handle(http.Request request) {
     final path = request.url.path;
     if (!path.startsWith('/api/nenapu/')) return null;
     final parts = path.substring('/api/nenapu/'.length).split('/');

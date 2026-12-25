@@ -161,6 +161,10 @@ abstract class ScanController<Model extends Object>
   Object? _scanKey;
   Future<void> _queue = Future.value();
 
+  /// Done when no photo is being worked on.
+  Future<void> get idle => _run ?? Future.value();
+  Future<void>? _run;
+
   @override
   IndexStatus build() {
     if (!ref.watch(indexSupportedProvider)) {
@@ -307,7 +311,7 @@ abstract class ScanController<Model extends Object>
     final scan = _scanFor(client, userId, store, model);
     state = state.copyWith(phase: IndexPhase.running);
     final before = state.indexed;
-    final result = await scan.run(
+    final run = scan.run(
       onProgress: (progress) {
         if (!ref.mounted) return;
         state = state.copyWith(
@@ -316,6 +320,14 @@ abstract class ScanController<Model extends Object>
         );
       },
     );
+    // However it ends; the error itself is for the caller below.
+    _run = run.then((_) {}, onError: (_) {});
+    final IndexProgress result;
+    try {
+      result = await run;
+    } finally {
+      _run = null;
+    }
     if (!ref.mounted) return;
     await _count(client, userId);
     if (!ref.mounted) return;

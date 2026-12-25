@@ -10,6 +10,7 @@ import '../indexing/pending_photos.dart';
 import '../indexing/scan_controller.dart';
 import 'face_model_source.dart';
 import 'face_scanner.dart';
+import 'people.dart';
 
 final faceModelSourceProvider = Provider<FaceModelSource>(
   (ref) => platform.createFaceModelSource(),
@@ -21,8 +22,22 @@ final peopleEnabledProvider = AsyncNotifierProvider<ScanSwitch, bool>(
 );
 
 class _PeopleEnabled extends ScanSwitch {
+  // For one account: another on the same phone is asked on its own.
   @override
-  String get key => 'people.enabled';
+  String get key => switch (ref.read(authControllerProvider)) {
+    SignedIn(:final userId) => 'people.enabled.$userId',
+    _ => 'people.enabled',
+  };
+
+  @override
+  Future<bool> build() {
+    ref.watch(
+      authControllerProvider.select(
+        (auth) => auth is SignedIn ? auth.userId : null,
+      ),
+    );
+    return super.build();
+  }
 }
 
 final faceScanProvider = NotifierProvider<FaceScanController, IndexStatus>(
@@ -97,12 +112,13 @@ class FaceScanController extends ScanController<FaceReader> {
     await ref.read(peopleEnabledProvider.notifier).set(false);
     // The photo in hand is finished, and not sent, before anything is
     // deleted.
-    await evaluate();
+    await idle;
     if (client == null) return false;
     try {
       await client.guard(
         () => client.pb.send<void>('/api/nenapu/faces', method: 'DELETE'),
       );
+      if (ref.mounted) ref.read(peopleChangesProvider.notifier).changed();
       return true;
     } on ClientException {
       return false;

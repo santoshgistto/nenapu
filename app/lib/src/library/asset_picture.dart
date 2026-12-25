@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:ui' as ui;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -205,7 +206,11 @@ class _AssetPictureState extends ConsumerState<AssetPicture> {
     );
     if (widget.crop case final crop?) {
       return _Cropped(
-        key: ValueKey(token),
+        // Another photo starts empty, rather than with the last one.
+        key: ValueKey((
+          token,
+          assetCacheKey(widget.client, widget.asset, widget.size),
+        )),
         image: image,
         face: crop,
         loading: loading,
@@ -272,8 +277,10 @@ class _CroppedState extends State<_Cropped> {
         _info = info;
       });
     },
-    onError: (_, _) =>
-        WidgetsBinding.instance.addPostFrameCallback((_) => widget.onError()),
+    // Later, because it can fail while this is being built.
+    onError: (_, _) => scheduleMicrotask(() {
+      if (mounted) widget.onError();
+    }),
   );
 
   void _resolve() {

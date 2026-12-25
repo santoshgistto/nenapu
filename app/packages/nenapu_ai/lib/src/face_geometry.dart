@@ -89,13 +89,14 @@ PreparedPhoto preparePhoto(Uint8List encoded) {
   try {
     decoded = img.decodeImage(encoded);
     if (decoded != null) decoded = img.bakeOrientation(decoded);
+    if (decoded != null &&
+        (decoded.format != img.Format.uint8 || decoded.numChannels != 3)) {
+      decoded = decoded.convert(format: img.Format.uint8, numChannels: 3);
+    }
   } on Object {
     decoded = null;
   }
   if (decoded == null) throw const NotAPicture();
-  if (decoded.format != img.Format.uint8 || decoded.numChannels != 3) {
-    decoded = decoded.convert(format: img.Format.uint8, numChannels: 3);
-  }
 
   final photo = _fitted(decoded, readEdge);
   final small = _fitted(photo, _findEdge);

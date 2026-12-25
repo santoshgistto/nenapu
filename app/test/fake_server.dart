@@ -75,13 +75,14 @@ class FakeServer {
   bool knowsPeople = true;
 
   /// The routes about people, when a test needs them (see FakePeople).
-  http.Response? Function(http.Request request)? peopleRoutes;
+  Future<http.Response?> Function(http.Request request)? peopleRoutes;
 
   /// What phones sent about faces, by asset id.
   final faces = <String, List<dynamic>>{};
 
   /// How often all face data was deleted, and whether that fails.
   int faceDeletions = 0;
+  void Function()? onFacesDeleted;
   bool refusesFaceDeletion = false;
 
   /// Whether this server is new enough to have favorites.
@@ -605,7 +606,7 @@ class FakeServer {
       return _json(200, record);
     }
     if (knowsPeople) {
-      if (peopleRoutes?.call(request) case final answer?) return answer;
+      if (await peopleRoutes?.call(request) case final answer?) return answer;
     }
     if (path == '/api/nenapu/faces' && knowsPeople) {
       if (request.method == 'DELETE') {
@@ -613,6 +614,7 @@ class FakeServer {
           return _json(500, {'status': 500, 'message': ''});
         }
         faceDeletions++;
+        onFacesDeleted?.call();
         faces.clear();
         for (final a in assets) {
           a['face_state'] = '';

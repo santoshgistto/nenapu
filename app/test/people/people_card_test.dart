@@ -8,6 +8,7 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/indexing/image_model_source.dart';
 import 'package:nenapu/src/indexing/index_controller.dart';
+import 'package:nenapu/src/people/people.dart';
 import 'package:nenapu/src/people/people_card.dart';
 import 'package:nenapu/src/people/people_controller.dart';
 import 'package:nenapu_ai/nenapu_ai.dart';
@@ -18,6 +19,7 @@ import '../backup/backup_screen_test.dart' show settle;
 import '../fake_server.dart';
 import '../indexing/indexing_fakes.dart';
 import '../signed_in.dart';
+import 'fake_people.dart';
 import 'people_fakes.dart';
 
 /// The search index's model, which can take its time to load.
@@ -52,7 +54,7 @@ void main() {
     searchModels = _SearchModels();
   });
 
-  const on = {'people.enabled': true};
+  const on = {'people.enabled.${FakeServer.userId}': true};
 
   Future<ProviderContainer> open(
     WidgetTester t, {
@@ -235,6 +237,56 @@ void main() {
     expect(server.faceDeletions, 1);
     expect(server.faces, isEmpty, reason: 'nothing came after it');
     expect(find.text('All face data was deleted.'), findsOneWidget);
+  });
+
+  testWidgets('after Delete all, nobody is shown any more', (t) async {
+    seed(1);
+    final people = FakePeople(server)..add('p1', 'Amma', ['a0']);
+    final container = await open(t, settings: on);
+    container.listen(peopleProvider, (_, _) {});
+    await settle(t);
+    expect(container.read(peopleProvider).value, hasLength(1));
+    server.onFacesDeleted = people.people.clear;
+    await tapSwitch(t);
+    await t.tap(find.text('Delete all'));
+    await settle(t);
+    expect(container.read(peopleProvider).value, isEmpty);
+  });
+
+  testWidgets('Delete all does not wait for the download', (t) async {
+    seed(1);
+    models.hold = Completer<void>();
+    await open(t, settings: on);
+    await tapSwitch(t);
+    await t.tap(find.text('Delete all'));
+    await settle(t);
+    expect(server.faceDeletions, 1);
+    models.hold!.complete();
+    await settle(t);
+    expect(server.faces, isEmpty);
+  });
+
+  testWidgets('one photo the model fails on does not stop the rest', (t) async {
+    seed(3);
+    models.reader.failures = 1;
+    await open(t, settings: on);
+    expect(server.faces.keys, ['a1', 'a2']);
+    expect(find.text('1 could not be read and was left out'), findsOneWidget);
+  });
+
+  testWidgets('a model that always fails says so', (t) async {
+    seed(15);
+    models.reader.failures = 100;
+    await open(t, settings: on);
+    expect(find.text('Try again'), findsOneWidget);
+    expect(server.faces, isEmpty);
+  });
+
+  testWidgets('on for one account is not on for another', (t) async {
+    seed(1);
+    await open(t, settings: {'people.enabled.somebodyelse': true});
+    expect(models.loads, 0);
+    expect(t.widget<Switch>(find.byType(Switch)).value, isFalse);
   });
 
   testWidgets('a deletion that fails says so', (t) async {

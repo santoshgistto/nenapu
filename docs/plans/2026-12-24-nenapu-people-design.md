@@ -135,6 +135,8 @@ Face pictures are cut by the app from the preview it already has access to; none
 - A person with no photos left is removed.
 - Hidden people are left out of the People page and of questions, but still collect their photos.
 - Deleting face data covers the account, not only this phone.
+- "Group people" is turned on for one account on one phone; somebody else who signs in there is asked on their own.
+- Taking a face out of a person also answers whether its new group is that person.
 - The newer YuNet file (May 2026), because it takes pictures of any size.
 
 ## 10. Left to the builder

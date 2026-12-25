@@ -45,7 +45,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 509 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
+| App logic | 517 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | People, end to end | `scripts/ai/e2e_people.py` against a real binary with the real models. Strictness: 479 faces from Santosh's family photos, children included, checked by him (`scripts/ai/try_faces.py`). Screens in Chrome with real faces, wide and phone-sized, outside network blocked |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
@@ -97,6 +97,7 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 - A photo that cannot be read for indexing is retried only after the app restarts.
 - Kannada search gave wrong results in small tests.
 - Faces in videos are not looked for, and photos sent by a phone without "Group people" wait until one with it is open.
+- The start of a new person can be missed when three photos match each other but a fourth, closer one does not match them; they wait until another photo helps.
 - One family's photos set how strict grouping is, at the strictest level tried.
 - No upload from the browser; no search on the web.
 - Uploads do not resume part-way; an interrupted file starts again.
