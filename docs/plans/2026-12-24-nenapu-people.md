@@ -100,7 +100,7 @@ func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question
 | `GET people/questions` | Up to 20: `{"face":{id,box,asset} or null,"person":Person,"other":Person or null}` |
 | `POST people/questions` | `{"face" or "other","person","same":bool}`; yes joins or moves, no is remembered |
 
-- [ ] Tests: every row, with a second account getting 404 on each; a No survives a join and a restart; joining somebody with themselves is 400; moving the last face removes the empty person; the cover falls back when its photo is deleted; a question whose person is gone answers 404 and is not offered again; no answer contains a vector.
+- [x] Tests: every row, with a second account getting 404 on each; a No survives a join and a restart; joining somebody with themselves is 400; moving the last face removes the empty person; the cover falls back when its photo is deleted; a question whose person is gone answers 404 and is not offered again; no answer contains a vector.
 
 ### Task 4: The package finds and reads faces
 **Files:** create `app/packages/nenapu_ai/lib/src/{face_geometry,face_models,face_reader}.dart` and tests, `scripts/ai/make_face_reference.py`; modify `model_catalog.dart`, `nenapu_ai.dart`.
