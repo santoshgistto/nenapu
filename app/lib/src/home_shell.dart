@@ -4,6 +4,7 @@ import 'package:material_ui/material_ui.dart';
 
 import 'home_frame.dart';
 import 'indexing/index_controller.dart';
+import 'people/people_controller.dart';
 import 'router.dart';
 import 'tab_taps.dart';
 
@@ -60,7 +61,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     final shell = widget.shell;
     // Keeps indexing going on every tab, without redrawing this frame
     // for each photo.
-    ref.listen(indexControllerProvider, (_, _) {});
+    ref
+      ..listen(indexControllerProvider, (_, _) {})
+      ..listen(faceScanProvider, (_, _) {});
 
     // Back leads to Photos first; only from there does it leave the app.
     return PopScope(

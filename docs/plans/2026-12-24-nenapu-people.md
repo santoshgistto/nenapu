@@ -121,19 +121,20 @@ class OnnxFaceReader implements FaceReader { static Future<OnnxFaceReader> load(
 - [ ] The models themselves are checked on the phone in Task 8 (likeness to the reference vector 0.98 or more).
 
 ### Task 5: The app scans for faces
-**Files:** create `app/lib/src/people/{face_scanner,people_controller,people_card}.dart` and `app/lib/src/indexing/pending_photos.dart`; modify `indexing/{indexer,index_source,index_controller,index_platform*}.dart`, `api/nenapu_client.dart`, `settings/{settings_screen,search_settings_screen}.dart`; tests beside the existing ones.
+**Files:** create `app/lib/src/people/{face_scanner,people_controller,people_card}.dart` and `app/lib/src/indexing/pending_photos.dart`; modify `indexing/{indexer,index_source,index_controller,index_platform*}.dart`, `home_shell.dart`; tests beside the existing ones.
 
 **Consumes:** Tasks 2 and 4. **Produces**
 - `PendingPhotos`: the paging loop now inside `Indexer.run`, moved out unchanged in behaviour and used by both; its filter is given to it. The existing indexer tests stay as they are and pass.
-- `IndexSource.jpegFor(Asset, {int longEdge = 448})`; 1440 uses the phone's rendition or the server's whole preview.
+- `DefaultIndexSource(longEdge: 448)`; 1440 uses the phone's rendition or the server's whole preview.
 - `FaceScanner.run()`; filter `owner = me && kind = "photo" && face_state != "done"`.
 - `peopleEnabledProvider` (key `people.enabled`, off), `faceScanProvider` with the same phases as `IndexPhase`. Scanning waits while the search index is preparing or running.
-- The "Group people" switch with the texts of design section 6; off offers Keep, Delete all and Cancel.
+- `ScanController`: what decides when photos may be gone through, moved out of `IndexController` and shared by both.
+- The "Group people" switch (`PeopleCard`; put into Settings in Task 6, together with the page that shows its results) with the texts of design section 6; off offers Keep, Delete all and Cancel.
 
-- [ ] Tests: a photo on the phone needs no download; without Wi-Fi, server-only photos wait; a photo with no faces is sent and not read again; an unreadable one is skipped and the run goes on; nothing is sent after the switch goes off, also for the photo in hand; Delete all stops the scan first, then deletes; the two never run together; an older server (404) turns the switch into "Update your server to use this"; not shown in a browser.
+- [x] Tests: a photo on the phone needs no download; without Wi-Fi, server-only photos wait; a photo with no faces is sent and not read again; an unreadable one is skipped and the run goes on; nothing is sent after the switch goes off, also for the photo in hand; Delete all stops the scan first, then deletes; the two never run together; an older server (404) turns the switch into "Update your server to use this"; not shown in a browser.
 
 ### Task 6: People and a person's page
-**Files:** create `app/lib/src/people/{person,people_repository,people_screen,person_screen,face_picture}.dart`; modify `router.dart` (`/people`, `/people/:id`), `home_shell.dart`, `home_frame.dart`; `nenapu_ui`: a round picture with name and count.
+**Files:** create `app/lib/src/people/{person,people_repository,people_screen,person_screen,face_picture}.dart`; modify `settings_screen.dart` and `search_settings_screen.dart` (the switch), `router.dart` (`/people`, `/people/:id`), `home_shell.dart`, `home_frame.dart`; `nenapu_ui`: a round picture with name and count.
 
 **Consumes:** Task 3's routes. **Produces:** `Person`, `PeopleRepository` (one method per route), `peopleOfferedProvider` (somebody exists, hidden included, or the switch is on), `FacePicture({required Asset asset, required Rect4 box, required double size})`.
 
