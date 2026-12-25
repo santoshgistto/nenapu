@@ -75,17 +75,3 @@ func portOf(raw string) string {
 	}
 	return u.Port()
 }
-
-// homeAddress returns the address other devices on the network reach
-// this machine at. Nothing is sent: asking for a route is enough.
-func homeAddress() string {
-	conn, err := net.Dial("udp4", "192.0.2.1:9")
-	if err != nil {
-		return ""
-	}
-	defer conn.Close()
-	if at, ok := conn.LocalAddr().(*net.UDPAddr); ok && !at.IP.IsLoopback() {
-		return at.IP.String()
-	}
-	return ""
-}
