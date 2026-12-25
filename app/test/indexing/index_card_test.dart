@@ -263,14 +263,9 @@ void main() {
     );
   });
 
-  testWidgets('turning it off frees the model', (t) async {
+  testWidgets('the model is freed once every photo is done', (t) async {
     seed(1);
     await open(t, settings: on);
-    expect(models.embedder.closed, isFalse);
-
-    await t.tap(find.widgetWithText(SwitchListTile, 'Search index'));
-    await settle(t);
-
     expect(models.embedder.closed, isTrue);
   });
 

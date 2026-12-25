@@ -8,9 +8,17 @@ class PhoneReading {
     this.system,
     this.chip,
     this.memoryTotal,
+    this.memoryFree,
     this.memoryUsed,
+    this.java,
+    this.native,
+    this.graphics,
+    this.code,
+    this.swapped,
     this.battery,
+    this.charge,
     this.charging,
+    this.saving,
     this.temperature,
     this.heat,
   });
@@ -20,9 +28,17 @@ class PhoneReading {
     system: map['system'] as String?,
     chip: map['chip'] as String?,
     memoryTotal: map['memoryTotal'] as int?,
+    memoryFree: map['memoryFree'] as int?,
     memoryUsed: map['memoryUsed'] as int?,
+    java: map['java'] as int?,
+    native: map['native'] as int?,
+    graphics: map['graphics'] as int?,
+    code: map['code'] as int?,
+    swapped: map['swapped'] as int?,
     battery: map['battery'] as int?,
+    charge: (map['charge'] as num?)?.toDouble(),
     charging: map['charging'] as bool?,
+    saving: map['saving'] as bool?,
     temperature: (map['temperature'] as num?)?.toDouble(),
     heat: map['heat'] as int?,
   );
@@ -32,13 +48,30 @@ class PhoneReading {
   final String? system;
   final String? chip;
 
-  /// Megabytes: of the phone, and what this app takes of it.
+  /// Megabytes: of the phone, what is still free, and what this app
+  /// takes.
   final int? memoryTotal;
+  final int? memoryFree;
   final int? memoryUsed;
 
-  /// Percent.
+  /// What the app's memory is for: Android's own code, the models and
+  /// Flutter, pictures on the screen, and the app's code. The rest is in
+  /// none of them.
+  final int? java;
+  final int? native;
+  final int? graphics;
+  final int? code;
+
+  /// Of the app, pushed out of memory by Android.
+  final int? swapped;
+
+  /// Percent, and milliampere-hours left.
   final int? battery;
+  final double? charge;
   final bool? charging;
+
+  /// Whether Battery Saver is on, which slows the phone down.
+  final bool? saving;
 
   /// Of the battery, in degrees Celsius.
   final double? temperature;
@@ -46,6 +79,25 @@ class PhoneReading {
   /// How far Android is slowing the phone down because of heat: 0 is not
   /// at all, 1 lightly, 2 moderately, 3 and more severely.
   final int? heat;
+}
+
+/// The phone at a point in the test.
+class Moment {
+  const Moment(
+    this.reading, {
+    this.step,
+    this.at = Duration.zero,
+    this.photos = 0,
+  });
+
+  final PhoneReading reading;
+
+  /// What had just been done, in words. Null while photos are read.
+  final String? step;
+
+  /// Since the first photo, and how many had been read.
+  final Duration at;
+  final int photos;
 }
 
 /// What the test report needs from the phone itself.

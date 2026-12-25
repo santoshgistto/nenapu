@@ -69,6 +69,7 @@ class IndexController extends ScanController<Embedder> {
   PhotoScan scan(ScanSetup setup, Embedder model) => Indexer(
     client: setup.client,
     ownerId: setup.ownerId,
+    givenUp: setup.givenUp,
     source: setup.source(DefaultIndexSource.indexEdge),
     embedder: model,
     prepare: ref.read(imagePrepareProvider),

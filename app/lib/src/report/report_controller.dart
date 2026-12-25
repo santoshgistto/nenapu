@@ -61,6 +61,13 @@ class ReportIdle extends ReportState {
   final String? problem;
 }
 
+/// Asks whether to go on although the phone is charging.
+class ReportCharging extends ReportState {
+  const ReportCharging({required this.long});
+
+  final bool long;
+}
+
 /// Waiting for the scans to pause, and loading the models.
 class ReportPreparing extends ReportState {
   const ReportPreparing();
@@ -71,6 +78,13 @@ class ReportRunning extends ReportState {
 
   final int done;
   final int total;
+}
+
+/// In the long test, reading the photos once more.
+class ReportRepeating extends ReportState {
+  const ReportRepeating(this.left);
+
+  final Duration left;
 }
 
 /// Finishing the last photo, or waiting for the server's groups.
@@ -100,9 +114,17 @@ class ReportController extends Notifier<ReportState> {
     return const ReportIdle();
   }
 
-  Future<void> start() async {
-    if (state is! ReportIdle) return;
+  /// Starts the test. While the phone is charging it asks first, unless
+  /// [charging] says that is fine: the battery cannot be measured then.
+  Future<void> start({bool long = false, bool charging = false}) async {
+    if (state is! ReportIdle && state is! ReportCharging) return;
     state = const ReportPreparing();
+    final opened = await ref.read(phoneProvider).read();
+    if (!ref.mounted) return;
+    if ((opened.charging ?? false) && !charging) {
+      state = ReportCharging(long: long);
+      return;
+    }
     final held = ref.read(scansHeldProvider.notifier);
     final phone = ref.read(phoneProvider);
     final index = ref.read(indexControllerProvider.notifier);
@@ -114,7 +136,7 @@ class ReportController extends Notifier<ReportState> {
       await index.evaluate();
       await faces.evaluate();
       if (!ref.mounted) return;
-      final next = await _make(phone);
+      final next = await _make(phone, opened, long: long);
       if (ref.mounted) state = next;
     } on Object catch (e) {
       // Shown as it is: on a phone there is no log to look at.
@@ -126,7 +148,11 @@ class ReportController extends Notifier<ReportState> {
     }
   }
 
-  Future<ReportState> _make(Phone phone) async {
+  Future<ReportState> _make(
+    Phone phone,
+    PhoneReading opened, {
+    required bool long,
+  }) async {
     final library = ref.read(localLibraryProvider);
     final models = ref.read(faceModelSourceProvider);
     final scan = ref.read(faceScanProvider);
@@ -144,6 +170,8 @@ class ReportController extends Notifier<ReportState> {
       library: library,
       load: models.load,
       phone: phone,
+      opened: opened,
+      atLeast: long ? longTest : null,
       portrait: ref.read(referencePortraitProvider),
       group: _group,
       cut: ref.read(facePicturesProvider),
@@ -155,6 +183,11 @@ class ReportController extends Notifier<ReportState> {
       onProgress: (done, total) {
         if (ref.mounted && state is! ReportGrouping) {
           state = ReportRunning(done, total);
+        }
+      },
+      onRepeating: (left) {
+        if (ref.mounted && state is! ReportGrouping) {
+          state = ReportRepeating(left);
         }
       },
       onGrouping: () {
@@ -170,7 +203,7 @@ class ReportController extends Notifier<ReportState> {
 
   /// Makes the report from the photos so far.
   void finish() {
-    if (state is! ReportRunning) return;
+    if (state is! ReportRunning && state is! ReportRepeating) return;
     _runner?.finish();
     state = const ReportGrouping();
   }

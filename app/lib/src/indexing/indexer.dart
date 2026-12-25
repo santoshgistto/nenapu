@@ -22,11 +22,13 @@ class Indexer implements PhotoScan {
     required this.embedder,
     this._prepare = imageInput,
     int pageSize = 200,
+    Set<String>? givenUp,
   }) : _photos = PendingPhotos(
          client: client,
          ownerId: ownerId,
          filter: 'index_state = "pending"',
          pageSize: pageSize,
+         givenUp: givenUp,
        );
 
   final NenapuClient client;

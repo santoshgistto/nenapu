@@ -24,29 +24,58 @@ TriedLevel _level(double join, List<List<int>> people) => TriedLevel(
   questions: const [(a: 0, b: 1, likeness: 0.5)],
 );
 
-TestReport _report({List<TestedPhoto>? photos, String? stoppedBy}) =>
-    TestReport(
-      made: DateTime(2026, 12, 25, 9, 5),
-      gallerySize: 1000,
-      load: const Duration(milliseconds: 800),
-      reference: 0.9931,
-      photos: photos ?? [for (var i = 0; i < 5; i++) _photo(400)],
-      pictures: [for (var i = 0; i < 5; i++) utf8.encode('face$i')],
-      readings: const [
-        PhoneReading(model: 'A <b>', battery: 80, temperature: 30, heat: 0),
-        PhoneReading(memoryUsed: 512, heat: 2),
-        PhoneReading(battery: 78, temperature: 36.5, heat: 0),
+TestReport _report({
+  List<TestedPhoto>? photos,
+  List<Moment>? moments,
+  String? stoppedBy,
+}) => TestReport(
+  made: DateTime(2026, 12, 25, 9, 5),
+  gallerySize: 1000,
+  load: const Duration(milliseconds: 800),
+  reference: 0.9931,
+  photos: photos ?? [for (var i = 0; i < 5; i++) _photo(400)],
+  pictures: [for (var i = 0; i < 5; i++) utf8.encode('face$i')],
+  moments:
+      moments ??
+      const [
+        Moment(
+          PhoneReading(
+            model: 'A <b>',
+            memoryUsed: 300,
+            native: 200,
+            battery: 80,
+            charge: 4000,
+            charging: false,
+            temperature: 30,
+            heat: 0,
+          ),
+          step: 'Before the test',
+        ),
+        Moment(
+          PhoneReading(battery: 80, charge: 3990, temperature: 30, heat: 0),
+        ),
+        Moment(
+          PhoneReading(memoryUsed: 1512, native: 900, heat: 2),
+          at: Duration(minutes: 1),
+          photos: 3,
+        ),
+        Moment(
+          PhoneReading(battery: 79, charge: 3940, temperature: 36.5, heat: 0),
+          at: Duration(minutes: 2),
+          photos: 5,
+        ),
+        Moment(PhoneReading(memoryUsed: 310), step: 'Models freed'),
       ],
-      took: const Duration(minutes: 3),
-      levels: [
-        for (final join in [0.5, 0.55, 0.6, 0.65])
-          _level(join, [
-            [0, 1],
-            [2, 3],
-          ]),
-      ],
-      stoppedBy: stoppedBy,
-    );
+  took: const Duration(minutes: 3),
+  levels: [
+    for (final join in [0.5, 0.55, 0.6, 0.65])
+      _level(join, [
+        [0, 1],
+        [2, 3],
+      ]),
+  ],
+  stoppedBy: stoppedBy,
+);
 
 void main() {
   test('times are easy to read', () {
@@ -73,7 +102,7 @@ void main() {
     expect(page, contains('<div id="l0.65" hidden>'));
     expect(page, isNot(contains('http')));
     expect(page, contains('500 ms'));
-    expect(page, contains('30.0 °C to 36.5 °C'));
+    expect(page, contains('30.0 °C before, 36.5 °C at most'));
     expect(page, contains('Moderately'));
     expect(page, contains('A &lt;b&gt;'));
   });
@@ -128,6 +157,47 @@ void main() {
     expect(page, contains('2 times, 20 min in all'));
     expect(page, contains('<th>Slowest<td>500 ms'));
     expect(reportPage(_report(), faces: false), isNot(contains('Paused')));
+  });
+
+  test('battery: what the photos took, in percent too', () {
+    final report = _report();
+    final use = report.battery!;
+    expect(use.used, 50);
+    // 3990 mAh are 80%, so a full battery is 4987.5.
+    expect(use.percent, closeTo(1.0, 0.01));
+    expect(use.percentFor(1000), closeTo(200, 1));
+    expect(
+      batteryUse(report),
+      '50 mAh, 1.0% of the battery, for 5 photos in 2 min, screen included',
+    );
+  });
+
+  test('battery: charging, or nothing counted, is said', () {
+    const plugged = PhoneReading(battery: 100, charge: 4000, charging: true);
+    final report = _report(
+      moments: const [Moment(plugged), Moment(plugged, photos: 5)],
+    );
+    expect(report.battery, isNull);
+    expect(batteryUse(report), contains('charging'));
+    expect(
+      batteryUse(_report(moments: const [Moment(PhoneReading())])),
+      'too little to measure',
+    );
+  });
+
+  test('memory step by step, and its highest', () {
+    final page = reportPage(_report(), faces: false);
+    expect(page, contains('<td>Before the test<td>300<td>200'));
+    expect(page, contains('<td>Most, photo 3<td>1,512<td>900'));
+    expect(page, contains('<td>Models freed<td>310'));
+    // This phone said nothing about it.
+    expect(page, isNot(contains('<th>Graphics')));
+  });
+
+  test('a phone that tells nothing: no empty tables', () {
+    final page = reportPage(_report(moments: const []), faces: false);
+    expect(page, isNot(contains('Memory of the app')));
+    expect(page, isNot(contains('Over time')));
   });
 
   test('nothing could be read: still a page', () {

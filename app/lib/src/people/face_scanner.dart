@@ -16,10 +16,12 @@ class FaceScanner implements PhotoScan {
     required String ownerId,
     required this.source,
     required this.reader,
+    Set<String>? givenUp,
   }) : _photos = PendingPhotos(
          client: client,
          ownerId: ownerId,
          filter: '$photos && face_state != "done"',
+         givenUp: givenUp,
        );
 
   /// Which assets are looked at, and which of them have been, in

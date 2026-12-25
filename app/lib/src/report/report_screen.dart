@@ -49,14 +49,15 @@ class _Body extends ConsumerWidget {
           Text(
             'Looks for faces in up to $testedPhotos of the photos on this '
             'phone, and shows how fast that is, what goes wrong, and how the '
-            'faces would be grouped.',
+            'faces would be grouped. It also measures memory, battery and '
+            'heat.',
             style: theme.textTheme.bodyLarge,
           ),
           gap,
           Text(
-            'It takes a few minutes. The photos stay on the phone, and '
-            'nothing is stored on your server. For a fair result, unplug '
-            'the phone.',
+            'Unplug the phone first, or the battery cannot be measured. The '
+            'photos stay on the phone, and nothing is stored on your '
+            'server.',
             style: quiet,
           ),
           if (problem != null) ...[
@@ -65,8 +66,36 @@ class _Body extends ConsumerWidget {
           ],
           gap,
           FilledButton(
-            onPressed: controller.start,
+            onPressed: () => controller.start(),
             child: const Text('Start test'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () => controller.start(long: true),
+            child: Text('Start ${longTest.inMinutes}-minute test'),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            'The first takes a few minutes. The longer one reads the photos '
+            'again and again, which tells more about battery and heat.',
+            style: quiet,
+          ),
+        ],
+        ReportCharging(:final long) => [
+          Text('The phone is charging', style: theme.textTheme.titleMedium),
+          const SizedBox(height: 8),
+          const Text(
+            'Unplug it to measure the battery. Charging also warms the phone.',
+          ),
+          gap,
+          FilledButton(
+            onPressed: () => controller.start(long: long),
+            child: const Text('Unplugged, start'),
+          ),
+          const SizedBox(height: 8),
+          OutlinedButton(
+            onPressed: () => controller.start(long: long, charging: true),
+            child: const Text('Start without the battery'),
           ),
         ],
         ReportPreparing() => _working('Getting ready…', null, quiet),
@@ -82,6 +111,20 @@ class _Body extends ConsumerWidget {
               onPressed: controller.finish,
               child: const Text('Finish now'),
             ),
+        ],
+        ReportRepeating(:final left) => [
+          ..._working(
+            'Battery and heat: '
+            '${left.inMinutes == 0 ? 'less than a minute' : '${left.inMinutes + 1} minutes'} '
+            'left',
+            1 - left.inMilliseconds / longTest.inMilliseconds,
+            quiet,
+          ),
+          gap,
+          OutlinedButton(
+            onPressed: controller.finish,
+            child: const Text('Finish now'),
+          ),
         ],
         ReportGrouping() => _working('Grouping the faces…', null, quiet),
         ReportReady(:final report) => [
@@ -158,6 +201,9 @@ class _Result extends StatelessWidget {
           '${withThousands(report.photos.length)} photos, ${facesIn(faces)}',
           'All ${withThousands(report.gallerySize)} photos on this phone: '
               'about ${duration(report.wholeGallery)}',
+          if (report.highest((r) => r.memoryUsed) case final top?)
+            'Memory: $top MB at most',
+          'Battery: ${batteryUse(report)}',
           if (people != null)
             people == 1 ? '1 person' : '$people people'
           else

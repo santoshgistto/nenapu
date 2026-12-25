@@ -40,7 +40,8 @@ class PendingPhotos {
     required this.ownerId,
     required this.filter,
     this.pageSize = 200,
-  });
+    Set<String>? givenUp,
+  }) : _skipped = givenUp ?? {};
 
   final NenapuClient client;
   final String ownerId;
@@ -51,7 +52,7 @@ class PendingPhotos {
 
   /// Assets that could not be read. They keep matching on the server, and
   /// are not tried again until the app is restarted.
-  final _skipped = <String>{};
+  final Set<String> _skipped;
   bool _stopped = false;
 
   /// Whether the current run has been told to end.

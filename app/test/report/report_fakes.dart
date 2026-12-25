@@ -11,6 +11,7 @@ import '../backup/backup_fakes.dart';
 class FakePhone implements Phone {
   bool awake = false;
   int readings = 0;
+  bool charging = false;
 
   @override
   Future<PhoneReading> read() async => PhoneReading(
@@ -19,7 +20,8 @@ class FakePhone implements Phone {
     memoryUsed: 300 + readings,
     memoryTotal: 8000,
     battery: 80,
-    charging: false,
+    charge: 4000.0 - readings,
+    charging: charging,
     temperature: 30.0 + readings++,
     heat: 0,
   );
