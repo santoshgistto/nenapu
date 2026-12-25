@@ -98,3 +98,19 @@ func TestDot(t *testing.T) {
 		t.Fatalf("different = %v", got)
 	}
 }
+
+func TestDecodeDim(t *testing.T) {
+	in := make([]float32, 128)
+	in[3] = 2
+	encoded := vectors.Encode(in)
+	if len(encoded) != 684 {
+		t.Fatalf("encoded length = %d, want 684", len(encoded))
+	}
+	v, err := vectors.DecodeDim(encoded, 128)
+	if err != nil || v[3] != 1 {
+		t.Fatalf("got %v, %v; want length 1", v, err)
+	}
+	if _, err := vectors.DecodeDim(vectors.Encode(unit(0)), 128); err == nil || !strings.Contains(err.Error(), "128") {
+		t.Fatalf("a longer vector gave %v", err)
+	}
+}
