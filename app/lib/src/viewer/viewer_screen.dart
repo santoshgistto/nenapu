@@ -21,6 +21,8 @@ import '../library/asset_repository.dart';
 import '../library/asset_tile.dart';
 import '../library/timeline.dart';
 import '../library/timeline_controller.dart';
+import '../people/people.dart';
+import '../people/photo_people.dart';
 import '../router.dart';
 import 'viewer_bars.dart';
 import 'viewer_picture.dart';
@@ -181,6 +183,9 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
       timeline.remove(asset.id);
     }
     ref.read(favoriteMarksProvider.notifier).forget(asset.id);
+    if (ref.read(peopleOfferedProvider)) {
+      ref.read(peopleChangesProvider.notifier).changed();
+    }
     if (mounted) _close(deleted: true);
   }
 
@@ -738,7 +743,9 @@ class _Details extends StatelessWidget {
       child: SingleChildScrollView(
         child: Column(
           mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
           children: [
+            PhotoPeople(asset: asset),
             ListTile(
               leading: const Icon(Icons.calendar_today_outlined),
               title: const Text('Date'),

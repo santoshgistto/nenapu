@@ -149,6 +149,27 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     }
   }
 
+  /// Takes them out of the chosen photos, on screen at once.
+  Future<void> _notHere() async {
+    final before = _assets ?? const <Asset>[];
+    final wrong = _selection.idsIn(before).toSet();
+    _selection.clear();
+    setState(
+      () => _assets = [
+        for (final asset in before)
+          if (!wrong.contains(asset.id)) asset,
+      ],
+    );
+    try {
+      await _repo.notIn(widget.personId, [...wrong]);
+      ref.read(peopleChangesProvider.notifier).changed();
+    } on Object {
+      if (!mounted) return;
+      setState(() => _assets = before);
+      showNotice(context, "Couldn't save that. Try again.");
+    }
+  }
+
   Future<void> _changeCover(Person person) async {
     final asset = await Navigator.of(context).push<Asset>(
       MaterialPageRoute(
@@ -193,6 +214,11 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
                 AddToAlbumButton(
                   selection: _selection,
                   assets: assets ?? const [],
+                ),
+                IconButton(
+                  tooltip: 'Not ${person?.called ?? 'this person'}',
+                  icon: const Icon(Icons.person_remove_outlined),
+                  onPressed: _notHere,
                 ),
               ],
             )
@@ -260,7 +286,6 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
                   assets: assets,
                 ),
                 selection: _selection,
-                onDeleted: ref.read(peopleChangesProvider.notifier).changed,
               ),
             ),
     );

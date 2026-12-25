@@ -180,7 +180,7 @@ class FakePeople {
           ],
         });
       case ('PUT', ['faces', final face, 'person']):
-        final asset = face.split('-').first;
+        final asset = strangers[face] ?? face.split('-').first;
         for (final p in people) {
           if (face == '$asset-${p.id}') p.assets.remove(asset);
         }
