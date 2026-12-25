@@ -85,7 +85,7 @@ class _PhotoPickerState extends ConsumerState<PhotoPicker> {
         AsyncError() => const MessagePage(
           message: Message(title: "Couldn't load your photos."),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const NapiLoading(),
       },
     );
   }

@@ -8,6 +8,7 @@ import 'package:nenapu/src/library/asset_picture.dart';
 import 'package:nenapu/src/library/timeline_controller.dart';
 import 'package:nenapu/src/router.dart';
 import 'package:nenapu/src/viewer/viewer_screen.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import 'editing/pictures.dart';
 import 'fake_server.dart';
@@ -366,6 +367,7 @@ void main() {
 
       expect(find.widgetWithText(AppBar, 'Trip'), findsOneWidget);
       expect(find.byType(CircularProgressIndicator), findsNothing);
+      expect(find.byType(NapiLoading), findsNothing);
       expect(find.bySemanticsLabel('Loading photos'), findsOneWidget);
       // Both questions are asked at once.
       expect(server.requests.where(aboutThisAlbum), hasLength(2));

@@ -1,6 +1,7 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../accounts/copy_text.dart';
 import '../auth/auth_controller.dart';
@@ -49,6 +50,8 @@ class _ReadyScreenState extends ConsumerState<ReadyScreen> {
     final onPhone = ref.watch(backupSupportedProvider);
 
     return EntryLayout(
+      pose: NapiPose.saved,
+      napiOnPhone: true,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

@@ -36,7 +36,7 @@ class SearchScreen extends ConsumerWidget {
       body: switch (state) {
         SearchIdle() => const MessagePage(
           message: Message(
-            icon: Icons.search,
+            art: Napi(NapiPose.search),
             title: 'Try "beach sunset" or "birthday cake".',
           ),
         ),
@@ -64,16 +64,16 @@ class SearchScreen extends ConsumerWidget {
             ),
           ),
         ),
-        SearchBusy() => const Center(child: CircularProgressIndicator()),
+        SearchBusy() => const NapiLoading(),
         SearchNothingIndexed() => const MessagePage(
           message: Message(
-            icon: Icons.manage_search,
+            art: Napi(NapiPose.search),
             title:
                 'Nothing is indexed yet. Turn on the search index in Settings.',
           ),
         ),
         SearchNoMatches() => const MessagePage(
-          message: Message(icon: Icons.search_off, title: 'No matches.'),
+          message: Message(art: Napi(NapiPose.search), title: 'No matches.'),
         ),
         SearchFailed(:final message) => MessagePage(
           message: Message(

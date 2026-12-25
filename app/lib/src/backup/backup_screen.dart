@@ -81,7 +81,18 @@ class BackupScreen extends ConsumerWidget {
                 ),
               ),
             ),
-            _ => _Progress(status: status),
+            _ => Column(
+              children: [
+                if (status.phase == BackupPhase.upToDate &&
+                    status.total > 0 &&
+                    status.failed.isEmpty)
+                  const Padding(
+                    padding: EdgeInsets.symmetric(vertical: 16),
+                    child: Napi(NapiPose.saved),
+                  ),
+                _Progress(status: status),
+              ],
+            ),
           },
           if (status.failed.isNotEmpty)
             _Failed(status: status, onRetry: controller.retryFailed),

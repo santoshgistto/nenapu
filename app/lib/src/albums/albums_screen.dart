@@ -87,7 +87,7 @@ class AlbumsScreen extends ConsumerWidget {
             ),
           ),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const NapiLoading(),
       },
     );
   }

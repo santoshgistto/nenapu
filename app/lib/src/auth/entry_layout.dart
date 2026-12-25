@@ -5,12 +5,20 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 /// what comes right after. One column on a phone; in a wide window the
 /// pictures take one side and [child] the other.
 class EntryLayout extends StatelessWidget {
-  const EntryLayout({super.key, required this.child, this.prints = false});
+  const EntryLayout({
+    super.key,
+    required this.child,
+    this.pose = NapiPose.welcome,
+    this.napiOnPhone = false,
+  });
 
   final Widget child;
 
-  /// Shows the three prints on a phone too, where there is room.
-  final bool prints;
+  /// What Napi does next to [child].
+  final NapiPose pose;
+
+  /// Shows Napi on a phone too, where there is room.
+  final bool napiOnPhone;
 
   static bool isWide(BuildContext context) {
     final window = MediaQuery.sizeOf(context);
@@ -31,10 +39,10 @@ class EntryLayout extends StatelessWidget {
               children: [
                 // Not where they would push the button out of view.
                 if (!wide &&
-                    prints &&
+                    napiOnPhone &&
                     MediaQuery.sizeOf(context).height >= 720) ...[
-                  const Prints(),
-                  const SizedBox(height: 24),
+                  Center(child: Napi(pose)),
+                  const SizedBox(height: 16),
                 ],
                 if (!wide) ...[const _Logo(), const SizedBox(height: 12)],
                 child,
@@ -48,7 +56,7 @@ class EntryLayout extends StatelessWidget {
       body: wide
           ? Row(
               children: [
-                const Expanded(child: _PictureSide()),
+                Expanded(child: _PictureSide(pose)),
                 Expanded(child: content),
               ],
             )
@@ -75,7 +83,9 @@ class _Logo extends StatelessWidget {
 }
 
 class _PictureSide extends StatelessWidget {
-  const _PictureSide();
+  const _PictureSide(this.pose);
+
+  final NapiPose pose;
 
   @override
   Widget build(BuildContext context) {
@@ -101,9 +111,10 @@ class _PictureSide extends StatelessWidget {
                       child: Column(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Prints(
+                          _NapiOnPrints(
+                            pose: pose,
                             size: (room.maxWidth / 3)
-                                .clamp(100, 200)
+                                .clamp(100, 180)
                                 .toDouble(),
                           ),
                           const SizedBox(height: 36),
@@ -128,4 +139,27 @@ class _PictureSide extends StatelessWidget {
       ),
     );
   }
+}
+
+/// Napi standing on the pictures.
+class _NapiOnPrints extends StatelessWidget {
+  const _NapiOnPrints({required this.pose, required this.size});
+
+  final NapiPose pose;
+
+  /// The side of one print.
+  final double size;
+
+  @override
+  Widget build(BuildContext context) => Stack(
+    alignment: Alignment.topCenter,
+    children: [
+      // Where the top edge of the middle print meets its feet.
+      Padding(
+        padding: EdgeInsets.only(top: size * 0.96),
+        child: Prints(size: size),
+      ),
+      Napi(pose, width: size * 1.5),
+    ],
+  );
 }

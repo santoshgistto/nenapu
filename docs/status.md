@@ -36,7 +36,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 
 **Media package** (`app/packages/nenapu_media`): gallery access, previews, video playback, photo editor.
 
-**UI package** (`app/packages/nenapu_ui`): the colours, DM Sans, light and dark themes, and the widgets the screens share (message, photo tile, section heading, status card, the frame, yes/no question, notice).
+**UI package** (`app/packages/nenapu_ui`): the colours, DM Sans, light and dark themes, and the widgets the screens share (message, photo tile, section heading, status card, the frame, yes/no question, notice). Napi, the Nenapu character, is here too, in the six poses of character sheet v3.2: Welcome (sign-in, setup, empty library), Search (search page, no matches), Favorite (no favorites yet), Flashback (nothing older; meant for memories once they exist), Loading (pages that take more than a moment) and Saved (server ready, backup up to date). It moves briefly, stays still when the device asks for less motion, and has a white edge in the dark theme. The drawings are cut from `tool/napi` by `tool/split_napi.py`.
 
 ## How each part was checked
 
@@ -44,7 +44,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 433 Flutter tests and 105 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
+| App logic | 434 Flutter tests and 118 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 

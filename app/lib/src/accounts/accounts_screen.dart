@@ -275,7 +275,7 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
             ),
           ),
         ),
-        _ => const Center(child: CircularProgressIndicator()),
+        _ => const NapiLoading(),
       },
     );
   }

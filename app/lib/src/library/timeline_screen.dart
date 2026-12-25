@@ -136,11 +136,11 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                 ? MessagePage(
                     message: before != null
                         ? const Message(
-                            icon: Icons.photo_library_outlined,
+                            art: Napi(NapiPose.flashback),
                             title: 'Nothing older than this',
                           )
                         : Message(
-                            art: const Prints(),
+                            art: const Napi(NapiPose.welcome),
                             title: 'No photos yet',
                             body: backsUp
                                 ? 'Photos and videos you back up from this '
@@ -180,7 +180,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
               ),
             ),
           ),
-          _ => const Center(child: CircularProgressIndicator()),
+          _ => const NapiLoading(),
         },
       ),
     );
