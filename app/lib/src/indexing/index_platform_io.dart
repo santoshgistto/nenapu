@@ -5,6 +5,7 @@ import 'package:nenapu_ai/nenapu_ai.dart';
 import 'package:path/path.dart' as p;
 import 'package:path_provider/path_provider.dart';
 
+import '../people/face_model_source.dart';
 import '../search/search_model_source.dart';
 import 'image_model_source.dart';
 
@@ -14,6 +15,8 @@ bool get indexSupported => Platform.isAndroid || Platform.isIOS;
 ImageModelSource createImageModelSource() => _DeviceModel();
 
 SearchModelSource createSearchModelSource() => _DeviceSearchModel();
+
+FaceModelSource createFaceModelSource() => _DeviceFaceModels();
 
 ModelStore? _sharedStore;
 
@@ -76,5 +79,34 @@ class _DeviceSearchModel implements SearchModelSource {
       text: await SiglipTextModel.load(text.path),
       tokenizer: SentencePieceBpe.load(await tokenizer.readAsBytes()),
     );
+  }
+}
+
+class _DeviceFaceModels implements FaceModelSource {
+  @override
+  Future<bool> downloaded() async {
+    final store = await _openStore();
+    return await store.has(ModelCatalog.faceFinder) &&
+        await store.has(ModelCatalog.faceReader);
+  }
+
+  @override
+  Future<FaceReader> load({
+    void Function(int received, int total)? onProgress,
+  }) async {
+    final store = await _openStore();
+    final finder = await store.ensure(
+      ModelCatalog.faceFinder,
+      onProgress: (received, _) =>
+          onProgress?.call(received, FaceModelSource.bytes),
+    );
+    final reader = await store.ensure(
+      ModelCatalog.faceReader,
+      onProgress: (received, _) => onProgress?.call(
+        ModelCatalog.faceFinder.bytes + received,
+        FaceModelSource.bytes,
+      ),
+    );
+    return OnnxFaceReader.load(finder: finder.path, reader: reader.path);
   }
 }

@@ -111,4 +111,4 @@ Every change: GitHub issue, then a branch, then a pull request that closes the i
 
 Candidates without a plan: a search score cut-off set from real scores; memories and highlights; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).
 
-Planned, not started: people, issue #99 ([design](plans/2026-12-24-nenapu-people-design.md), [plan](plans/2026-12-24-nenapu-people.md)).
+In progress: people ([design](plans/2026-12-24-nenapu-people-design.md), [plan](plans/2026-12-24-nenapu-people.md)). The server stores, groups and corrects faces, and the app can look for them, but nothing of it can be reached in the app yet. Before the screens are built, the strictness has to be tried on real photos (`scripts/ai/try_faces.py`).

@@ -71,6 +71,16 @@ class FakeServer {
   /// Asset ids whose search-index rendition was requested, in order.
   final indexThumbRequests = <String>[];
 
+  /// Whether this server is new enough to group people.
+  bool knowsPeople = true;
+
+  /// What phones sent about faces, by asset id.
+  final faces = <String, List<dynamic>>{};
+
+  /// How often all face data was deleted, and whether that fails.
+  int faceDeletions = 0;
+  bool refusesFaceDeletion = false;
+
   /// Whether this server is new enough to have favorites.
   bool knowsFavorites = true;
 
@@ -591,6 +601,32 @@ class FakeServer {
       }
       return _json(200, record);
     }
+    if (path == '/api/nenapu/faces' && knowsPeople) {
+      if (request.method == 'DELETE') {
+        if (refusesFaceDeletion) {
+          return _json(500, {'status': 500, 'message': ''});
+        }
+        faceDeletions++;
+        faces.clear();
+        for (final a in assets) {
+          a['face_state'] = '';
+        }
+        return http.Response('', 204);
+      }
+      final body = jsonDecode(request.body) as Map<String, dynamic>;
+      final asset = _assetById(body['asset'] as String);
+      if (asset == null) {
+        return _json(404, {'status': 404, 'message': 'Not found.'});
+      }
+      final found = body['faces'] as List;
+      if (body['model_id'] != 'yunet-2026may+sface-2021dec-v1' ||
+          found.any((f) => ((f as Map)['vector'] as String).length != 684)) {
+        return _json(400, {'status': 400, 'message': 'Bad request.'});
+      }
+      asset['face_state'] = 'done';
+      faces[asset['id'] as String] = found;
+      return _json(200, {'stored': found.length});
+    }
     if (path == '/api/collections/assets/records' && request.method == 'GET') {
       final page = int.parse(request.url.queryParameters['page'] ?? '1');
       final perPage = int.parse(request.url.queryParameters['perPage'] ?? '30');
@@ -606,12 +642,28 @@ class FakeServer {
       if (favorites && !knowsFavorites) {
         return _json(400, {'status': 400, 'message': 'Invalid filter.'});
       }
+      if (filter.contains('face_state') && !knowsPeople) {
+        return _json(400, {'status': 400, 'message': 'Invalid filter.'});
+      }
       final before = RegExp('taken_at < ["\']([^"\']+)["\']')
           .firstMatch(filter)
           ?.group(1);
       final matching = assets
           .where((a) => before == null || _when(a).compareTo(before) < 0)
           .where((a) => !favorites || a['favorite'] == true)
+          .where(
+            (a) => !filter.contains('kind = "photo"') || a['kind'] == 'photo',
+          )
+          .where(
+            (a) =>
+                !filter.contains('face_state = "done"') ||
+                a['face_state'] == 'done',
+          )
+          .where(
+            (a) =>
+                !filter.contains('face_state != "done"') ||
+                a['face_state'] != 'done',
+          )
           .where((a) => state == null || a['index_state'] == state)
           .where((a) => ids.isEmpty || ids.contains(a['id']))
           .toList();

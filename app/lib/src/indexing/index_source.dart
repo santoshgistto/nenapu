@@ -34,7 +34,12 @@ class DefaultIndexSource implements IndexSource {
     required this.backupStore,
     required this.library,
     required this.mayDownload,
+    this.longEdge = indexEdge,
   });
+
+  /// The copy the search index needs. The server keeps one of this size;
+  /// for anything larger its whole preview is used.
+  static const indexEdge = 448;
 
   final NenapuClient client;
   final BackupStore backupStore;
@@ -44,17 +49,24 @@ class DefaultIndexSource implements IndexSource {
   /// allows mobile data).
   final bool Function() mayDownload;
 
+  /// How large a copy to ask the phone for.
+  final int longEdge;
+
   @override
   Future<Uint8List?> jpegFor(Asset asset) async {
     final localId = await backupStore.localIdForSha(asset.sha256);
     if (localId != null) {
-      final bytes = await library.rendition(localId);
+      final bytes = await library.rendition(localId, longEdge: longEdge);
       if (bytes != null && bytes.isNotEmpty) return bytes;
     }
     if (!asset.hasPreview) return null;
     if (!mayDownload()) throw const IndexSourceWaitingForWifi();
     try {
-      return await client.download((token) => client.indexUrl(asset, token));
+      return await client.download(
+        (token) => longEdge <= indexEdge
+            ? client.indexUrl(asset, token)
+            : client.previewUrl(asset, token),
+      );
     } on FileUnavailable {
       return null;
     }
