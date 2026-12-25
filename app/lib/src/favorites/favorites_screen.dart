@@ -83,6 +83,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
                   child: GridView.builder(
                     primary: true,
                     physics: const AlwaysScrollableScrollPhysics(),
+                    padding: photoPadding(context),
                     gridDelegate: photoGrid(context, small: small),
                     itemCount: assets.length,
                     itemBuilder: (context, index) => AssetTile(

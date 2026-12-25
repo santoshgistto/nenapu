@@ -230,6 +230,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
               ),
             )
           : GridView.builder(
+              padding: photoPadding(context),
               gridDelegate: grid,
               itemCount: assets.length,
               itemBuilder: (context, index) {
@@ -268,6 +269,7 @@ class _Loading extends StatelessWidget {
       label: 'Loading photos',
       child: GridView.builder(
         physics: const NeverScrollableScrollPhysics(),
+        padding: photoPadding(context),
         gridDelegate: grid,
         itemCount: grid.crossAxisCount * 4,
         itemBuilder: (context, index) => ColoredBox(color: color),

@@ -66,7 +66,7 @@ class AlbumsScreen extends ConsumerWidget {
                 )
               : GridView.builder(
                   primary: true,
-                  padding: const EdgeInsets.all(12),
+                  padding: const EdgeInsets.all(photoMargin),
                   gridDelegate: const SliverGridDelegateWithMaxCrossAxisExtent(
                     maxCrossAxisExtent: 270,
                     mainAxisSpacing: 12,

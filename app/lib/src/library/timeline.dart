@@ -75,6 +75,12 @@ String dayLabel(DateTime day, {DateTime? today}) {
   return '${day.day} ${_months[day.month - 1]} ${day.year}';
 }
 
+/// Such as "22 Dec 2026", where there is little room.
+String shortDayLabel(DateTime day, {DateTime? today}) {
+  if (dayDetail(day, today: today) != null) return dayLabel(day, today: today);
+  return '${day.day} ${_months[day.month - 1].substring(0, 3)} ${day.year}';
+}
+
 /// Such as "December 2026".
 String monthLabel(DateTime day) => '${_months[day.month - 1]} ${day.year}';
 

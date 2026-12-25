@@ -43,6 +43,8 @@ class HomeFrame extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final backup = ref.watch(backupControllerProvider);
     final dark = Theme.of(context).brightness == Brightness.dark;
+    final account = ref.watch(accountProvider);
+    final searches = ref.watch(indexSupportedProvider);
     return NenapuFrame(
       items: [
         const FrameItem(
@@ -80,20 +82,26 @@ class HomeFrame extends ConsumerWidget {
       searchHint: 'Describe a photo',
       // Search runs a model on the device, so it is offered only
       // where indexing is.
-      onSearch: ref.watch(indexSupportedProvider)
-          ? () => context.push(Routes.search)
-          : null,
+      onSearch: searches ? () => context.push(Routes.search) : null,
       actions: [
         if (backup.phase != BackupPhase.unsupported)
           _BackupButton(
             waiting: backup.isActive ? backup.waiting : 0,
             onPressed: () => _open(context, Routes.backup),
           ),
-        IconButton(
-          tooltip: 'Settings',
-          onPressed: () => _open(context, Routes.settings),
-          icon: AccountBadge(account: ref.watch(accountProvider)),
-        ),
+        // At the bottom of a wide side bar there is room for the name.
+        if (!searches && FrameSize.of(context) == FrameSize.wide)
+          _AccountRow(
+            account: account,
+            selected: selected == null,
+            onTap: () => _open(context, Routes.settings),
+          )
+        else
+          IconButton(
+            tooltip: 'Settings',
+            onPressed: () => _open(context, Routes.settings),
+            icon: AccountBadge(account: account),
+          ),
       ],
       showHeader: showHeader,
       child: child,
@@ -120,4 +128,54 @@ class _BackupButton extends StatelessWidget {
       child: const Icon(Icons.cloud_upload_outlined),
     ),
   );
+}
+
+/// Who is signed in, and the way to Settings.
+class _AccountRow extends StatelessWidget {
+  const _AccountRow({
+    required this.account,
+    required this.selected,
+    required this.onTap,
+  });
+
+  final Account account;
+
+  /// Whether Settings is open.
+  final bool selected;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Tooltip(
+      message: 'Settings',
+      child: Material(
+        color: selected
+            ? theme.colorScheme.surfaceContainerHighest
+            : Colors.transparent,
+        shape: const StadiumBorder(),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(8),
+            child: Row(
+              children: [
+                AccountBadge(account: account),
+                const SizedBox(width: 12),
+                Expanded(
+                  child: Text(
+                    account.name.isEmpty ? account.email : account.name,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: theme.textTheme.bodyMedium,
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
 }

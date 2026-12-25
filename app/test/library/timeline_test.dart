@@ -329,7 +329,8 @@ void main() {
       await _pumpApp(t, server);
 
       expect(find.text('2 March 2024'), findsOneWidget);
-      expect(find.text('15 July 2023'), findsOneWidget);
+      // Shares the row, above its one photo.
+      expect(find.text('15 Jul 2023'), findsOneWidget);
       for (final id in ['a1', 'a2', 'a3']) {
         expect(find.byKey(ValueKey('tile-$id')), findsOneWidget);
       }
@@ -380,7 +381,7 @@ void main() {
       t.view.physicalSize = const Size(800, 400);
       await t.pumpAndSettle();
       final landscape = t.getSize(find.byKey(const ValueKey('tile-a0'))).width;
-      expect(landscape, closeTo((800 - 100 - 18 - 4 * 5) / 5, 2));
+      expect(landscape, closeTo((800 - 100 - 18 - 2 * 16 - 4 * 5) / 5, 2));
     });
   });
 }

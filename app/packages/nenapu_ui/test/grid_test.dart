@@ -28,7 +28,7 @@ void main() {
     expect([normal(1101), normal(1360)], [6, 6]);
     expect([small(1101), small(1360)], [8, 8]);
     for (var w = 1101.0; w < 5200; w += 37) {
-      final room = w - 246;
+      final room = w - 278;
       expect(room / normal(w), lessThanOrEqualTo(190), reason: '$w');
       expect(small(w), greaterThan(normal(w)), reason: '$w');
     }

@@ -69,7 +69,8 @@ class NenapuFrame extends StatefulWidget {
   /// Opens search. Null where search cannot run, which hides the bar.
   final VoidCallback? onSearch;
 
-  /// Small buttons at the top right.
+  /// Small buttons at the top right. In a side bar, at the bottom of it
+  /// where there is no search.
   final List<Widget> actions;
 
   /// Whether a phone shows the header. A page inside a section has its
@@ -196,6 +197,8 @@ class _NenapuFrameState extends State<NenapuFrame> {
   }
 
   Widget _withSideBar(BuildContext context, {required bool wide}) {
+    // Without search nothing needs a strip above the panel.
+    final strip = widget.onSearch != null;
     return Scaffold(
       body: SafeArea(
         bottom: false,
@@ -204,66 +207,84 @@ class _NenapuFrameState extends State<NenapuFrame> {
           children: [
             SizedBox(
               width: wide ? 228 : 100,
-              child: SingleChildScrollView(
-                padding: EdgeInsets.symmetric(
-                  horizontal: wide ? 16 : 8,
-                  vertical: 20,
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    Padding(
-                      padding: EdgeInsets.only(left: wide ? 10 : 0),
-                      child: Align(
-                        alignment: wide
-                            ? AlignmentDirectional.centerStart
-                            : Alignment.center,
-                        child: wide ? widget.logo : widget.mark,
+              child: Column(
+                children: [
+                  Expanded(
+                    child: SingleChildScrollView(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: wide ? 16 : 8,
+                        vertical: 20,
+                      ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          Padding(
+                            padding: EdgeInsets.only(left: wide ? 10 : 0),
+                            child: Align(
+                              alignment: wide
+                                  ? AlignmentDirectional.centerStart
+                                  : Alignment.center,
+                              child: wide ? widget.logo : widget.mark,
+                            ),
+                          ),
+                          const SizedBox(height: 28),
+                          for (final (index, item) in widget.items.indexed)
+                            Padding(
+                              padding: const EdgeInsets.only(bottom: 4),
+                              child: _SideItem(
+                                item: item,
+                                selected: index == widget.selected,
+                                wide: wide,
+                                onTap: () => widget.onSelected(index),
+                              ),
+                            ),
+                        ],
                       ),
                     ),
-                    const SizedBox(height: 28),
-                    for (final (index, item) in widget.items.indexed)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: 4),
-                        child: _SideItem(
-                          item: item,
-                          selected: index == widget.selected,
-                          wide: wide,
-                          onTap: () => widget.onSelected(index),
-                        ),
+                  ),
+                  if (!strip)
+                    Padding(
+                      padding: EdgeInsets.symmetric(
+                        horizontal: wide ? 16 : 8,
+                        vertical: 12,
                       ),
-                  ],
-                ),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: widget.actions,
+                      ),
+                    ),
+                ],
               ),
             ),
             Expanded(
               child: Column(
                 children: [
-                  Padding(
-                    padding: const EdgeInsets.fromLTRB(0, 12, 18, 12),
-                    child: Row(
-                      children: [
-                        Expanded(
-                          child: widget.onSearch == null
-                              ? const SizedBox(height: 48)
-                              : Align(
-                                  alignment: AlignmentDirectional.centerStart,
-                                  child: ConstrainedBox(
-                                    constraints: const BoxConstraints(
-                                      maxWidth: 640,
-                                    ),
-                                    child: _SearchBar(
-                                      hint: widget.searchHint,
-                                      onTap: widget.onSearch!,
-                                    ),
-                                  ),
+                  if (!strip)
+                    const SizedBox(height: 12)
+                  else
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(0, 12, 18, 12),
+                      child: Row(
+                        children: [
+                          Expanded(
+                            child: Align(
+                              alignment: AlignmentDirectional.centerStart,
+                              child: ConstrainedBox(
+                                constraints: const BoxConstraints(
+                                  maxWidth: 640,
                                 ),
-                        ),
-                        const SizedBox(width: 12),
-                        ...widget.actions,
-                      ],
+                                child: _SearchBar(
+                                  hint: widget.searchHint,
+                                  onTap: widget.onSearch!,
+                                ),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 12),
+                          ...widget.actions,
+                        ],
+                      ),
                     ),
-                  ),
                   Expanded(
                     child: Padding(
                       padding: const EdgeInsets.only(right: 18),
