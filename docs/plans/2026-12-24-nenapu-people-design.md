@@ -68,7 +68,7 @@ Photos already in the search index are looked at once more for faces. The two sw
 - **Likeness to a person** is the average of the face's three best matches among that person's faces. It is not measured against an average face, so one name can hold a baby and the same child at six.
 - **Joins a person** when the likeness is at least **0.60**, and no other person is within 0.05 of it.
 - **Starts a new person** when three faces from three photos all match each other at 0.60 or more. Until then a face waits, unseen. Strangers in the background mostly stay there.
-- **Asks** when the likeness is between **0.363** and 0.60, or two people are too close to call.
+- **Asks** when the likeness is between **0.50** and 0.60 (0.363 at first; in a report from Santosh's phone, all 56 questions under 0.50 were about different people), or two people are too close to call.
 - **Never the same person twice in one photo,** unless someone says so by hand. This keeps siblings who are photographed together apart.
 - **Small or unclear faces** (under 35 pixels wide in the 1440 copy, or a score under 0.8) are kept and can be named by hand, but are neither grouped nor used as examples.
 - **A face that has a person is never moved by Nenapu.** Only a person can move it.

@@ -235,7 +235,7 @@ func TestQuestions(t *testing.T) {
 	s := start(t)
 	a := testutil.CreateUser(t, s.app, "a@example.com")
 	amma, _ := s.known(a, 0, "Amma")
-	unsure := s.seen(a, at(0, 0.4))
+	unsure := s.seen(a, at(0, 0.55))
 	q := s.questions(a)
 	if len(q) != 1 {
 		t.Fatal(q)
@@ -248,13 +248,29 @@ func TestQuestions(t *testing.T) {
 	if s.personIn(unsure) != amma || len(s.questions(a)) != 0 {
 		t.Fatal("yes was not kept")
 	}
-	no := s.seen(a, at(0, 0.38))
-	s.must(a, "POST", "nenapu/people/questions", map[string]any{"face": s.faceIn(no), "person": amma, "same": false})
+	akka, _ := s.known(a, 1, "Akka")
+	no := s.seen(a, at(1, 0.55))
+	s.must(a, "POST", "nenapu/people/questions", map[string]any{"face": s.faceIn(no), "person": akka, "same": false})
 	if s.personIn(no) != "" || len(s.questions(a)) != 0 || len(s.again().questions(a)) != 0 {
 		t.Fatal("no was not kept")
 	}
 	if code, _ := s.call(a, "POST", "nenapu/people/questions", map[string]any{"person": amma, "same": true}); code != 400 {
 		t.Fatal(code)
+	}
+}
+
+// Plainly different people were asked about when the bar was lower.
+func TestUnlikelyIsNotAsked(t *testing.T) {
+	s := start(t)
+	a := testutil.CreateUser(t, s.app, "a@example.com")
+	s.known(a, 0, "Amma")
+	for range 3 {
+		s.seen(a, at(0, 0.49))
+	}
+	s.known(a, 1, "Akka")
+	s.seen(a, at(1, 0.49))
+	if q := s.questions(a); len(q) != 0 {
+		t.Fatal(q)
 	}
 }
 
@@ -264,7 +280,7 @@ func TestQuestionsAboutTwoPeople(t *testing.T) {
 	amma, _ := s.known(a, 0, "Amma")
 	var p *core.Record
 	for range 3 {
-		p = s.seen(a, at(0, 0.45))
+		p = s.seen(a, at(0, 0.55))
 	}
 	two := s.personIn(p)
 	if two == "" || two == amma {

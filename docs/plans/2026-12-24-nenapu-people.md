@@ -18,7 +18,7 @@
 - Model files, downloaded on first use and checked:
   - YuNet, 229,738 bytes, SHA-256 `ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0`, `https://media.githubusercontent.com/media/opencv/opencv_zoo/48b10fa505aeb51fbd127fc60a5c660040e823b7/models/face_detection_yunet/face_detection_yunet_2026may.onnx`
   - SFace, 38,696,353 bytes, SHA-256 `0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79`, `https://huggingface.co/opencv/face_recognition_sface/resolve/3d7082438a6e4551e840c9b2bb60b71e8da4b524/face_recognition_sface_2021dec.onnx`
-- Grouping values: join 0.60 (0.50 until the trial), ask 0.363, margin 0.05, start 3 faces, best matches 3. Usable face: `pixels >= 35` and `score >= 0.8`.
+- Grouping values: join 0.60 (0.50 until the trial), ask 0.50 (0.363 until the first report from a phone), margin 0.05, start 3 faces, best matches 3. Usable face: `pixels >= 35` and `score >= 0.8`.
 - Face vector on the wire: base64 of 128 little-endian float32 (684 characters), length 1.
 - Every route needs a signed-in user and answers 404 for anything that is not the caller's.
 - The web build must compile. An app on an older server hides People.
@@ -43,7 +43,7 @@ func DecodeDim(s string, dim int) ([]float32, error)
 
 // grouping
 type Rules struct { Join, Ask, Margin float32; Start, Best int }
-var DefaultRules = Rules{Join: 0.60, Ask: 0.363, Margin: 0.05, Start: 3, Best: 3}
+var DefaultRules = Rules{Join: 0.60, Ask: 0.50, Margin: 0.05, Start: 3, Best: 3}
 
 type Face struct { ID, Asset, Person string; Pixels int; Usable bool; Vector []float32 } // Person "" = waiting
 type Change struct { Face, Person string }

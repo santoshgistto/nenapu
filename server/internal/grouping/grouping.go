@@ -27,8 +27,9 @@ type Rules struct {
 }
 
 // DefaultRules come from a trial on a family's photos: below 0.60, young
-// children who look alike ended up as one person.
-var DefaultRules = Rules{Join: 0.60, Ask: 0.363, Margin: 0.05, Start: 3, Best: 3}
+// children who look alike ended up as one person. Below 0.50, all questions
+// in another trial were about people who are plainly different.
+var DefaultRules = Rules{Join: 0.60, Ask: 0.50, Margin: 0.05, Start: 3, Best: 3}
 
 const (
 	minPixels = 35
