@@ -7,6 +7,7 @@ import (
 	"encoding/base64"
 	"encoding/binary"
 	"errors"
+	"fmt"
 	"math"
 )
 
@@ -34,15 +35,18 @@ func Encode(v []float32) string {
 
 // Decode reads a vector from its wire form and returns it scaled to
 // length 1, so that Dot of two decoded vectors is their cosine.
-func Decode(s string) ([]float32, error) {
-	if len(s) != EncodedLen {
-		return nil, ErrLength
+func Decode(s string) ([]float32, error) { return DecodeDim(s, Dim) }
+
+// DecodeDim is Decode for a vector of dim values.
+func DecodeDim(s string, dim int) ([]float32, error) {
+	if len(s) != base64.StdEncoding.EncodedLen(dim*4) {
+		return nil, lengthError(dim)
 	}
 	raw, err := base64.StdEncoding.DecodeString(s)
-	if err != nil || len(raw) != Dim*4 {
-		return nil, ErrLength
+	if err != nil || len(raw) != dim*4 {
+		return nil, lengthError(dim)
 	}
-	v := make([]float32, Dim)
+	v := make([]float32, dim)
 	var sum float64
 	for i := range v {
 		x := math.Float32frombits(binary.LittleEndian.Uint32(raw[i*4:]))
@@ -60,6 +64,13 @@ func Decode(s string) ([]float32, error) {
 		v[i] *= scale
 	}
 	return v, nil
+}
+
+func lengthError(dim int) error {
+	if dim == Dim {
+		return ErrLength
+	}
+	return fmt.Errorf("a vector must be base64 of exactly %d float32 values", dim)
 }
 
 // Dot is the dot product of two vectors of the same length. For

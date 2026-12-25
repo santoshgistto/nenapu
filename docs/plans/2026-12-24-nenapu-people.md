@@ -34,14 +34,14 @@
 ## Tasks
 
 ### Task 1: Grouping, tried on real photos
-**Files:** create `server/internal/people/grouping.go`, `grouping_test.go`, `server/cmd/trygroups/main.go`, `scripts/ai/try_faces.py`; modify `server/internal/vectors/vectors.go`.
+**Files:** create `server/internal/grouping/grouping.go` (a package of its own, so the trial needs no database), `grouping_test.go`, `scripts/ai/faces.py`, `server/cmd/trygroups/main.go`, `scripts/ai/try_faces.py`; modify `server/internal/vectors/vectors.go`.
 
 **Produces**
 ```go
 // vectors: Decode stays as it is and calls this with Dim.
 func DecodeDim(s string, dim int) ([]float32, error)
 
-// people
+// grouping
 type Rules struct { Join, Ask, Margin float32; Start, Best int }
 var DefaultRules = Rules{Join: 0.50, Ask: 0.363, Margin: 0.05, Start: 3, Best: 3}
 
@@ -50,7 +50,7 @@ type Change struct { Face, Person string }
 type Question struct { Face, Person, Other string; Likeness float32 } // Face or Other is empty
 
 type Groups struct { /* one account's faces */ }
-func NewGroups(r Rules, newID func() string) *Groups
+func New(r Rules, newID func() string) *Groups
 func (g *Groups) Load(faces []Face)                 // as stored; groups nothing
 func (g *Groups) Add(faces []Face) []Change         // new faces of one photo, then any that waited
 func (g *Groups) Set(face, person string) []Change  // by hand; "" takes it out
@@ -62,11 +62,11 @@ func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question
 ```
 **Placing a face:** take the best person among those with no face in the same photo and not refused. At `Join` or more, and more than `Margin` above the next: join. Within `Margin` of the next: leave waiting. Below `Join`: go through waiting usable faces from other photos, most alike first, and pick each that matches the face and all picked so far at `Join` or more, one per photo; with `Start` faces in all, they become a new person. After any join, place again the waiting faces that match a newly joined one, until nothing changes.
 
-**Questions:** a waiting usable face and a named person at `Ask` or more; two people, not both named, at `Ask` or more (average of the `Best` highest likenesses between up to 20 largest faces of each, by `Pixels`), who are not apart and never share a photo. Hidden people are skipped. Most alike first.
+**Questions:** a waiting usable face and a named person at `Ask` or more; two people, not both named, at `Ask` or more (average of the `Best` highest likenesses between the 10 largest faces of each, by `Pixels`), who are not apart and never share a photo. Hidden people are skipped. Most alike first. In very large libraries only the 200 largest people and 2,000 largest waiting faces are considered.
 
-- [ ] Tests, with vectors made in the test from chosen angles: three alike from three photos make a person, two do not, three from two photos do not; 0.49 waits and 0.51 joins; two people 0.03 apart leaves it waiting; two alike faces in one photo never share a person, but `Set` allows it; a refused face does not come back; an unusable face never joins and never attracts; one person holding two unlike sets attracts faces like either; a waiting face joins when a later one links it; `Join` moves refusals and aparts to the surviving person, and removes an apart between the two; a hand-set face is never in a later `Change`; the same faces give the same result every time.
-- [ ] `go test ./internal/people/ ./internal/vectors/` fails, implement, passes.
-- [ ] `try_faces.py FOLDER`: reads photos upright at 1440, finds and reads faces as in Task 4, writes `faces.json` and calls `trygroups`, which writes one local page with the groups at join 0.45, 0.50, 0.55 and 0.60, the waiting faces, and the questions. Nothing is uploaded. It prints the time and the number of faces.
+- [x] Tests, with vectors made in the test from chosen angles: three alike from three photos make a person, two do not, three from two photos do not; 0.49 waits and 0.51 joins; two people 0.03 apart leaves it waiting; two alike faces in one photo never share a person, but `Set` allows it; a refused face does not come back; an unusable face never joins and never attracts; one person holding two unlike sets attracts faces like either; a waiting face joins when a later one links it; `Join` moves refusals and aparts to the surviving person, and removes an apart between the two; a hand-set face is never in a later `Change`; the same faces give the same result every time.
+- [x] `go test ./internal/grouping/ ./internal/vectors/` fails, implement, passes.
+- [x] `try_faces.py FOLDER`: reads photos upright at 1440, finds and reads faces as in Task 4, writes `faces.json` and calls `trygroups`, which writes one local page with the groups at join 0.45, 0.50, 0.55 and 0.60, the waiting faces, and the questions. Nothing is uploaded. It prints the time and the number of faces.
 - [ ] Santosh runs it on a few hundred photos with family, children included, and says which column is right. Put the chosen values in `DefaultRules` and the numbers in the design. **If no column keeps the children apart,** stop and discuss before Task 6; Tasks 2 to 4 do not depend on the answer.
 
 ### Task 2: Server stores faces

@@ -7,3 +7,4 @@ pb_data/
 # The Flutter web build is copied here by scripts/build.sh.
 /server/internal/web/dist/*
 !/server/internal/web/dist/.gitkeep
+__pycache__/
