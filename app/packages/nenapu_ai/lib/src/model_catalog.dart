@@ -16,8 +16,8 @@ class ModelFile {
   final int bytes;
 }
 
-/// The SigLIP 2 files this app uses, pinned to one Hugging Face
-/// revision so every device works with exactly the same model.
+/// The model files this app uses, each pinned to one revision so every
+/// device works with exactly the same model.
 abstract final class ModelCatalog {
   /// Stored with every vector. Half and full precision image files
   /// give the same vectors and share this id; a file that gives
@@ -64,5 +64,33 @@ abstract final class ModelCatalog {
     url: _file('tokenizer.model'),
     sha256: '61a7b147390c64585d6c3543dd6fc636906c9af3865a5548f27f31aee1d4c8e2',
     bytes: 4241003,
+  );
+
+  /// Stored with every face. The server only compares faces read by the
+  /// same pair of models.
+  static const faceModelId = 'yunet-2026may+sface-2021dec-v1';
+
+  /// YuNet, which finds faces (MIT). From OpenCV Zoo, at one commit.
+  static final faceFinder = ModelFile(
+    name: 'face_detection_yunet_2026may.onnx',
+    url: Uri.parse(
+      'https://media.githubusercontent.com/media/opencv/opencv_zoo'
+      '/48b10fa505aeb51fbd127fc60a5c660040e823b7'
+      '/models/face_detection_yunet/face_detection_yunet_2026may.onnx',
+    ),
+    sha256: 'ebafce4e3c118d6554634be5c27ab333b4c047a9a8c3faf1d7cf93101c22f0f0',
+    bytes: 229738,
+  );
+
+  /// SFace, which reads them (Apache 2.0).
+  static final faceReader = ModelFile(
+    name: 'face_recognition_sface_2021dec.onnx',
+    url: Uri.parse(
+      'https://huggingface.co/opencv/face_recognition_sface/resolve'
+      '/3d7082438a6e4551e840c9b2bb60b71e8da4b524'
+      '/face_recognition_sface_2021dec.onnx',
+    ),
+    sha256: '0ba9fbfa01b5270c96627c4ef784da859931e02f04419c829e83484087c34e79',
+    bytes: 38696353,
   );
 }
