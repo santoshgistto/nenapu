@@ -419,10 +419,20 @@ func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question 
 		people[i].faces = largest(usable, sampleFaces)
 	}
 
+	// Somebody with a face that is not a person cannot be that person.
+	denied := map[[2]string]bool{}
+	for face, refused := range g.refused {
+		if f := g.faces[face]; f != nil && f.Person != "" {
+			for person := range refused {
+				denied[pair(f.Person, person)] = true
+			}
+		}
+	}
+
 	var questions []Question
 	for i, a := range people {
 		for _, b := range people[i+1:] {
-			if named[a.id] && named[b.id] || g.apart[pair(a.id, b.id)] || meet(a.photos, b.photos) {
+			if named[a.id] && named[b.id] || g.apart[pair(a.id, b.id)] || denied[pair(a.id, b.id)] || meet(a.photos, b.photos) {
 				continue
 			}
 			var best []float32

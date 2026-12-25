@@ -1,6 +1,6 @@
 # Nenapu: status
 
-As of 2026-12-24, after first-run setup (issue #105). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
+As of 2026-12-25, after people (issue #99). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
 
 The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The media editor still needs its check on a phone.
 
@@ -23,16 +23,17 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Photo editor (Edit in the viewer, not on web): crop and rotate, light and colour, filters, draw, text. Saves a new full-size JPEG to Nenapu, and to the phone's gallery when the original is on the phone.
 - Backup of the phone gallery: SHA-256 check, preview creation, upload, retry with backoff, Wi-Fi only option, count of items waiting (shown on the Backup screen and on the backup button).
 - Background backup on Android through WorkManager.
-- Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; where search does not run, such as the web gallery, a wide window has the account button at the bottom of the side bar instead. Settings and Backup are screens of their own on a phone; in wider windows the side bar stays, and Your account, Accounts, Backup and About (and Search, where it runs) are listed beside the chosen page.
+- Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; where search does not run, such as the web gallery, a wide window has the account button at the bottom of the side bar instead. Settings and Backup are screens of their own on a phone; in wider windows the side bar stays, and Your account, Accounts, Backup and About (and Search and people, where they run) are listed beside the chosen page.
 - Photos side by side by window width (3 on a phone, 6 or more on a desktop), or small ones with more side by side. In wide windows, days (or months) with few photos share a row. Several photos can be ticked and added to an album, or taken out of one.
 - Viewer: date at the top and actions at the bottom, hidden or shown by a tap. On wide windows the actions are at the top right, details open beside the photo, and there are next and previous buttons, arrow keys and Escape.
 - Favorites: a heart in the viewer, on tiles and for several photos at once, and a Favorites section. Needs a server with the `favorite` field; on an older one the app hides all of it.
 - Photos by day, month or year. A year opens its months straight away, with a way back to the newest. Years needs the same newer server.
 - Search index (a switch in Settings, off by default): indexes photos on the phone with SigLIP 2 while the app is open.
 - Search by description (search bar at the top; not on web).
+- People ([design](plans/2026-12-24-nenapu-people-design.md)): "Group people" in Settings, off by default, looks for faces on the phone while the app is open, after the search index. The People section, on phones and in the web gallery, shows everybody who is in three photos or more; people can be named, joined, hidden and given a cover. Nenapu asks "Same person?" when it is not sure. A wrong match is corrected from the person's page, for several photos at once, or from the details of a photo. All face data can be deleted. On an older server the app hides all of it.
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
 
-**AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding.
+**AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding, and finding and reading faces with YuNet and SFace.
 
 **Media package** (`app/packages/nenapu_media`): gallery access, previews, video playback, photo editor.
 
@@ -44,8 +45,9 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 456 Flutter tests and 119 package tests in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search and saving an edit |
+| App logic | 517 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
+| People, end to end | `scripts/ai/e2e_people.py` against a real binary with the real models. Strictness: 479 faces from Santosh's family photos, children included, checked by him (`scripts/ai/try_faces.py`). Screens in Chrome with real faces, wide and phone-sized, outside network blocked |
 | Android | Santosh's phone: sign-in, backup of 40 items, timeline, albums, viewer, video, Wi-Fi wait, waiting count; search returns results |
 
 ## Not checked yet
@@ -58,6 +60,8 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Indexing speed on a phone, and battery and heat while it runs.
 - Background backup actually being started by Android while the app is closed (issue #51).
 - The photo editor on a phone: the five tools, saving to the gallery, HEIC photos, and memory use with the largest photos.
+- Grouping people on a phone: whether the models load, how long a photo takes, battery and heat.
+- Placing faces on a Raspberry Pi (one among 100,000 took 26 ms on two x86 cores).
 - Anything on iOS.
 - The arm64 and macOS binaries with the web gallery inside (they build; nobody has run them).
 - The release-on-tag workflow.
@@ -92,6 +96,9 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 - Indexing runs only while the app is open and has no battery or heat throttle.
 - A photo that cannot be read for indexing is retried only after the app restarts.
 - Kannada search gave wrong results in small tests.
+- Faces in videos are not looked for, and photos sent by a phone without "Group people" wait until one with it is open.
+- The start of a new person can be missed when three photos match each other but a fourth, closer one does not match them; they wait until another photo helps.
+- One family's photos set how strict grouping is, at the strictest level tried.
 - No upload from the browser; no search on the web.
 - Uploads do not resume part-way; an interrupted file starts again.
 - No repair pass for items that reached the server without a preview.
@@ -110,5 +117,3 @@ Every change: GitHub issue, then a branch, then a pull request that closes the i
 ## Next
 
 Candidates without a plan: a search score cut-off set from real scores; memories and highlights; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).
-
-In progress: people ([design](plans/2026-12-24-nenapu-people-design.md), [plan](plans/2026-12-24-nenapu-people.md)). The server stores, groups and corrects faces, and the app can look for them, but nothing of it can be reached in the app yet. Before the screens are built, the strictness has to be tried on real photos (`scripts/ai/try_faces.py`).

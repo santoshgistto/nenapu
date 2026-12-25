@@ -49,11 +49,12 @@ class PhotoPeople extends ConsumerWidget {
             spacing: 8,
             runSpacing: 8,
             children: [
-              for (final face in sorted)
+              for (final (i, face) in sorted.indexed)
                 _FaceButton(
                   key: ValueKey('face-${face.id}'),
                   asset: asset,
                   face: face,
+                  number: i + 1,
                 ),
             ],
           ),
@@ -66,10 +67,18 @@ class PhotoPeople extends ConsumerWidget {
 enum _FaceAction { open, choose, not }
 
 class _FaceButton extends ConsumerWidget {
-  const _FaceButton({super.key, required this.asset, required this.face});
+  const _FaceButton({
+    super.key,
+    required this.asset,
+    required this.face,
+    required this.number,
+  });
 
   final Asset asset;
   final PhotoFace face;
+
+  /// Tells faces without a name apart when they are read out.
+  final int number;
 
   Future<void> _tap(BuildContext context, WidgetRef ref) async {
     if (face.personId == null) return _choose(context, ref);
@@ -161,7 +170,8 @@ class _FaceButton extends ConsumerWidget {
     final label = face.name.isEmpty ? 'Add name' : face.name;
     return Semantics(
       button: true,
-      label: label,
+      label: face.name.isEmpty ? 'Add name, face $number' : face.name,
+      onTap: () => _tap(context, ref),
       excludeSemantics: true,
       child: InkWell(
         borderRadius: BorderRadius.circular(NenapuCorners.field),

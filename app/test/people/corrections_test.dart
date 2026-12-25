@@ -1,5 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu/src/people/people.dart';
+import 'package:nenapu/src/people/questions.dart';
 import 'package:nenapu/src/router.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -131,7 +135,50 @@ void main() {
     });
   });
 
+  testWidgets('an answered question does not come back with a late reply', (
+    t,
+  ) async {
+    people.questions.addAll([
+      ('p1', other: 'p3', face: null),
+      ('p2', other: 'p3', face: null),
+    ]);
+    final container = await pumpSignedInApp(t, server);
+    container.read(routerProvider).go(Routes.people);
+    await t.pumpAndSettle();
+    // The list is being read again, from before the answer.
+    final before = [...people.questions];
+    final late = Completer<void>();
+    people.beforeQuestions = () async {
+      await late.future;
+      people.questions
+        ..clear()
+        ..addAll(before);
+    };
+    container.read(peopleProvider.notifier).refresh().ignore();
+    await t.pump(const Duration(milliseconds: 50));
+    await t.tap(find.text('No'));
+    await t.pump(const Duration(milliseconds: 50));
+    late.complete();
+    await t.pumpAndSettle();
+    final shown = container.read(questionsProvider).value!;
+    expect(shown.map((q) => q.person.id), ['p2']);
+  });
+
   group('in the details of a photo', () {
+    testWidgets('a screen reader can open the choices', (t) async {
+      final handle = t.ensureSemantics();
+      people.strangers['x-1'] = 'a0';
+      people.strangers['x-2'] = 'a0';
+      await details(t, 'a0');
+      expect(
+        t.getSemantics(find.bySemanticsLabel('Amma')),
+        isSemantics(isButton: true, hasTapAction: true),
+      );
+      expect(find.bySemanticsLabel('Add name, face 2'), findsOneWidget);
+      expect(find.bySemanticsLabel('Add name, face 3'), findsOneWidget);
+      handle.dispose();
+    });
+
     testWidgets('who is in it, following the photo', (t) async {
       server.assets.removeWhere((a) => a['id'] == 'a2');
       await pumpSignedInApp(t, server, window: const Size(1360, 900));

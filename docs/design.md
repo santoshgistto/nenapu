@@ -109,9 +109,11 @@ Built:
 - `albums`, `album_assets`: albums belong to a space.
 - `embeddings`: `asset`, `model_id`, `vector`. One per asset and model; cannot be changed after creation; deleted with its asset. The vector is 768 numbers, scaled to length 1, stored as base64 of little-endian float32 (4,096 characters). Storing one with the current model marks the asset as indexed.
 
+- `faces`: `asset`, `box`, `pixels`, `score`, `model_id`, `vector`, `person` (may be empty). Reached only through Nenapu's own routes, which never hand out a vector. `assets.face_state` says whether a photo was looked at.
+- `people`: `space`, `name`, `hidden`, `cover`. Scoped to a space, so naming a face privately exposes nothing elsewhere.
+- `people_answers`: what was answered with No, so that it is not asked again.
+
 Still to build, with the remaining AI features:
-- `faces`: `asset`, `box`, `model_id`, `vector`, `person` (nullable).
-- `people`: `space`, `name`, `cover_face`. Scoped to a space, so naming a face privately exposes nothing elsewhere.
 - `memories`: `space`, `type` (on_this_day | trip | highlight), `title`, assets, date range.
 
 Access rules: every read and write is checked through space membership. Ownership fields cannot be changed after creation. Version 1 ships personal spaces only; shared spaces need UI, not schema changes.
@@ -123,8 +125,8 @@ Access rules: every read and write is checked through space membership. Ownershi
 | Job | Model | License | Runs on |
 |---|---|---|---|
 | Image and text embedding (search, similarity, highlights) | SigLIP 2 base, patch 16, 224 px, multilingual | Apache 2.0 | Device |
-| Face detection | YuNet (OpenCV Zoo) | MIT | Device |
-| Face embedding | SFace (OpenCV Zoo), 128-d | Apache 2.0 | Device |
+| Face detection | YuNet (OpenCV Zoo), May 2026, 0.2 MB | MIT | Device |
+| Face embedding | SFace (OpenCV Zoo), 128-d, 39 MB | Apache 2.0 | Device |
 
 InsightFace's models (Immich's default) are excluded: their weights are for non-commercial research only.
 
@@ -144,7 +146,7 @@ All of this code is in the Flutter package `app/packages/nenapu_ai`, which knows
 
 **Server-side features, all plain Go over stored vectors:**
 - Search (built): the device embeds the query text, and `POST /api/nenapu/search` ranks the caller's vectors by cosine similarity. Brute force in memory, loaded per account on its first search. 100,000 photos at 768 dimensions is about 300 MB of memory and took about 135 ms per search on two x86 cores; a Raspberry Pi has not been measured. It returns the closest 60 with no score cut-off yet.
-- People: incremental clustering of face vectors per space; uncertain matches queued for the user to confirm.
+- People (built): each new face joins the closest person when the match is clear, and a new person starts from three photos; what is unclear becomes a question. Nothing that has a person is moved except by hand. See [the design](plans/2026-12-24-nenapu-people-design.md).
 - Memories: "on this day" from dates; trips from clusters in time and location; highlights picked by diversity of embeddings, named people, and skipping near-duplicates.
 - Cleanup: near-duplicates and bursts from embedding similarity plus timestamps.
 
@@ -168,8 +170,8 @@ One Flutter codebase, app identifier `com.santosh.nenapu`. Android 10 or newer; 
 1. **Foundation:** Go binary with PocketBase, collections and access rules, upload with dedup, embedded web shell. *Done.*
 2. **Mobile backup and timeline:** Android and iOS, background upload with previews, timeline, viewer, albums. *Built; confirmed on an Android phone except background backup. iOS not run yet.*
 3. **Web gallery.** *Browse, viewer and albums are built and served by the binary. Upload from the browser is not built.*
-4. **Mobile indexing:** ONNX Runtime, the models, vector upload, catch-up indexing from previews. *Image indexing with SigLIP 2 is built and has run on an Android phone. Face models are not built.*
-5. **Server smarts:** search, people, memories, highlights, cleanup. *Search is built. The rest is not.*
+4. **Mobile indexing:** ONNX Runtime, the models, vector upload, catch-up indexing from previews. *Image indexing with SigLIP 2 is built and has run on an Android phone. Finding and reading faces is built, not yet run on a phone.*
+5. **Server smarts:** search, people, memories, highlights, cleanup. *Search and people are built. The rest is not.*
 6. **Slideshow and editor.** *The photo editor is built, not yet run on a phone. The slideshow is not.*
 7. **macOS desktop app:** gallery, folder upload, indexing.
 8. **Later:** shared spaces UI, folder import, S3, Windows and Linux desktop, auto-edit.
@@ -187,7 +189,7 @@ One Flutter codebase, app identifier `com.santosh.nenapu`. Android 10 or newer; 
 
 ## 10. Left to the builder
 
-Still open: a score cut-off for search, clustering thresholds, memory-scoring weights, job scheduling inside the binary. The choices already made (state management, background upload, CI) are listed in [status.md](status.md).
+Still open: a score cut-off for search, memory-scoring weights, job scheduling inside the binary. The choices already made (state management, background upload, CI) are listed in [status.md](status.md).
 
 ## 11. Risks
 

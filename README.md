@@ -69,6 +69,15 @@ In the phone app, open Settings (the round button at the top) and turn on **Sear
 - Indexing runs while the app is open.
 - The web gallery has no search yet.
 
+## People
+
+Turn on **Group people** in the phone app's Settings. The phone then looks for faces in each photo while the app is open, and the server groups the ones that look alike. Once somebody is in three photos they appear under **People**, in the app and the web gallery, where you can give them a name.
+
+- It is off until you turn it on. The phone downloads two small models once (39 MB).
+- What it learns about faces is stored on your own server and nowhere else. Turning it off offers to delete all of it.
+- Nenapu would rather ask "Same person?" than guess, so one person, a child above all, can start as several groups.
+- `uv run scripts/ai/try_faces.py FOLDER` shows on your own computer how a folder of photos would be grouped.
+
 ## Accounts
 
 Nobody can register themselves. An admin adds people in **Settings > Accounts**, in the app or the web gallery, and gives each a temporary password. Nenapu asks them to choose their own when they sign in. Everyone's photos are private: admins see names, emails and storage, never photos. Whoever runs the machine can still read the files on its disk.

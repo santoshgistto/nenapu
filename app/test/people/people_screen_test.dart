@@ -1,6 +1,11 @@
+import 'dart:async';
+import 'dart:ui' as ui;
+
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu/src/library/asset_picture.dart';
+import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/library/asset.dart';
 import 'package:nenapu/src/people/face_picture.dart';
 import 'package:nenapu/src/router.dart';
@@ -246,6 +251,42 @@ void main() {
     }
   }
 
+  testWidgets('a new face does not show the old photo while it loads', (
+    t,
+  ) async {
+    final slow = _SlowPictures();
+    final container = ProviderContainer(
+      overrides: [
+        authControllerProvider.overrideWith(() => SignedInAuth(server)),
+        assetImageBuilderProvider.overrideWithValue(slow.build),
+      ],
+    );
+    addTearDown(container.dispose);
+    const box = (left: 0.1, top: 0.1, width: 0.5, height: 0.5);
+    Future<void> show(int i) async {
+      final asset = Asset.fromRecord(RecordModel.fromJson(server.assets[i]));
+      await t.pumpWidget(
+        UncontrolledProviderScope(
+          container: container,
+          child: MaterialApp(
+            home: FacePicture(asset: asset, box: box),
+          ),
+        ),
+      );
+      await t.pumpAndSettle();
+    }
+
+    final drawn = find.byWidgetPredicate(
+      (w) => w is CustomPaint && '${w.painter.runtimeType}' == '_FacePainter',
+    );
+    await show(0);
+    await t.runAsync(() => slow.arrive('a0'));
+    await t.pumpAndSettle();
+    expect(drawn, findsOneWidget);
+    await show(1);
+    expect(drawn, findsNothing);
+  });
+
   group('cutting out a face', () {
     test('is a square of 1.6 times the face around its middle', () {
       final r = faceSquare(
@@ -286,4 +327,33 @@ void main() {
       );
     });
   });
+}
+
+/// Pictures that arrive when the test says so.
+class _SlowPictures {
+  final _waiting = <String, Completer<ImageInfo>>{};
+
+  ImageProvider build(_, Asset asset, _, _) =>
+      _SlowPicture(asset.id, _waiting[asset.id] ??= Completer());
+
+  Future<void> arrive(String id) async {
+    final recorder = ui.PictureRecorder();
+    Canvas(recorder).drawRect(const Rect.fromLTWH(0, 0, 9, 9), Paint());
+    final image = await recorder.endRecording().toImage(9, 9);
+    _waiting[id]!.complete(ImageInfo(image: image));
+  }
+}
+
+class _SlowPicture extends ImageProvider<String> {
+  const _SlowPicture(this.id, this.info);
+
+  final String id;
+  final Completer<ImageInfo> info;
+
+  @override
+  Future<String> obtainKey(ImageConfiguration configuration) async => id;
+
+  @override
+  ImageStreamCompleter loadImage(String key, ImageDecoderCallback decode) =>
+      OneFrameImageStreamCompleter(info.future);
 }

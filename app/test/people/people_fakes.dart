@@ -11,6 +11,9 @@ class FakeFaceReader implements FaceReader {
   int reads = 0;
   bool closed = false;
 
+  /// How many of the next photos make the model fail.
+  int failures = 0;
+
   /// When set, every photo waits here while it is being read.
   Completer<void>? hold;
 
@@ -18,6 +21,10 @@ class FakeFaceReader implements FaceReader {
   Future<List<FoundFace>> read(Uint8List encoded) async {
     reads++;
     await hold?.future;
+    if (failures > 0) {
+      failures--;
+      throw RangeError('not in range');
+    }
     final text = utf8.decode(encoded, allowMalformed: true);
     if (text == 'broken') throw const NotAPicture();
     if (text == 'empty') return const [];
@@ -38,6 +45,9 @@ class FakeFaceReader implements FaceReader {
 class FakeFaceModels implements FaceModelSource {
   bool onDevice = false;
   int loads = 0;
+
+  /// When set, the download waits here.
+  Completer<void>? hold;
   final reader = FakeFaceReader();
 
   @override
@@ -48,6 +58,7 @@ class FakeFaceModels implements FaceModelSource {
     void Function(int received, int total)? onProgress,
   }) async {
     loads++;
+    await hold?.future;
     onDevice = true;
     return reader;
   }

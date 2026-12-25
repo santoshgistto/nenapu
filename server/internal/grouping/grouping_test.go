@@ -356,3 +356,22 @@ func BenchmarkQuestionsAmong100000(b *testing.B) {
 		g.Questions(named, nil, 20)
 	}
 }
+
+func TestARefusedGroupIsNoQuestion(t *testing.T) {
+	g := newTest()
+	person(g, "amma", 0)
+	// A sister, close enough to have been taken for her.
+	for i := range 3 {
+		f := face(fmt.Sprint("s", i), fmt.Sprint("s", i), at(0, 0.45))
+		f.Person = "sister"
+		g.Load([]Face{f})
+	}
+	named := map[string]bool{"amma": true}
+	if q := g.Questions(named, nil, 20); len(q) != 1 {
+		t.Fatalf("questions %+v", q)
+	}
+	g.Refuse("s1", "amma")
+	if q := g.Questions(named, nil, 20); len(q) != 0 {
+		t.Fatalf("asked although one of them is not her: %+v", q)
+	}
+}

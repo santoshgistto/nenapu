@@ -32,6 +32,10 @@ class FaceScanner implements PhotoScan {
   final FaceReader reader;
   final PendingPhotos _photos;
 
+  /// Photos in a row that the model failed on.
+  int _failures = 0;
+  static const _maxFailures = 10;
+
   @override
   void stop() => _photos.stop();
 
@@ -54,7 +58,13 @@ class FaceScanner implements PhotoScan {
       faces = await reader.read(picture);
     } on NotAPicture {
       return PhotoOutcome.skipped;
+    } on Object {
+      // One odd photo must not stop all the others behind it. When it
+      // keeps happening it is the model, not the photo.
+      if (++_failures >= _maxFailures) rethrow;
+      return PhotoOutcome.skipped;
     }
+    _failures = 0;
     // Turned off meanwhile: what was seen is not sent.
     if (_photos.stopped) return PhotoOutcome.waiting;
 

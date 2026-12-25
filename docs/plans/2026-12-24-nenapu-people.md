@@ -149,10 +149,10 @@ class OnnxFaceReader implements FaceReader { static Future<OnnxFaceReader> load(
 - [x] Tests: "Not Amma" on several photos removes them at once and puts them back with a notice when saving fails; the question card shows the next one after an answer, and goes away after the last; details list the people and follow the photo when swiping; naming, moving and "not this person" from details show on the People page without a reload; details without faces, on videos and on older servers look as they do today.
 
 ### Task 8: Whole check and documents
-- [ ] `scripts/ai/e2e_people.py` against a real binary with the real models, on public domain photos: people found, a correction, a restart, deleting everything.
-- [ ] Web gallery in Chrome with outside network blocked: People, a person, corrections.
+- [x] `scripts/ai/e2e_people.py` against a real binary with the real models, on public domain photos: people found, a correction, a restart, deleting everything.
+- [x] Web gallery in Chrome with outside network blocked: People, a person, corrections.
 - [ ] One APK by hand. Santosh checks on his phone: the reference vector, time per photo, heat over 500 photos, the groups, one correction of each kind.
-- [ ] Update `docs/design.md` (sections 4 to 8), `docs/status.md`, `README.md`, and the Project's copies.
+- [x] Update `docs/design.md` (sections 4 to 8), `docs/status.md`, `README.md`, and the Project's copies.
 
 ## Order
 
