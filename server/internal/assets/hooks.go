@@ -1,6 +1,7 @@
 package assets
 
 import (
+	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
 	"nenapu/server/internal/spaces"
@@ -11,14 +12,28 @@ import (
 //   - a new asset is placed in its owner's personal space, in the same
 //     transaction as the asset itself;
 //   - only the server says whether an asset is in the trash;
+//   - the files of an asset stay as they are, except that a missing preview
+//     can be added, and see CompletePath;
 //   - clients can ask whether they already hold a file (see ExistsPath).
 func Register(app core.App) {
 	registerExists(app)
 	registerMonths(app)
+	registerComplete(app)
 
 	app.OnRecordCreateRequest("assets").BindFunc(func(e *core.RecordRequestEvent) error {
 		e.Record.Set("index_state", IndexPending)
 		e.Record.Set(FieldTrashed, "")
+		e.Record.Set("earlier_sha256", "")
+		// The same file, as it was before it was replaced by the whole one.
+		known, err := findBySha(e.App, e.Record.GetString("owner"), e.Record.GetString("sha256"))
+		if err != nil {
+			return e.InternalServerError("Could not check for the file.", err)
+		}
+		if known != nil {
+			return e.BadRequestError("Failed to create record.", validation.Errors{
+				"sha256": validation.NewError("validation_not_unique", "Value must be unique."),
+			})
+		}
 		return e.Next()
 	})
 
@@ -32,7 +47,15 @@ func Register(app core.App) {
 	// How much room an asset takes is counted here, whatever a client says.
 	app.OnRecordUpdateRequest("assets").BindFunc(func(e *core.RecordRequestEvent) error {
 		e.Record.Set("bytes", e.Record.Original().GetInt("bytes"))
-		e.Record.Set(FieldTrashed, e.Record.Original().GetDateTime(FieldTrashed))
+		before := e.Record.Original()
+		e.Record.Set(FieldTrashed, before.GetDateTime(FieldTrashed))
+		e.Record.Set("earlier_sha256", before.GetString("earlier_sha256"))
+		for _, field := range []string{"original", "preview"} {
+			changed := len(e.Record.GetUnsavedFiles(field)) > 0 || e.Record.GetString(field) != before.GetString(field)
+			if changed && before.GetString(field) != "" {
+				return e.BadRequestError("The files of a photo cannot be changed.", nil)
+			}
+		}
 		return e.Next()
 	})
 	// Saving would otherwise write every field as it was when the asset was

@@ -47,6 +47,9 @@ func (s *server) add(owner *core.Record, photos ...string) []string {
 			if at, _, _ := strings.Cut(p, ","); at != "" {
 				row["taken_at"] = at + ".000Z"
 			}
+			if _, from, ok := strings.Cut(p, "from "); ok {
+				row["taken_from"] = from
+			}
 			if strings.Contains(p, "video") {
 				row["kind"] = "video"
 			}
@@ -124,6 +127,8 @@ func TestNothing(t *testing.T) {
 	s.expect("2026-12-25", "")
 	s.add(s.a, "", "", "")
 	s.add(s.a, "2024-12-25 12:00:00,trash", "2024-12-25 13:00:00", "2024-12-25 14:00:00")
+	// Nor are dates that are only a guess.
+	s.add(s.a, "2022-12-25 12:00:00,from file", "2022-12-25 13:00:00,from added", "2022-12-25 14:00:00,from name")
 	// One moment is not a day.
 	s.add(s.a, "2023-12-25 12:00:00", "2023-12-25 12:00:03", "2023-12-25 12:00:06")
 	s.expect("2026-12-25", "")

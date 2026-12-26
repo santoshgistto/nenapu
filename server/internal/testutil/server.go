@@ -3,6 +3,8 @@ package testutil
 import (
 	"bytes"
 	"encoding/json"
+	"io"
+	"mime/multipart"
 	"net/http"
 	"net/http/httptest"
 	"testing"
@@ -42,8 +44,13 @@ func (s *Server) Call(as *core.Record, method, path string, body any) (int, map[
 			s.t.Fatal(err)
 		}
 	}
-	req := httptest.NewRequest(method, "/api/"+path, &b)
-	req.Header.Set("Content-Type", "application/json")
+	return s.send(as, method, path, "application/json", &b)
+}
+
+func (s *Server) send(as *core.Record, method, path, kind string, body io.Reader) (int, map[string]any) {
+	s.t.Helper()
+	req := httptest.NewRequest(method, "/api/"+path, body)
+	req.Header.Set("Content-Type", kind)
 	if as != nil {
 		req.Header.Set("Authorization", AuthToken(s.t, as))
 	}
@@ -56,6 +63,29 @@ func (s *Server) Call(as *core.Record, method, path string, body any) (int, map[
 		}
 	}
 	return res.Code, answer
+}
+
+// Send sends a form with a file, and returns the answer.
+func (s *Server) Send(as *core.Record, method, path string, fields map[string]string, field, name string, file []byte) (int, map[string]any) {
+	s.t.Helper()
+	var b bytes.Buffer
+	form := multipart.NewWriter(&b)
+	for key, value := range fields {
+		if err := form.WriteField(key, value); err != nil {
+			s.t.Fatal(err)
+		}
+	}
+	part, err := form.CreateFormFile(field, name)
+	if err != nil {
+		s.t.Fatal(err)
+	}
+	if _, err := part.Write(file); err != nil {
+		s.t.Fatal(err)
+	}
+	if err := form.Close(); err != nil {
+		s.t.Fatal(err)
+	}
+	return s.send(as, method, path, form.FormDataContentType(), &b)
 }
 
 // Must is Call for a request that has to succeed.

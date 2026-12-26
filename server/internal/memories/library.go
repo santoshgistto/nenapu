@@ -42,7 +42,7 @@ func (l *library) dayOf(at time.Time) time.Time {
 }
 
 // between reads what was taken on these days and may be shown: nothing
-// from the trash, nothing without a picture to show, from days that were sent away, or with somebody hidden.
+// from the trash, nothing without a picture to show or with a date that is only a guess, from days that were sent away, or with somebody hidden.
 func (l *library) between(span days) ([]pick.Photo, error) {
 	var rows []struct {
 		ID       string         `db:"id"`
@@ -53,6 +53,7 @@ func (l *library) between(span days) ([]pick.Photo, error) {
 	err := l.app.DB().NewQuery(`
 		SELECT a.id, a.taken_at, a.kind, a.favorite FROM assets a
 		WHERE a.owner = {:owner} AND a.taken_at >= {:from} AND a.taken_at < {:to} AND a.trashed_at = '' AND a.preview != ''
+			AND a.taken_from NOT IN ('file', 'added')
 			AND NOT EXISTS (SELECT 1 FROM faces f INNER JOIN people p ON p.id = f.person
 				WHERE f.asset = a.id AND p.hidden)
 		ORDER BY a.taken_at, a.id`).

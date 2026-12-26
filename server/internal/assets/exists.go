@@ -1,12 +1,9 @@
 package assets
 
 import (
-	"database/sql"
-	"errors"
 	"net/http"
 	"regexp"
 
-	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 )
@@ -22,6 +19,8 @@ type existsResponse struct {
 	ID     string `json:"id"`
 	// Trashed says that it is in the trash. It is not wanted again then.
 	Trashed bool `json:"trashed"`
+	// Preview says whether there is a picture to show for it.
+	Preview bool `json:"preview"`
 }
 
 func registerExists(app core.App) {
@@ -39,13 +38,12 @@ func handleExists(e *core.RequestEvent) error {
 		return e.BadRequestError("sha256 must be 64 lowercase hex characters.", nil)
 	}
 
-	asset, err := e.App.FindFirstRecordByFilter("assets",
-		"owner = {:o} && sha256 = {:s}", dbx.Params{"o": e.Auth.Id, "s": sha})
-	if errors.Is(err, sql.ErrNoRows) {
-		return e.JSON(http.StatusOK, existsResponse{})
-	}
+	asset, err := findBySha(e.App, e.Auth.Id, sha)
 	if err != nil {
 		return e.InternalServerError("Could not check for the file.", err)
 	}
-	return e.JSON(http.StatusOK, existsResponse{Exists: true, ID: asset.Id, Trashed: InTrash(asset)})
+	if asset == nil {
+		return e.JSON(http.StatusOK, existsResponse{})
+	}
+	return e.JSON(http.StatusOK, existsResponse{Exists: true, ID: asset.Id, Trashed: InTrash(asset), Preview: asset.GetString("preview") != ""})
 }
