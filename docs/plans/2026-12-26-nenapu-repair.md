@@ -55,7 +55,7 @@ Which photos have no date of their own is asked of Android's index in one query 
 
 For each finished item: read it again; send place and date if they differ; make a preview if the server has none; hash it, and when the fingerprint is not the stored one, send the file. Then mark it. Same lock, Wi-Fi rule and retries as the backup.
 
-- [ ] Tests: each step alone and together; carries on after a restart where it stopped; a refusal by the check is counted and not tried again; gone from the phone; edited since; the location allowed later makes it look again; nothing to do shows no card; an older server shows none; numbers at the end; layouts at 390 and 1360 wide and at 200% text.
+- [x] Tests: each step alone and together; carries on after a restart where it stopped; a refusal by the check is counted and not tried again; gone from the phone; edited since; the location allowed later makes it look again; nothing to do shows no card; an older server shows none; numbers at the end; layouts at 390 and 1360 wide and at 200% text.
 
 ### Task 4: Whole check and documents
 - [ ] A script against a real binary: back up blanked files, repair, compare the stored files byte for byte with the whole ones.

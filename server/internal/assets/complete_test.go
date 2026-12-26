@@ -134,7 +134,7 @@ func TestTheWholeFileReplacesTheBlankedOne(t *testing.T) {
 		}
 		// Whichever a phone has, it is here.
 		for _, file := range [][]byte{c.whole, c.blanked} {
-			if got := l.Must(l.me, "GET", "nenapu/assets/exists?sha256="+fingerprint(file), nil); got["id"] != id {
+			if got := l.Must(l.me, "GET", "nenapu/assets/exists?sha256="+fingerprint(file), nil); got["id"] != id || got["sha256"] != fingerprint(c.whole) {
 				t.Error(name, got)
 			}
 			code, answer := l.Send(l.me, "POST", "collections/assets/records",
@@ -217,6 +217,32 @@ func TestAPhotoInTheTrashIsCompletedToo(t *testing.T) {
 	}
 	if code, _ := l.complete(l.me, id, photo); code != 200 || l.asset(id).GetDateTime("trashed_at").IsZero() {
 		t.Error(code)
+	}
+}
+
+// The phone asks for these before it corrects them, in the trash too.
+func TestAPhoneCorrectsWhatItKnowsBetter(t *testing.T) {
+	l := newLibrary(t)
+	photo, _ := whole(5000)
+	id := l.backUp(photo)
+	if _, err := l.app.DB().Update("assets", dbx.Params{"trashed_at": "2026-12-01 10:00:00.000Z"}, dbx.HashExp{"id": id}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	look := func() map[string]any {
+		return l.Must(l.me, "GET", "nenapu/assets/exists?sha256="+fingerprint(photo), nil)
+	}
+	if got := look(); got["taken_from"] != "" || got["taken_at"] != "" || got["lat"] != 0.0 || got["trashed"] != true {
+		t.Error(got)
+	}
+	l.Must(l.me, "PATCH", "collections/assets/records/"+id, map[string]any{
+		"taken_at": "2022-03-19 06:30:00.000Z", "taken_from": "name", "lat": 12.5, "lon": 77.5})
+	if got := look(); got["taken_from"] != "name" || got["taken_at"] != "2022-03-19 06:30:00.000Z" ||
+		got["lat"] != 12.5 || got["lon"] != 77.5 || got["trashed"] != true {
+		t.Error(got)
+	}
+	// What an older server does not answer tells the app not to offer it.
+	if got := l.Must(l.me, "GET", "nenapu/assets/exists?sha256="+fingerprint([]byte("none")), nil); got["taken_from"] != "" {
+		t.Error(got)
 	}
 }
 

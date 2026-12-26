@@ -3,6 +3,7 @@ import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/backup/sqlite_backup_store.dart';
+import 'package:sqlite3/sqlite3.dart';
 
 /// Every store must behave the same, so the same tests run against each.
 void _contract(String name, BackupStore Function() create) {
@@ -38,6 +39,51 @@ void _contract(String name, BackupStore Function() create) {
       expect(item.nextAttemptAt, isNull);
       expect(item.error, isNull);
       expect(item.remoteId, isNull);
+    });
+
+    test('keeps what has been looked at', () async {
+      await store.addPending(['a', 'b', 'c', 'd', 'e']);
+      Future<void> put(String id, int looked, {BackupState? state}) async =>
+          store.update(
+            (await store.get(id))!.copyWith(
+              state: state ?? BackupState.done,
+              sha256: id,
+              looked: looked,
+            ),
+          );
+      await put('a', 0);
+      await put('b', Looked.details | Looked.dated);
+      await put('c', Looked.all | Looked.placeHidden | Looked.refused);
+      await put('d', Looked.all | Looked.completed | Looked.previewed);
+      await put('e', 0, state: BackupState.failed);
+
+      Future<List<String>> left(int step, {int limit = 9}) async => [
+        for (final i in await store.toLookAt(step, t0, limit: limit)) i.localId,
+      ];
+      expect(await left(Looked.details), ['a']);
+      expect(await left(Looked.file), ['a', 'b']);
+      expect(await left(Looked.file, limit: 1), ['a']);
+
+      final hidden = await store.repairCounts(placesShown: false);
+      expect((hidden.total, hidden.toCheck), (4, 2));
+      final shown = await store.repairCounts(placesShown: true);
+      expect(shown.toCheck, 3);
+      expect(
+        (shown.completed, shown.dated, shown.previewed, shown.refused),
+        (1, 1, 1, 1),
+      );
+
+      await store.lookAgainForPlaces();
+      expect(await left(Looked.details), ['a', 'c']);
+      // What came of it before still counts.
+      expect((await store.get('c'))!.looked, Looked.refused);
+
+      final later = t0.add(const Duration(minutes: 5));
+      await store.update(
+        (await store.get('a'))!.copyWith(nextAttemptAt: later),
+      );
+      expect(await left(Looked.details), ['c']);
+      expect(await store.nextAttemptAfter(t0), later);
     });
 
     test('localIdForSha finds a backed-up item by its hash', () async {
@@ -275,6 +321,35 @@ void main() {
     );
     await app.unlock('app');
     expect(await background.tryLock('background', now), isTrue);
+  });
+
+  test('a queue from before items were completed is taken over', () async {
+    final dir = await Directory.systemTemp.createTemp('nenapu-store');
+    addTearDown(() => dir.delete(recursive: true));
+    final path = '${dir.path}/backup.db';
+    sqlite3.open(path)
+      ..execute('''
+        CREATE TABLE backup_items (
+          local_id        TEXT PRIMARY KEY,
+          sha256          TEXT,
+          state           TEXT NOT NULL DEFAULT 'pending',
+          attempts        INTEGER NOT NULL DEFAULT 0,
+          next_attempt_at INTEGER,
+          error           TEXT,
+          remote_id       TEXT
+        )
+      ''')
+      ..execute(
+        "INSERT INTO backup_items VALUES ('a', 'h1', 'done', 7, NULL, NULL, 'r1')",
+      )
+      ..close();
+    for (var i = 0; i < 2; i++) {
+      final store = SqliteBackupStore.open(path);
+      final item = (await store.get('a'))!;
+      expect((item.sha256, item.remoteId), ('h1', 'r1'));
+      expect((item.looked, item.attempts), (0, 0));
+      await store.close();
+    }
   });
 
   test('SqliteBackupStore keeps its data across reopening', () async {

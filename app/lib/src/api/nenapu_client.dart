@@ -1,6 +1,7 @@
 import 'dart:typed_data';
 
 import 'package:http/http.dart' as http;
+import 'package:nenapu_media/nenapu_media.dart' show TakenFrom;
 import 'package:pocketbase/pocketbase.dart';
 
 import '../library/asset.dart';
@@ -28,6 +29,13 @@ class ExistsResult {
     required this.exists,
     required this.id,
     this.trashed = false,
+    this.preview = false,
+    this.sha256 = '',
+    this.takenAt,
+    this.takenFrom,
+    this.lat = 0,
+    this.lon = 0,
+    this.knowsDetails = false,
   });
 
   final bool exists;
@@ -37,6 +45,22 @@ class ExistsResult {
 
   /// Whether it is in the trash. A backup leaves it there.
   final bool trashed;
+
+  /// Whether there is a picture to show for it.
+  final bool preview;
+
+  /// The fingerprint of the stored file. Another one than was asked for
+  /// when the file has been replaced by the whole one.
+  final String sha256;
+
+  final DateTime? takenAt;
+  final TakenFrom? takenFrom;
+  final double lat;
+  final double lon;
+
+  /// Whether the server says all this. An older one does not, and cannot
+  /// complete a backup either.
+  final bool knowsDetails;
 }
 
 /// Everything the app says to a Nenapu server goes through here.
@@ -159,6 +183,13 @@ class NenapuClient {
       exists: body['exists'] == true,
       id: (body['id'] as String?) ?? '',
       trashed: body['trashed'] == true,
+      preview: body['preview'] == true,
+      sha256: (body['sha256'] as String?) ?? '',
+      takenAt: DateTime.tryParse((body['taken_at'] as String?) ?? ''),
+      takenFrom: TakenFrom.values.asNameMap()[body['taken_from']],
+      lat: (body['lat'] as num?)?.toDouble() ?? 0,
+      lon: (body['lon'] as num?)?.toDouble() ?? 0,
+      knowsDetails: body.containsKey('taken_from'),
     );
   });
 

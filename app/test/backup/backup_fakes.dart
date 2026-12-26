@@ -6,6 +6,8 @@ import 'package:flutter_riverpod/misc.dart' show Override;
 import 'package:nenapu/src/backup/background_scheduler.dart';
 import 'package:nenapu/src/backup/backup_controller.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
+import 'package:nenapu/src/api/nenapu_client.dart';
+import 'package:nenapu/src/backup/repair_server.dart';
 import 'package:nenapu/src/backup/uploader.dart';
 import 'package:nenapu_media/nenapu_media.dart';
 
@@ -20,6 +22,7 @@ class FakeLibrary implements LocalLibrary {
       localId: id,
       kind: kind,
       takenAt: DateTime.utc(2026, 12, 20, 10),
+      takenFrom: TakenFrom.camera,
       width: 4000,
       height: 3000,
       duration: Duration.zero,
@@ -28,6 +31,9 @@ class FakeLibrary implements LocalLibrary {
       modifiedAt: DateTime.utc(2026, 12, 20, 10),
     );
   }
+
+  /// What the originals hold; something else by default.
+  final held = <String, String>{};
 
   /// Files handed back.
   final released = <String>[];
@@ -119,6 +125,11 @@ class FakeLibrary implements LocalLibrary {
       final dir = await Directory.systemTemp.createTemp('nenapu-fake');
       return File('${dir.path}/$localId.jpg')..writeAsBytesSync(photo);
     }
+    final content = held[localId];
+    if (content != null) {
+      final file = File('${Directory.systemTemp.path}/nenapu-held-$localId');
+      return file..writeAsStringSync(content);
+    }
     if (!entries.containsKey(localId)) {
       throw const OriginalUnavailable('Not on this phone.');
     }
@@ -159,6 +170,59 @@ class FakeUploader implements Uploader {
   }
 }
 
+/// What the server has, by the fingerprint it was backed up with.
+class FakeRepairServer implements RepairServer {
+  final photos = <String, ExistsResult>{};
+  final corrections = <String, List<Object?>>{};
+  final previews = <String, List<int>>{};
+  final sent = <String, String>{};
+
+  /// An older server says nothing about dates and places.
+  bool knowsDetails = true;
+
+  /// Ids whose stored file differs in more than what was blanked.
+  final refuses = <String>{};
+
+  /// Called before each request with what it is; may throw.
+  void Function(String request)? before;
+
+  Future<T> _answer<T>(String request, T Function() answer) async {
+    before?.call(request);
+    await null;
+    return answer();
+  }
+
+  @override
+  Future<ExistsResult> look(String sha256) => _answer(
+    'look $sha256',
+    () =>
+        photos[sha256] ??
+        ExistsResult(exists: false, id: '', knowsDetails: knowsDetails),
+  );
+
+  @override
+  Future<void> correct(
+    String id, {
+    DateTime? takenAt,
+    TakenFrom? takenFrom,
+    ({double lat, double lon})? place,
+  }) => _answer('correct $id', () {
+    corrections[id] = [takenAt, takenFrom, place];
+  });
+
+  @override
+  Future<void> addPreview(String id, List<int> jpeg) =>
+      _answer('preview $id', () => previews[id] = jpeg);
+
+  @override
+  Future<bool> complete(String id, String sha256, File original) =>
+      _answer('complete $id', () {
+        if (refuses.contains(id)) return false;
+        sent[id] = original.readAsStringSync();
+        return true;
+      });
+}
+
 class FakeScheduler implements BackgroundScheduler {
   /// Every call, as "schedule(unmetered)" / "schedule(any)" / "cancel".
   final calls = <String>[];
@@ -190,7 +254,10 @@ List<Override> backupOverrides({
   bool onWifi = true,
   bool supported = true,
   FakeScheduler? scheduler,
+  RepairServer? repairServer,
 }) => [
+  if (repairServer != null)
+    repairServerFactoryProvider.overrideWithValue((client) => repairServer),
   backgroundSchedulerProvider.overrideWithValue(scheduler ?? FakeScheduler()),
   backupSupportedProvider.overrideWithValue(supported),
   localLibraryProvider.overrideWithValue(library),

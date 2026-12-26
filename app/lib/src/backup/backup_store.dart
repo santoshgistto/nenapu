@@ -19,6 +19,59 @@ enum BackupState {
   failed,
 }
 
+/// What has been done to complete an item that is on the server, as bits
+/// of [BackupItem.looked]. Items from before Nenapu asked for the place
+/// have none of them.
+abstract final class Looked {
+  /// Its date and place were compared with the server's.
+  static const details = 1;
+
+  /// So was its file.
+  static const file = 2;
+
+  /// The phone kept the place back, so it is worth looking again once it
+  /// does not.
+  static const placeHidden = 4;
+
+  // What came of it, for the numbers at the end.
+  static const completed = 8;
+  static const dated = 16;
+  static const previewed = 32;
+  static const gone = 64;
+  static const refused = 128;
+
+  static const all = details | file;
+
+  /// An item sent with everything that was known.
+  static int sent({required bool whole}) => whole ? all : all | placeHidden;
+}
+
+/// How far the server's copies have been completed.
+class RepairCounts {
+  const RepairCounts({
+    this.total = 0,
+    this.toCheck = 0,
+    this.completed = 0,
+    this.dated = 0,
+    this.previewed = 0,
+    this.gone = 0,
+    this.refused = 0,
+  });
+
+  /// Everything backed up from this phone.
+  final int total;
+
+  final int toCheck;
+  final int completed;
+  final int dated;
+  final int previewed;
+  final int gone;
+  final int refused;
+
+  /// What the server shows differently since.
+  int get changes => completed + dated + previewed;
+}
+
 const _keep = Object();
 
 /// One photo or video in the backup queue.
@@ -31,6 +84,7 @@ class BackupItem {
     this.nextAttemptAt,
     this.error,
     this.remoteId,
+    this.looked = 0,
   });
 
   /// The phone gallery's id for the item.
@@ -53,6 +107,9 @@ class BackupItem {
   /// The asset's id on the server, once it is there.
   final String? remoteId;
 
+  /// See [Looked].
+  final int looked;
+
   /// A copy with some fields changed. Passing null for a nullable field
   /// clears it; leaving it out keeps it.
   BackupItem copyWith({
@@ -62,6 +119,7 @@ class BackupItem {
     Object? nextAttemptAt = _keep,
     Object? error = _keep,
     Object? remoteId = _keep,
+    int? looked,
   }) {
     return BackupItem(
       localId: localId,
@@ -75,6 +133,7 @@ class BackupItem {
       remoteId: identical(remoteId, _keep)
           ? this.remoteId
           : remoteId as String?,
+      looked: looked ?? this.looked,
     );
   }
 }
@@ -124,6 +183,20 @@ abstract class BackupStore {
 
   /// Returns items left half-done by a crash or a kill to pending.
   Future<void> resetInterrupted();
+
+  /// Backed-up items of which [step], a bit of [Looked], has not been done
+  /// and that may be tried at [now].
+  Future<List<BackupItem>> toLookAt(
+    int step,
+    DateTime now, {
+    required int limit,
+  });
+
+  /// Has the items looked at again whose place the phone kept back.
+  Future<void> lookAgainForPlaces();
+
+  /// [placesShown] counts those as still to check.
+  Future<RepairCounts> repairCounts({required bool placesShown});
 
   /// The earliest time after [now] at which a waiting item comes due.
   Future<DateTime?> nextAttemptAfter(DateTime now);
@@ -240,12 +313,59 @@ class MemoryBackupStore implements BackupStore {
     }
   }
 
+  Iterable<BackupItem> get _onServer => _items.values.where(
+    (i) => i.state == BackupState.done && i.sha256 != null,
+  );
+
+  @override
+  Future<List<BackupItem>> toLookAt(
+    int step,
+    DateTime now, {
+    required int limit,
+  }) async => _onServer
+      .where(
+        (i) =>
+            i.looked & step == 0 && !(i.nextAttemptAt?.isAfter(now) ?? false),
+      )
+      .take(limit)
+      .toList();
+
+  @override
+  Future<void> lookAgainForPlaces() async {
+    for (final item in _onServer.toList()) {
+      if (item.looked & Looked.placeHidden == 0) continue;
+      _items[item.localId] = item.copyWith(
+        looked: item.looked & ~(Looked.all | Looked.placeHidden),
+      );
+    }
+  }
+
+  @override
+  Future<RepairCounts> repairCounts({required bool placesShown}) async {
+    int having(int bit) => _onServer.where((i) => i.looked & bit != 0).length;
+    return RepairCounts(
+      total: _onServer.length,
+      toCheck: _onServer
+          .where(
+            (i) =>
+                i.looked & Looked.all != Looked.all ||
+                placesShown && i.looked & Looked.placeHidden != 0,
+          )
+          .length,
+      completed: having(Looked.completed),
+      dated: having(Looked.dated),
+      previewed: having(Looked.previewed),
+      gone: having(Looked.gone),
+      refused: having(Looked.refused),
+    );
+  }
+
   @override
   Future<DateTime?> nextAttemptAfter(DateTime now) async {
     DateTime? earliest;
     for (final item in _items.values) {
       final at = item.nextAttemptAt;
-      if (item.state != BackupState.pending || at == null || !at.isAfter(now)) {
+      if (item.state == BackupState.failed || at == null || !at.isAfter(now)) {
         continue;
       }
       if (earliest == null || at.isBefore(earliest)) earliest = at;

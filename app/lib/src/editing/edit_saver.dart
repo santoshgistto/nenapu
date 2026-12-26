@@ -187,6 +187,7 @@ class EditSaver {
             sha256: sha,
             state: BackupState.done,
             remoteId: remoteId,
+            looked: Looked.all,
           ),
         );
       } on Object {
