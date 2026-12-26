@@ -252,22 +252,22 @@ func TestQuestions(t *testing.T) {
 	g.Add([]Face{face("x", "x", at(1, 0.4)), face("no", "no", at(1, 0.3))})
 	named := map[string]bool{"amma": true, "akka": true}
 
-	q := g.Questions(named, nil, 20)
+	q := g.Questions(named, nil, nil, 20)
 	if len(q) != 2 || q[0].Person != "amma" || q[0].Other != "two" || q[1].Face != "x" || q[1].Person != "akka" {
 		t.Fatalf("questions %+v", q)
 	}
-	if q := g.Questions(named, nil, 1); len(q) != 1 {
+	if q := g.Questions(named, nil, nil, 1); len(q) != 1 {
 		t.Fatalf("limit: %+v", q)
 	}
-	if q := g.Questions(named, map[string]bool{"akka": true}, 20); len(q) != 1 {
+	if q := g.Questions(named, map[string]bool{"akka": true}, nil, 20); len(q) != 1 {
 		t.Fatalf("hidden: %+v", q)
 	}
-	if q := g.Questions(map[string]bool{"amma": true, "akka": true, "two": true}, nil, 20); len(q) != 1 {
+	if q := g.Questions(map[string]bool{"amma": true, "akka": true, "two": true}, nil, nil, 20); len(q) != 1 {
 		t.Fatalf("both named: %+v", q)
 	}
 	g.Refuse("x", "akka")
 	g.Apart("two", "amma")
-	if q := g.Questions(named, nil, 20); len(q) != 0 {
+	if q := g.Questions(named, nil, nil, 20); len(q) != 0 {
 		t.Fatalf("answered: %+v", q)
 	}
 }
@@ -279,7 +279,7 @@ func TestSeenTogetherIsNoQuestion(t *testing.T) {
 		a.Person, b.Person = "a", "b"
 		g.Load([]Face{a, b})
 	}
-	if q := g.Questions(nil, nil, 20); len(q) != 0 {
+	if q := g.Questions(nil, nil, nil, 20); len(q) != 0 {
 		t.Fatalf("questions %+v", q)
 	}
 }
@@ -353,7 +353,7 @@ func BenchmarkQuestionsAmong100000(b *testing.B) {
 	g := benchGroups()
 	named := map[string]bool{"person0": true, "person2": true, "person4": true}
 	for b.Loop() {
-		g.Questions(named, nil, 20)
+		g.Questions(named, nil, nil, 20)
 	}
 }
 
@@ -367,11 +367,11 @@ func TestARefusedGroupIsNoQuestion(t *testing.T) {
 		g.Load([]Face{f})
 	}
 	named := map[string]bool{"amma": true}
-	if q := g.Questions(named, nil, 20); len(q) != 1 {
+	if q := g.Questions(named, nil, nil, 20); len(q) != 1 {
 		t.Fatalf("questions %+v", q)
 	}
 	g.Refuse("s1", "amma")
-	if q := g.Questions(named, nil, 20); len(q) != 0 {
+	if q := g.Questions(named, nil, nil, 20); len(q) != 0 {
 		t.Fatalf("asked although one of them is not her: %+v", q)
 	}
 }
@@ -394,18 +394,18 @@ func TestCover(t *testing.T) {
 		}
 		c.odd.ID, c.odd.Asset, c.odd.Person, c.odd.Usable = "odd", "odd", "amma", true
 		g.Load([]Face{c.odd})
-		if got := g.Cover("amma"); (got == "odd") != c.want {
+		if got := g.Cover("amma", nil); (got == "odd") != c.want {
 			t.Errorf("%s: %q", name, got)
 		}
 	}
 
 	g := newTest()
-	if got := g.Cover("nobody"); got != "" {
+	if got := g.Cover("nobody", nil); got != "" {
 		t.Error(got)
 	}
 	// All they have, put there by hand.
 	g.Load([]Face{{ID: "one", Asset: "1", Person: "ravi", Pixels: 20, Score: 0.7, Vector: at(1, 1)}})
-	if got := g.Cover("ravi"); got != "one" {
+	if got := g.Cover("ravi", nil); got != "one" {
 		t.Error(got)
 	}
 }

@@ -54,7 +54,7 @@ func handleMonths(e *core.RequestEvent) error {
 		NewQuery(`SELECT strftime('%Y-%m', [[at]], {:offset}) AS [[month]],
 				COUNT(*) AS [[count]], [[id]] AS [[cover]], MAX([[at]])
 			FROM (SELECT [[id]], COALESCE(NULLIF([[taken_at]], ''), [[created]]) AS [[at]]
-				FROM {{assets}} WHERE [[owner]] = {:owner})
+				FROM {{assets}} WHERE [[owner]] = {:owner} AND [[trashed_at]] = '')
 			GROUP BY 1 HAVING [[month]] IS NOT NULL ORDER BY 1 DESC`).
 		Bind(dbx.Params{"owner": e.Auth.Id, "offset": fmt.Sprintf("%+d minutes", offset)}).
 		All(&rows)

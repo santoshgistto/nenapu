@@ -20,6 +20,8 @@ var sha256Re = regexp.MustCompile(SHA256Pattern)
 type existsResponse struct {
 	Exists bool   `json:"exists"`
 	ID     string `json:"id"`
+	// Trashed says that it is in the trash. It is not wanted again then.
+	Trashed bool `json:"trashed"`
 }
 
 func registerExists(app core.App) {
@@ -45,5 +47,5 @@ func handleExists(e *core.RequestEvent) error {
 	if err != nil {
 		return e.InternalServerError("Could not check for the file.", err)
 	}
-	return e.JSON(http.StatusOK, existsResponse{Exists: true, ID: asset.Id})
+	return e.JSON(http.StatusOK, existsResponse{Exists: true, ID: asset.Id, Trashed: InTrash(asset)})
 }

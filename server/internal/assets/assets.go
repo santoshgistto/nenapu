@@ -2,6 +2,8 @@
 // initialised and how it lands in its owner's personal space.
 package assets
 
+import "ganigeorgiev.com/pocketbase/pocketbase/core"
+
 // SHA256Pattern is the only accepted form of a content fingerprint:
 // 64 lowercase hex characters.
 const SHA256Pattern = `^[a-f0-9]{64}$`
@@ -18,3 +20,10 @@ const (
 	IndexPending = "pending"
 	IndexDone    = "done"
 )
+
+// FieldTrashed is when an asset was put in the trash, empty while it is
+// not. Whatever reads assets has to leave those in the trash out.
+const FieldTrashed = "trashed_at"
+
+// InTrash tells whether an asset waits to be deleted.
+func InTrash(asset *core.Record) bool { return !asset.GetDateTime(FieldTrashed).IsZero() }

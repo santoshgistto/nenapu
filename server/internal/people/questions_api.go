@@ -38,7 +38,15 @@ func (s *store) questions(e *core.RequestEvent) error {
 			named[p.ID] = p.Name != ""
 			hidden[p.ID] = p.Hidden
 		}
-		for _, q := range g.Questions(named, hidden, maxQuestions) {
+		// Somebody whose photos are all in the trash is not listed.
+		for _, id := range g.People() {
+			hidden[id] = hidden[id] || people[id] == nil
+		}
+		trashed, err := inTrash(e.App, e.Auth.Id)
+		if err != nil {
+			return err
+		}
+		for _, q := range g.Questions(named, hidden, trashed, maxQuestions) {
 			item := question{Person: people[q.Person], Other: people[q.Other]}
 			if q.Face != "" {
 				if item.Face, err = loadFace(e.App, q.Face); err != nil {

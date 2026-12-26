@@ -105,8 +105,11 @@ func list(app core.App, g *grouping.Groups, owner, id string) ([]*person, error)
 		FROM people p
 		INNER JOIN spaces s ON s.id = p.space AND s.owner = {:owner}
 		INNER JOIN (SELECT person, COUNT(DISTINCT asset) AS photos FROM faces
+			INNER JOIN assets a ON a.id = asset AND a.trashed_at = ''
 			WHERE person != '' GROUP BY person) c ON c.person = p.id
-		INNER JOIN faces f ON f.id = (SELECT b.id FROM faces b WHERE b.person = p.id
+		INNER JOIN faces f ON f.id = (SELECT b.id FROM faces b
+			INNER JOIN assets a ON a.id = b.asset AND a.trashed_at = ''
+			WHERE b.person = p.id
 			ORDER BY b.id = p.cover DESC, b.score >= 0.8 DESC, b.pixels DESC, b.id LIMIT 1)
 		WHERE {:id} = '' OR p.id = {:id}
 		ORDER BY p.name = '', c.photos DESC, p.name, p.id`).
@@ -115,9 +118,13 @@ func list(app core.App, g *grouping.Groups, owner, id string) ([]*person, error)
 	if err != nil {
 		return nil, err
 	}
+	trashed, err := inTrash(app, owner)
+	if err != nil {
+		return nil, err
+	}
 	best := map[int]string{}
 	for i, r := range rows {
-		if face := g.Cover(r.ID); !r.Chosen && face != "" {
+		if face := g.Cover(r.ID, trashed); !r.Chosen && face != "" {
 			best[i] = face
 		}
 	}
@@ -156,6 +163,22 @@ func list(app core.App, g *grouping.Groups, owner, id string) ([]*person, error)
 		}
 	}
 	return people, nil
+}
+
+// inTrash returns which of the account's photos are in the trash. Their
+// faces stay with their people, but are not shown.
+func inTrash(app core.App, owner string) (map[string]bool, error) {
+	var ids []string
+	err := app.DB().NewQuery(`SELECT id FROM assets WHERE owner = {:owner} AND trashed_at != ''`).
+		Bind(dbx.Params{"owner": owner}).Column(&ids)
+	if err != nil {
+		return nil, err
+	}
+	trashed := make(map[string]bool, len(ids))
+	for _, id := range ids {
+		trashed[id] = true
+	}
+	return trashed, nil
 }
 
 func assetsByID(app core.App, ids []string) (map[string]*core.Record, error) {
@@ -227,7 +250,7 @@ func listAssets(e *core.RequestEvent) error {
 	}
 	var ids []string
 	err = e.App.DB().NewQuery(`SELECT a.id FROM assets a
-			WHERE a.id IN (SELECT asset FROM faces WHERE person = {:person})
+			WHERE a.trashed_at = '' AND a.id IN (SELECT asset FROM faces WHERE person = {:person})
 			ORDER BY COALESCE(NULLIF(a.taken_at, ''), a.created) DESC, a.id
 			LIMIT {:limit} OFFSET {:offset}`).
 		Bind(dbx.Params{"person": p.Id, "limit": pageSize + 1, "offset": (page - 1) * pageSize}).

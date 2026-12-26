@@ -1,6 +1,6 @@
 # Nenapu: trash
 
-Date: 2026-12-25 · Status: waits for Santosh's approval · Issue #107 · Builds on [design.md](../design.md)
+Date: 2026-12-25 · Status: approved by Santosh, 2026-12-25 · Issue #107 · Builds on [design.md](../design.md)
 
 ## 1. What and why
 

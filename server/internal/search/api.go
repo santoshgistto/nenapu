@@ -6,6 +6,7 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
+	"nenapu/server/internal/assets"
 	"nenapu/server/internal/embeddings"
 	"nenapu/server/internal/vectors"
 )
@@ -42,7 +43,7 @@ func Register(app core.App) {
 				return err
 			}
 			// Stored vectors are already checked and at length 1.
-			if v, err := vectors.Decode(e.Record.GetString("vector")); err == nil {
+			if v, err := vectors.Decode(e.Record.GetString("vector")); err == nil && !assets.InTrash(asset) {
 				ix.stored(asset.GetString("owner"), asset.Id, v)
 			}
 		}
@@ -52,6 +53,18 @@ func Register(app core.App) {
 	app.OnRecordAfterDeleteSuccess("embeddings").BindFunc(func(e *core.RecordEvent) error {
 		if e.Record.GetString("model_id") == embeddings.CurrentModel {
 			ix.deleted(e.Record.GetString("asset"))
+		}
+		return e.Next()
+	})
+
+	// What is in the trash is not found; restored, it is again.
+	app.OnRecordAfterUpdateSuccess("assets").BindFunc(func(e *core.RecordEvent) error {
+		if assets.InTrash(e.Record) {
+			ix.deleted(e.Record.Id)
+		} else if owner := e.Record.GetString("owner"); ix.lacks(owner, e.Record.Id) {
+			if err := ix.restore(e.App, owner, e.Record.Id); err != nil {
+				return err
+			}
 		}
 		return e.Next()
 	})

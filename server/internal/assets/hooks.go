@@ -10,6 +10,7 @@ import (
 //   - a new asset always starts unindexed, whatever the client sent;
 //   - a new asset is placed in its owner's personal space, in the same
 //     transaction as the asset itself;
+//   - only the server says whether an asset is in the trash;
 //   - clients can ask whether they already hold a file (see ExistsPath).
 func Register(app core.App) {
 	registerExists(app)
@@ -17,6 +18,7 @@ func Register(app core.App) {
 
 	app.OnRecordCreateRequest("assets").BindFunc(func(e *core.RecordRequestEvent) error {
 		e.Record.Set("index_state", IndexPending)
+		e.Record.Set(FieldTrashed, "")
 		return e.Next()
 	})
 
@@ -30,8 +32,30 @@ func Register(app core.App) {
 	// How much room an asset takes is counted here, whatever a client says.
 	app.OnRecordUpdateRequest("assets").BindFunc(func(e *core.RecordRequestEvent) error {
 		e.Record.Set("bytes", e.Record.Original().GetInt("bytes"))
+		e.Record.Set(FieldTrashed, e.Record.Original().GetDateTime(FieldTrashed))
 		return e.Next()
 	})
+	// Saving would otherwise write every field as it was when the asset was
+	// read, and so could take an asset out of the trash again that was put
+	// there in the meantime.
+	app.OnRecordUpdate("assets").BindFunc(func(e *core.RecordEvent) error {
+		e.Record.IgnoreUnchangedFields(true)
+		return e.Next()
+	})
+
+	// An album does not show a cover that is in the trash.
+	app.OnRecordEnrich("albums").BindFunc(func(e *core.RecordEnrichEvent) error {
+		if err := e.Next(); err != nil {
+			return err
+		}
+		if cover := e.Record.ExpandedOne("cover"); cover != nil && InTrash(cover) {
+			expand := e.Record.Expand()
+			delete(expand, "cover")
+			e.Record.SetExpand(expand)
+		}
+		return nil
+	})
+
 	app.OnRecordCreate("assets").BindFunc(countBytes)
 	app.OnRecordUpdate("assets").BindFunc(countBytes)
 
