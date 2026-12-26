@@ -38,13 +38,13 @@ class _Library implements LocalLibrary {
   final released = <String>[];
 
   @override
-  Future<bool?> locationAllowed() async => true;
+  Future<bool?> locationAllowed() async => whole;
 
   @override
   Future<bool?> askForLocation() async => true;
 
   @override
-  bool isWhole(File original) => whole;
+  Future<bool> isGone(String localId) async => false;
 
   bool whole = true;
 

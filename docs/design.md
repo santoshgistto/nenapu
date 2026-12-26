@@ -94,7 +94,7 @@ Santosh is the first user. It is built as a general product from day one, so it 
 
 **Dedup.** The client asks `GET /api/nenapu/assets/exists?sha256=…` before uploading; if the same account already has the file, the upload is skipped. A unique index on (owner, sha256) rejects any duplicate that slips past the check.
 
-**Whole files.** Android hands out photos with the place blanked unless the app may see it. A whole file sent later replaces the blanked one inside the same record, after the server has compared the two; the earlier fingerprint is kept, so that a phone with the blanked copy does not send it again. See [the repair design](plans/2026-12-26-nenapu-repair-design.md).
+**Whole files.** Android hands out photos with the place blanked unless the app may see it. A whole file sent later replaces the blanked one inside the same record, after the server has compared the two; the earlier fingerprint is kept, so that a phone with the blanked copy does not send it again. The app knows whether a file is whole only from Android's permission, before and after reading it. See [the repair design](plans/2026-12-26-nenapu-repair-design.md).
 
 **Trash.** Deleting a photo, from any client, sets `trashed_at` and nothing else. Rules on the collections and Nenapu's own queries leave such photos out everywhere but in the trash. After 30 days the server deletes them for good; it looks when it starts and every six hours. A photo in the trash counts as already backed up. Whatever reads photos in future has to leave these out too; `server/internal/app/trash_test.go` is where to add it. See [the trash design](plans/2026-12-25-nenapu-trash-design.md).
 

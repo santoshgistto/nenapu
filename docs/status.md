@@ -49,8 +49,8 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
 | Trash, end to end | `scripts/e2e_trash.py` against a real binary: 12 checks, and the clean-up at the start after moving dates back in the database. Deleting, Undo and the Trash page in Chrome, wide and phone-sized. An independent review of the whole change found nine things, all put right with a test each |
-| Completing a backup, end to end | `app/test_server/repair_test.dart`: the app's own backup and repair against a real binary, with made-up photos and a video blanked the way Android's source does it, compared byte for byte afterwards; also an edited, a deleted and a trashed one, and backing up once more with the phone's list lost |
-| App logic | 663 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
+| Completing a backup, end to end | `app/test_server/repair_test.dart`: the app's own backup and repair against a real binary, with made-up photos and a video blanked the way Android's source does it, compared byte for byte afterwards; also an edited, a deleted and a trashed one, and backing up once more with the phone's list lost. An upload that took 5½ minutes arrived whole. An independent review found eight things, one of them critical (the app could not tell a blanked file from a whole one on Android 11 and later); all put right, with tests |
+| App logic | 672 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | People, end to end | `scripts/ai/e2e_people.py` against a real binary with the real models. Strictness: 479 faces from Santosh's family photos, children included, checked by him (`scripts/ai/try_faces.py`). Screens in Chrome with real faces, wide and phone-sized, outside network blocked |
 | Grouping people on a phone | Two test reports from Santosh's Pixel 10, 2026-12-25; the second unplugged: 300 photos, 1,105 faces, all photos read, the known portrait matches 0.999. 0.5 s a photo, 48 mAh (about 3.5% of the battery for 1,000 photos), 25 to 29 °C and not slowed down by heat. Memory 357 MB before, 715 MB at most (884 and 1,132 MB before the models were freed). At 0.60: 60 groups, no clear mix-up seen in the pictures; 4 questions, 3 of them likely the same person |
@@ -64,7 +64,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - The faster navigation on a phone: checked in tests and in Chrome only. Whether taps lagged during backup before files were checksummed off the main thread is not known.
 - The trash on a phone, and that a backup from the phone leaves a deleted photo in the trash: checked in tests and with made-up uploads only.
 - Emptying a trash with thousands of photos on a Raspberry Pi.
-- Completing a backup on a phone: how Android blanks a file is known from its source only, for photos as well as videos. Whether photos without a preview are videos is not known yet.
+- Completing a backup on a phone, on which the gallery package now also asks for permissions through `permission_handler`: how Android blanks a file is known from its source only, for photos as well as videos. Whether photos without a preview are videos is not known yet.
 - Memories on a phone; no memory of a person or a trip exists yet.
 - Search quality on a real library, and whether the order of results is good.
 - Indexing speed on a phone, and battery and heat while it runs.
@@ -114,6 +114,8 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 - Completing a backup needs the phone's own list of what it sent. After the app has been reinstalled, photos whose place was blanked arrive once more as new ones, if they had not been completed.
 - A photo whose blanked copy was edited on the phone afterwards stays as it was backed up.
 - A date cannot be changed by hand.
+- An edit saved from a photo with a wrong date, before dates were corrected, keeps that date and counts as the camera's.
+- While a file arrives, the server needs room for about two more copies of it.
 - Background uploads show no notification.
 - Edited photos keep the date and place but no other camera details, and are saved in standard colour (sRGB) and at most 8192 pixels a side.
 - An edit cannot be reopened to change it, is not linked to its original, and is not added to the original's albums.

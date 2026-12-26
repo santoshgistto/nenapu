@@ -89,7 +89,7 @@ class _Phone implements LocalLibrary {
   }
 
   @override
-  bool isWhole(File original) => original.path.contains('_o_');
+  Future<bool> isGone(String localId) async => !photos.containsKey(localId);
 
   @override
   Future<void> release(File original) => original.delete();

@@ -88,7 +88,7 @@ abstract class LocalLibrary {
 
   /// Whether the phone lets the app see where photos were taken. While it
   /// does not, it blanks the place in every file it hands out. Null when
-  /// that cannot be found out, as in background work.
+  /// that cannot be found out.
   Future<bool?> locationAllowed();
 
   /// Asks for it, and reports the same.
@@ -110,13 +110,14 @@ abstract class LocalLibrary {
   Future<Uint8List?> rendition(String localId, {int longEdge = 448});
 
   /// The file exactly as the camera wrote it, or with the place blanked:
-  /// see [isWhole]. Hand it to [release] when done with it.
+  /// see [locationAllowed]. Hand it to [release] when done with it.
   ///
   /// Throws [OriginalUnavailable] if it cannot be read.
   Future<File> original(String localId);
 
-  /// Whether a file from [original] has everything in it.
-  bool isWhole(File original);
+  /// Whether an item is known to have left the phone. False when that
+  /// cannot be found out, or the user chose which photos the app may see.
+  Future<bool> isGone(String localId);
 
   /// Deletes a file from [original] when it is only a copy made for the
   /// app. The photo itself is never touched.

@@ -27,19 +27,21 @@ void main() {
   late MemoryBackupStore phoneStore;
   final edited = jpeg(300, 200);
 
-  Asset original({String takenAt = '2024-03-03 10:00:00.000Z'}) =>
-      Asset.fromRecord(
-        RecordModel.fromJson(
-          FakeServer.assetJson(
-            'a1',
-            takenAt: takenAt,
-            takenFrom: 'name',
-            created: '2024-05-05 09:00:00.000Z',
-            lat: 12.9716,
-            lon: 77.5946,
-          ),
-        ),
-      );
+  Asset original({
+    String takenAt = '2024-03-03 10:00:00.000Z',
+    String takenFrom = 'name',
+  }) => Asset.fromRecord(
+    RecordModel.fromJson(
+      FakeServer.assetJson(
+        'a1',
+        takenAt: takenAt,
+        takenFrom: takenFrom,
+        created: '2024-05-05 09:00:00.000Z',
+        lat: 12.9716,
+        lon: 77.5946,
+      ),
+    ),
+  );
 
   setUp(() async {
     library = FakeLibrary();
@@ -88,6 +90,17 @@ void main() {
     final exif = img.decodeJpgExif(file)!;
     expect(exif.exifIfd[0x9003], isNotNull);
     expect(exif.gpsIfd[2], isNotNull);
+  });
+
+  test('a date that is only a guess is not written into the file', () async {
+    await save(asset: original(takenFrom: 'added'));
+    final job = uploader.jobs.single;
+    expect(job.takenAt, DateTime.utc(2024, 3, 3, 10));
+    expect(job.takenFrom, TakenFrom.added);
+    final exif = img.decodeJpgExif(
+      Uint8List.fromList(uploader.originals.single),
+    )!;
+    expect(exif.exifIfd[0x9003], isNull);
   });
 
   test('a photo with no known date stays beside its original', () async {

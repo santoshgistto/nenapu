@@ -133,7 +133,7 @@ void main() {
     final away = server(() => throw const SocketException('gone'));
     await expectLater(
       away.complete('r1', 'c' * 64, original),
-      throwsA(isA<ServerAway>()),
+      throwsA(isA<FileNotSent>()),
     );
     await expectLater(away.look('a' * 64), throwsA(isA<ServerAway>()));
   });

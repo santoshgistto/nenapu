@@ -59,7 +59,7 @@ For each finished item: read it again; send place and date if they differ; make 
 
 ### Task 4: Whole check and documents
 - [x] A script against a real binary: back up blanked files, repair, compare the stored files byte for byte with the whole ones.
-- [ ] One independent review.
+- [x] One independent review.
 - [ ] Santosh, on his phone: copy `pb_data`, start the repair, and run `try-memories` again. It prints how many photos have a place. Look at 25 December 2026.
 - [ ] Find out what the photos without a preview are.
 - [x] Update `docs/design.md`, `docs/status.md`, and the Project's copies.

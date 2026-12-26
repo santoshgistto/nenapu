@@ -306,6 +306,102 @@ void main() {
     expect((await counts()).toCheck, 0);
   });
 
+  test(
+    'a file that never gets through is tried ever less, then left',
+    () async {
+      await backedUp('a');
+      await backedUp('b');
+      var tries = 0;
+      server.before = (r) {
+        if (r != 'complete r-a') return;
+        tries++;
+        throw const FileNotSent('reset');
+      };
+      for (var minute = 0; minute < 24 * 60; minute++) {
+        await engine().run();
+        now = now.add(const Duration(minutes: 1));
+      }
+      expect(tries, 8);
+      final c = await counts();
+      expect((c.toCheck, c.completed, c.refused), (0, 1, 1));
+    },
+  );
+
+  test('a file is put behind the others before it is sent', () async {
+    // Android may end the background work in the middle of a large video.
+    await backedUp('a');
+    BackupItem? during;
+    server.whileSending = () async => during = await store.get('a');
+    await engine().run();
+    expect(during!.attempts, 1);
+    expect(during!.nextAttemptAt!.isAfter(now), isTrue);
+    final after = (await store.get('a'))!;
+    expect((after.attempts, after.nextAttemptAt), (0, null));
+  });
+
+  test('a place without a changed file is looked at again', () async {
+    // Allowed a moment ago, and Android still blanks the files.
+    await backedUp('a', holds: 'blank a');
+    await engine().run();
+    expect(server.corrections['r-a']!.last, (lat: 12.5, lon: 77.5));
+    expect((await counts()).toCheck, 1);
+    library.held['a'] = 'whole a';
+    now = now.add(const Duration(minutes: 2));
+    await engine().run();
+    expect(server.sent, {'r-a': 'whole a'});
+  });
+
+  test('photos the app may no longer see are not called gone', () async {
+    await backedUp('a');
+    library.entries.remove('a');
+    library.access = LocalPermission.limited;
+    await engine().run();
+    expect((await counts()).gone, 0);
+    expect((await counts()).toCheck, 1);
+  });
+
+  test('unknown whether places are shown counts as hidden', () async {
+    library.location = null;
+    await backedUp('a', holds: 'blank a', local: _local('a', lat: 0, lon: 0));
+    await engine().run();
+    expect((await counts()).toCheck, 0);
+    library.location = true;
+    expect((await counts()).toCheck, 1);
+  });
+
+  test('two copies on the phone count as one photo', () async {
+    final sha = _sha('blank a');
+    await backedUp('a');
+    await store.addPending(['copy']);
+    library.entries['copy'] = _local('copy');
+    library.held['copy'] = 'whole a';
+    await store.update(
+      (await store.get('copy'))!.copyWith(state: BackupState.done, sha256: sha),
+    );
+    await engine().run();
+    expect((await counts()).completed, 1);
+  });
+
+  test('stops when another pass has taken over', () async {
+    for (final id in ['a', 'b', 'c', 'd']) {
+      await backedUp(id);
+    }
+    server.before = (r) {
+      if (!r.startsWith('correct')) return;
+      store.tryLock('x', now.add(const Duration(hours: 1))).ignore();
+    };
+    await engine().run();
+    expect(server.corrections, hasLength(2));
+  });
+
+  test('a camera date found in the file replaces the day it arrived', () {
+    final local = _local('a', addedAt: _added);
+    expect(betterDate(local, _known('r', '', takenAt: _added)), (
+      at: _camera,
+      from: TakenFrom.camera,
+    ));
+  });
+
   test('a server that is away stops it and costs nothing', () async {
     for (final id in ['a', 'b', 'c', 'd', 'e', 'f']) {
       await backedUp(id);
