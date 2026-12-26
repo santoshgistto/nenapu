@@ -27,10 +27,6 @@ const (
 	maxOffset = 14 * 60
 )
 
-// limits are for the choice of photos. Off until a trial on real photos has
-// said which of pick.Tried are right.
-var limits = pick.NoLimits
-
 // card is one memory. Apps write its title.
 type card struct {
 	Kind string `json:"kind"`
@@ -88,7 +84,7 @@ func forDay(app core.App, owner string, today time.Time, offset time.Duration) (
 	if err != nil {
 		return nil, err
 	}
-	l := library{app: app, owner: owner, offset: offset, hidden: hidden, limits: limits}
+	l := library{app: app, owner: owner, offset: offset, hidden: hidden, limits: pick.DefaultLimits}
 	cards, err := l.onThisDay(today)
 	return cards[:min(len(cards), perRow)], err
 }

@@ -39,6 +39,12 @@ type Limits struct {
 // index.
 var NoLimits = Limits{Same: 3, NotPhoto: 3}
 
+// DefaultLimits come from a trial on 20 days of a family's photos: the
+// second of Tried, which took out every ticket and app screenshot and no
+// photo. The strictest took out a wedding, where people sign papers. Those
+// pictures come to 0.007 at most, screenshots and tickets to 0.034 or more.
+var DefaultLimits = Limits{Same: 0.93, NotPhoto: 0.015}
+
 // Tried are the limits that a trial on real photos compares, from the most
 // careful to the strictest. Measured on 400 ordinary photos, 150 phone
 // screenshots and 100 receipts, the second leaves out 1, 148 and 100.
