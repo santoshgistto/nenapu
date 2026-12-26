@@ -1,6 +1,6 @@
 # Nenapu: complete originals, right dates
 
-Date: 2026-12-26 · Status: waits for Santosh's approval · Issues #213 and #214 · Builds on [design.md](../design.md)
+Date: 2026-12-26 · Status: approved by Santosh, 2026-12-26 · Issues #213 and #214 · Builds on [design.md](../design.md)
 
 ## 1. What is wrong
 
