@@ -14,6 +14,13 @@ class ServerAway implements Exception {
   const ServerAway();
 }
 
+/// The connection ended while a file was being sent.
+class FileNotSent implements Exception {
+  const FileNotSent(this.cause);
+
+  final Object cause;
+}
+
 /// What completing a backup needs from the server.
 ///
 /// Everything throws [Unauthorized] when the session is over, [ServerAway]
@@ -121,8 +128,10 @@ class HttpRepairServer implements RepairServer {
           final response = await client.send(request);
           status = response.statusCode;
           body = await response.stream.bytesToString();
-        } on Object {
-          throw const ServerAway();
+        } on Object catch (error) {
+          // The server answered a moment ago, so this counts as a try of
+          // this file: something between may not let it through.
+          throw FileNotSent(error);
         } finally {
           client.close();
         }

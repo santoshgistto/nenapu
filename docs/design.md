@@ -94,6 +94,8 @@ Santosh is the first user. It is built as a general product from day one, so it 
 
 **Dedup.** The client asks `GET /api/nenapu/assets/exists?sha256=…` before uploading; if the same account already has the file, the upload is skipped. A unique index on (owner, sha256) rejects any duplicate that slips past the check.
 
+**Whole files.** Android hands out photos with the place blanked unless the app may see it. A whole file sent later replaces the blanked one inside the same record, after the server has compared the two; the earlier fingerprint is kept, so that a phone with the blanked copy does not send it again. The app knows whether a file is whole only from Android's permission, before and after reading it. See [the repair design](plans/2026-12-26-nenapu-repair-design.md).
+
 **Trash.** Deleting a photo, from any client, sets `trashed_at` and nothing else. Rules on the collections and Nenapu's own queries leave such photos out everywhere but in the trash. After 30 days the server deletes them for good; it looks when it starts and every six hours. A photo in the trash counts as already backed up. Whatever reads photos in future has to leave these out too; `server/internal/app/trash_test.go` is where to add it. See [the trash design](plans/2026-12-25-nenapu-trash-design.md).
 
 **Accounts.** Public sign-up is closed. The first account is made with a setup code from the server's terminal and is an admin. Admins add, turn off and remove accounts in Settings. PocketBase's dashboard is closed unless the server is started with `--dashboard`. See [the first-run design](plans/2026-12-24-nenapu-first-run-design.md).
@@ -106,7 +108,7 @@ Built:
 - `users`: PocketBase auth collection.
 - `spaces`: `name`, `kind` (personal | shared), `owner`. A personal space is created automatically with each user.
 - `space_members`: `space`, `user`, `role` (owner | member).
-- `assets`: `owner`, `sha256`, `kind` (photo | video), `taken_at`, `width`, `height`, `duration`, `lat`, `lon`, `original`, `preview`, `index_state`, `favorite`, `trashed_at`.
+- `assets`: `owner`, `sha256`, `kind` (photo | video), `taken_at`, `width`, `height`, `duration`, `lat`, `lon`, `original`, `preview`, `index_state`, `favorite`, `trashed_at`, `taken_from` (where the date comes from: camera, name, file or added; empty when not looked at), `earlier_sha256` (of the blanked copy a whole file replaced).
 - `space_assets`: `space`, `asset`, `added_by`. This link places a photo in a space, so sharing never copies files.
 - `albums`, `album_assets`: albums belong to a space.
 - `embeddings`: `asset`, `model_id`, `vector`. One per asset and model; cannot be changed after creation; deleted with its asset. The vector is 768 numbers, scaled to length 1, stored as base64 of little-endian float32 (4,096 characters). Storing one with the current model marks the asset as indexed.
@@ -115,8 +117,7 @@ Built:
 - `people`: `space`, `name`, `hidden`, `cover`. Scoped to a space, so naming a face privately exposes nothing elsewhere.
 - `people_answers`: what was answered with No, so that it is not asked again.
 
-Still to build, with the remaining AI features:
-- `memories`: `space`, `type` (on_this_day | trip | highlight), `title`, assets, date range.
+- `hidden_memories`: the memories somebody has sent away. The memories themselves are worked out when asked for and not stored.
 
 Access rules: every read and write is checked through space membership. Ownership fields cannot be changed after creation. Version 1 ships personal spaces only; shared spaces need UI, not schema changes.
 
@@ -173,7 +174,7 @@ One Flutter codebase, app identifier `com.santosh.nenapu`. Android 10 or newer; 
 2. **Mobile backup and timeline:** Android and iOS, background upload with previews, timeline, viewer, albums. *Built; confirmed on an Android phone except background backup. iOS not run yet.*
 3. **Web gallery.** *Browse, viewer and albums are built and served by the binary. Upload from the browser is not built.*
 4. **Mobile indexing:** ONNX Runtime, the models, vector upload, catch-up indexing from previews. *Image indexing with SigLIP 2 is built and has run on an Android phone. Finding and reading faces is built, not yet run on a phone.*
-5. **Server smarts:** search, people, memories, highlights, cleanup. *Search and people are built. The rest is not.*
+5. **Server smarts:** search, people, memories, highlights, cleanup. *Search, people and memories of this day in earlier years are built. Trips, memories of a person and cleanup are not.*
 6. **Slideshow and editor.** *The photo editor is built, not yet run on a phone. The slideshow is not.*
 7. **macOS desktop app:** gallery, folder upload, indexing.
 8. **Later:** shared spaces UI, folder import, S3, Windows and Linux desktop, auto-edit.

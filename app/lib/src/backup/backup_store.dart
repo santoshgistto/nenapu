@@ -40,6 +40,10 @@ abstract final class Looked {
   static const gone = 64;
   static const refused = 128;
 
+  /// The place was sent, so the file has one, and a whole file must differ
+  /// from the blanked copy.
+  static const placed = 256;
+
   static const all = details | file;
 
   /// An item sent with everything that was known.
@@ -342,7 +346,11 @@ class MemoryBackupStore implements BackupStore {
 
   @override
   Future<RepairCounts> repairCounts({required bool placesShown}) async {
-    int having(int bit) => _onServer.where((i) => i.looked & bit != 0).length;
+    // Two copies on the phone are one photo on the server.
+    int having(int bit) => {
+      for (final i in _onServer)
+        if (i.looked & bit != 0) i.remoteId ?? i.localId,
+    }.length;
     return RepairCounts(
       total: _onServer.length,
       toCheck: _onServer

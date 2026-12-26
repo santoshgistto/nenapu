@@ -1,6 +1,6 @@
 # Nenapu: status
 
-As of 2026-12-25, after the trash (issue #107). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
+As of 2026-12-26, after the repair (issues #213 and #214). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
 
 The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The media editor still needs its check on a phone.
 
@@ -32,6 +32,8 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Search by description (search bar at the top; not on web).
 - People ([design](plans/2026-12-24-nenapu-people-design.md)): "Group people" in Settings, off by default, looks for faces on the phone while the app is open, after the search index. The People section, on phones and in the web gallery, shows everybody who is in three photos or more; people can be named, joined, hidden and given a cover. Until somebody chooses a cover, it is a clear face that is typical of the person. Nenapu asks "Same person?" when it is not sure. At the top of a person's page, "Change cover" and "Remove wrong photos" show their face from each photo to choose from. A wrong match is corrected there, for several photos at once, or from the details of a photo. All face data can be deleted. On an older server the app hides all of it. **Test report**, below the switch, tests this on the phone: it reads up to 300 photos (or keeps reading them for 15 minutes), measures speed, memory by kind at each step, battery and heat, checks the models against a known portrait, and shows how the faces would be grouped at four levels, as one web page to share, with faces or numbers only. Nothing of it is stored on the server.
 - Trash ([design](plans/2026-12-25-nenapu-trash-design.md)): deleting asks nothing and offers Undo. A deleted photo shows nowhere for 30 days and can be brought back whole from Settings > Trash, where it can also be deleted for good. A backup does not bring it back. Deleting from an app that was not updated goes to the trash too. On an older server the app asks first and has no Trash.
+- Memories, first part ([design](plans/2026-12-25-nenapu-memories-design.md)): a row of cards above Photos with this day in earlier years, chosen by the server without people having to do anything; a card opens like an album and can be sent away. Photos that look alike, that are no real photos, that have no preview, or whose date is only a guess are left out. `nenapu try-memories page.html` shows a page of what would be chosen, and prints how many photos have a place.
+- Whole originals and right dates ([design](plans/2026-12-26-nenapu-repair-design.md)): the app asks Android for the place of photos, without which Android blanks it in every file; backup goes on without it and says so. A photo without a date of its own takes it from its name, then from the file, and the details say so. "Complete your backup" on the Backup page corrects what was backed up before that: dates and places first, then the files themselves, and missing previews. The server replaces a file only by one that differs in nothing but what was blanked.
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
 
 **AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding, and finding and reading faces with YuNet and SFace.
@@ -47,7 +49,8 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
 | Trash, end to end | `scripts/e2e_trash.py` against a real binary: 12 checks, and the clean-up at the start after moving dates back in the database. Deleting, Undo and the Trash page in Chrome, wide and phone-sized. An independent review of the whole change found nine things, all put right with a test each |
-| App logic | 595 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
+| Completing a backup, end to end | `app/test_server/repair_test.dart`: the app's own backup and repair against a real binary, with made-up photos and a video blanked the way Android's source does it, compared byte for byte afterwards; also an edited, a deleted and a trashed one, and backing up once more with the phone's list lost. An upload that took 5½ minutes arrived whole. An independent review found eight things, one of them critical (the app could not tell a blanked file from a whole one on Android 11 and later); all put right, with tests |
+| App logic | 672 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | People, end to end | `scripts/ai/e2e_people.py` against a real binary with the real models. Strictness: 479 faces from Santosh's family photos, children included, checked by him (`scripts/ai/try_faces.py`). Screens in Chrome with real faces, wide and phone-sized, outside network blocked |
 | Grouping people on a phone | Two test reports from Santosh's Pixel 10, 2026-12-25; the second unplugged: 300 photos, 1,105 faces, all photos read, the known portrait matches 0.999. 0.5 s a photo, 48 mAh (about 3.5% of the battery for 1,000 photos), 25 to 29 °C and not slowed down by heat. Memory 357 MB before, 715 MB at most (884 and 1,132 MB before the models were freed). At 0.60: 60 groups, no clear mix-up seen in the pictures; 4 questions, 3 of them likely the same person |
@@ -61,6 +64,8 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - The faster navigation on a phone: checked in tests and in Chrome only. Whether taps lagged during backup before files were checksummed off the main thread is not known.
 - The trash on a phone, and that a backup from the phone leaves a deleted photo in the trash: checked in tests and with made-up uploads only.
 - Emptying a trash with thousands of photos on a Raspberry Pi.
+- Completing a backup on a phone, on which the gallery package now also asks for permissions through `permission_handler`: how Android blanks a file is known from its source only, for photos as well as videos. Whether photos without a preview are videos is not known yet.
+- Memories on a phone; no memory of a person or a trip exists yet.
 - Search quality on a real library, and whether the order of results is good.
 - Indexing speed on a phone, and battery and heat while it runs.
 - Background backup actually being started by Android while the app is closed (issue #51).
@@ -106,7 +111,11 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 - One family's photos set how strict grouping is, at the strictest level tried.
 - No upload from the browser; no search on the web.
 - Uploads do not resume part-way; an interrupted file starts again.
-- No repair pass for items that reached the server without a preview.
+- Completing a backup needs the phone's own list of what it sent. After the app has been reinstalled, photos whose place was blanked arrive once more as new ones, if they had not been completed.
+- A photo whose blanked copy was edited on the phone afterwards stays as it was backed up.
+- A date cannot be changed by hand.
+- An edit saved from a photo with a wrong date, before dates were corrected, keeps that date and counts as the camera's.
+- While a file arrives, the server needs room for about two more copies of it.
 - Background uploads show no notification.
 - Edited photos keep the date and place but no other camera details, and are saved in standard colour (sRGB) and at most 8192 pixels a side.
 - An edit cannot be reopened to change it, is not linked to its original, and is not added to the original's albums.
@@ -122,4 +131,4 @@ Every change: GitHub issue, then a branch, then a pull request that closes the i
 
 ## Next
 
-Memories and highlights ([design](plans/2026-12-25-nenapu-memories-design.md), [plan](plans/2026-12-25-nenapu-memories.md)), approved. Candidates without a plan: a search score cut-off set from real scores; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).
+Santosh completes his backup on the phone. Then memories go on ([plan](plans/2026-12-25-nenapu-memories.md)): a person through the years, which needs people with names, and trips, which need about 200 photos with a place. Candidates without a plan: a search score cut-off set from real scores; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).

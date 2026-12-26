@@ -1,11 +1,13 @@
 import 'dart:io';
 
 import 'package:flutter/foundation.dart';
-import 'package:flutter/services.dart';
+import 'package:permission_handler/permission_handler.dart'
+    show Permission, PermissionCheckShortcuts;
 import 'package:photo_manager/photo_manager.dart';
 
 import '../asset_kind.dart';
 import '../preview_size.dart';
+import 'camera_date.dart';
 import 'local_library.dart';
 import 'taken.dart';
 
@@ -19,18 +21,20 @@ LocalPermission permissionFromState(PermissionState state) => switch (state) {
 /// A gallery entity as the backup sees it. [location] replaces the
 /// entity's own, for when it had to be fetched separately. [undated] says
 /// that the file has no date of its own; then the entity's is when it
-/// reached the phone. Null when that is not known.
+/// reached the phone. Null when that is not known. [camera] is one found in
+/// the file all the same.
 LocalItem localItemFromEntity(
   AssetEntity entity, {
   LatLng? location,
   bool? undated,
+  DateTime? camera,
   String? name,
 }) {
   final date = entity.createDateSecond == null ? null : entity.createDateTime;
   final taken = date == null || undated == null
       ? null
       : takenOf(
-          camera: undated ? null : date,
+          camera: undated ? camera : date,
           name: name ?? entity.title ?? '',
           modified: entity.modifiedDateTime,
           added: date,
@@ -63,13 +67,9 @@ class PhotoManagerLibrary implements LocalLibrary {
 
   static bool get _android => defaultTargetPlatform == TargetPlatform.android;
 
-  /// The app's own code on Android; not there in background work.
-  static const _phone = MethodChannel('nenapu/phone');
-
-  /// The gallery plugin's names for its copies: `pm_ID_NAME`, or
-  /// `pm_ID_o_NAME` when Android gave it the file with nothing blanked.
+  /// The gallery plugin's copies on Android 10: `pm_ID_NAME` in the app's
+  /// own cache. Everywhere else it hands out the photo itself.
   static final _copy = RegExp(r'^pm_\d+_');
-  static final _wholeCopy = RegExp(r'^pm_\d+_o_');
 
   static const _withLocation = PermissionRequestOption(
     androidPermission: AndroidPermission(
@@ -96,8 +96,8 @@ class PhotoManagerLibrary implements LocalLibrary {
   Future<bool?> locationAllowed() async {
     if (!_android) return true;
     try {
-      return await _phone.invokeMethod<bool>('locationAllowed');
-    } on MissingPluginException {
+      return await Permission.accessMediaLocation.isGranted;
+    } on Object {
       return null;
     }
   }
@@ -111,15 +111,14 @@ class PhotoManagerLibrary implements LocalLibrary {
   }
 
   @override
-  bool isWhole(File original) =>
-      !_android ||
-      _wholeCopy.hasMatch(_nameOf(original)) ||
-      // Before Android 10 it is the photo itself, and nothing is blanked.
-      !_copy.hasMatch(_nameOf(original));
-
-  @override
   Future<void> release(File original) async {
-    if (!_android || !_copy.hasMatch(_nameOf(original))) return;
+    final parts = original.uri.pathSegments;
+    if (!_android ||
+        parts.length < 2 ||
+        parts[parts.length - 2] != 'cache' ||
+        !_copy.hasMatch(parts.last)) {
+      return;
+    }
     try {
       await original.delete();
     } on FileSystemException {
@@ -132,9 +131,23 @@ class PhotoManagerLibrary implements LocalLibrary {
     if (_android) await PhotoManager.clearFileCache();
   }
 
-  static String _nameOf(File file) => file.uri.pathSegments.last;
+  @override
+  Future<bool> isGone(String localId) async {
+    if (await currentPermission() != LocalPermission.granted) return false;
+    if (!_android) return await AssetEntity.fromId(localId) == null;
+    if (int.tryParse(localId) == null) return false;
+    try {
+      // Unlike the entity, this fails when it cannot be found out.
+      return await PhotoManager.getAssetCount(
+            filterOption: CustomFilter.sql(where: '_id = $localId'),
+          ) ==
+          0;
+    } on Object {
+      return false;
+    }
+  }
 
-  /// Whether Android found no date in the file. The plugin does not say,
+  /// Whether Android knows no date for the file. The plugin does not say,
   /// but passes a question on to Android's index.
   static Future<bool?> _undated(String localId) async {
     if (!_android) return false;
@@ -209,10 +222,21 @@ class PhotoManagerLibrary implements LocalLibrary {
       location = null;
     }
     final undated = await _undated(localId);
+    DateTime? camera;
+    if ((undated ?? false) && entity.type == AssetType.image) {
+      try {
+        final file = await original(localId);
+        camera = await cameraDate(file, now: DateTime.now());
+        await release(file);
+      } on OriginalUnavailable {
+        camera = null;
+      }
+    }
     return localItemFromEntity(
       entity,
       location: location,
       undated: undated,
+      camera: camera,
       name: undated ?? false ? await entity.titleAsync : null,
     );
   }

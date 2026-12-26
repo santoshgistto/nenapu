@@ -58,11 +58,11 @@ For each finished item: read it again; send place and date if they differ; make 
 - [x] Tests: each step alone and together; carries on after a restart where it stopped; a refusal by the check is counted and not tried again; gone from the phone; edited since; the location allowed later makes it look again; nothing to do shows no card; an older server shows none; numbers at the end; layouts at 390 and 1360 wide and at 200% text.
 
 ### Task 4: Whole check and documents
-- [ ] A script against a real binary: back up blanked files, repair, compare the stored files byte for byte with the whole ones.
-- [ ] One independent review.
+- [x] A script against a real binary: back up blanked files, repair, compare the stored files byte for byte with the whole ones.
+- [x] One independent review.
 - [ ] Santosh, on his phone: copy `pb_data`, start the repair, and run `try-memories` again. It prints how many photos have a place. Look at 25 December 2026.
 - [ ] Find out what the photos without a preview are.
-- [ ] Update `docs/design.md`, `docs/status.md`, and the Project's copies.
+- [x] Update `docs/design.md`, `docs/status.md`, and the Project's copies.
 
 ## Order
 

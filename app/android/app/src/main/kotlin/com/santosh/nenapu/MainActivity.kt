@@ -1,11 +1,9 @@
 package com.santosh.nenapu
 
-import android.Manifest
 import android.app.ActivityManager
 import android.content.Context
 import android.content.Intent
 import android.content.IntentFilter
-import android.content.pm.PackageManager
 import android.os.BatteryManager
 import android.os.Build
 import android.os.Debug
@@ -18,18 +16,11 @@ import io.flutter.plugin.common.MethodChannel
 class MainActivity : FlutterActivity() {
     override fun configureFlutterEngine(flutterEngine: FlutterEngine) {
         super.configureFlutterEngine(flutterEngine)
-        // For the test report, see lib/src/report/phone.dart, and for
-        // backup, see photo_manager_library.dart in nenapu_media.
+        // For the test report; see lib/src/report/phone.dart.
         MethodChannel(flutterEngine.dartExecutor.binaryMessenger, "nenapu/phone")
             .setMethodCallHandler { call, result ->
                 when (call.method) {
                     "read" -> result.success(read())
-                    "locationAllowed" -> result.success(
-                        // Nothing is kept back before Android 10.
-                        Build.VERSION.SDK_INT < Build.VERSION_CODES.Q ||
-                            checkSelfPermission(Manifest.permission.ACCESS_MEDIA_LOCATION) ==
-                            PackageManager.PERMISSION_GRANTED
-                    )
                     "keepAwake" -> {
                         val on = WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON
                         if (call.arguments == true) window.addFlags(on) else window.clearFlags(on)

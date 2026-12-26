@@ -39,7 +39,7 @@ class _NoLibrary implements LocalLibrary {
       throw const OriginalUnavailable('Backup is not available here.');
 
   @override
-  bool isWhole(File original) => true;
+  Future<bool> isGone(String localId) async => false;
 
   @override
   Future<void> release(File original) async {}

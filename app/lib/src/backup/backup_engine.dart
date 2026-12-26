@@ -144,10 +144,17 @@ class BackupEngine {
   Future<void> _run(Duration? budget) async {
     _lockedOut = !await store.tryLock(_owner, _now());
     if (_lockedOut) return;
+    // Lost when the system froze the app for a while and the other one
+    // began in the meantime.
+    var lost = false;
+    Future<void> keepLock() async {
+      if (!await store.tryLock(_owner, _now())) lost = true;
+    }
+
     // One video can take longer than the lock lasts.
     final renewal = Timer.periodic(
       lockLifetime ~/ 4,
-      (_) => store.tryLock(_owner, _now()).ignore(),
+      (_) => keepLock().ignore(),
     );
     _interrupted = false;
     try {
@@ -160,7 +167,7 @@ class BackupEngine {
       }
       await store.resetInterrupted();
       bool? repairing;
-      while (!_paused) {
+      while (!_paused && !lost) {
         if (deadline != null && !_now().isBefore(deadline)) break;
         final batch = await store.due(_now(), limit: concurrency);
         if (batch.isNotEmpty) {
@@ -178,7 +185,7 @@ class BackupEngine {
           await _emit(running: true);
         }
         // Still working: keep the lock from expiring.
-        await store.tryLock(_owner, _now());
+        await keepLock();
       }
     } finally {
       renewal.cancel();
@@ -212,6 +219,7 @@ class BackupEngine {
     item = item.copyWith(state: BackupState.hashing);
     await store.update(item);
 
+    final shownBefore = await library.locationAllowed() ?? false;
     final File original;
     try {
       original = await library.original(item.localId);
@@ -223,18 +231,25 @@ class BackupEngine {
     }
 
     try {
-      await _send(item, local, original);
+      await _send(item, local, original, shownBefore);
     } finally {
       await library.release(original);
     }
   }
 
-  Future<void> _send(BackupItem queued, LocalItem local, File original) async {
+  Future<void> _send(
+    BackupItem queued,
+    LocalItem local,
+    File original,
+    bool shownBefore,
+  ) async {
     // Always anew: it may have been read with the place blanked before.
     final sha = await hashFile(original);
     var item = queued.copyWith(sha256: sha);
 
-    final sent = Looked.sent(whole: library.isWhole(original));
+    final sent = Looked.sent(
+      whole: shownBefore && (await library.locationAllowed() ?? false),
+    );
     final ExistsResult known;
     try {
       final before = queued.sha256;

@@ -3,6 +3,8 @@
 package app
 
 import (
+	"time"
+
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/cmd"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -49,4 +51,20 @@ func Register(app core.App, opts *accounts.Options) {
 	trash.Register(app)
 	memories.Register(app)
 	web.Register(app)
+	allowLargeFiles(app)
+}
+
+// allowLargeFiles gives a file as long as it needs. PocketBase ends every
+// request after five minutes, which cuts off a large video over Wi-Fi, in
+// either direction, and the phone then starts it anew each time.
+func allowLargeFiles(app core.App) {
+	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
+		if se.Server != nil {
+			// A connection that carries nothing still ends as before.
+			se.Server.IdleTimeout = 5 * time.Minute
+			se.Server.ReadTimeout = 24 * time.Hour
+			se.Server.WriteTimeout = 24 * time.Hour
+		}
+		return se.Next()
+	})
 }

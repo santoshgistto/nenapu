@@ -82,9 +82,14 @@ class EditSaver {
     required Uint8List jpeg,
     required bool toPhone,
   }) async {
+    // A guess written into the file would pass for the camera's date.
+    final certain = switch (asset.takenFrom) {
+      TakenFrom.file || TakenFrom.added => false,
+      _ => true,
+    };
     final photo = withPhotoDetails(
       jpeg,
-      takenAt: asset.takenAt,
+      takenAt: certain ? asset.takenAt : null,
       lat: asset.lat,
       lon: asset.lon,
     );
@@ -99,7 +104,7 @@ class EditSaver {
           _onPhone[sha] = await library.savePhoto(
             photo,
             filename: _filename,
-            takenAt: asset.sortDate,
+            takenAt: certain ? asset.sortDate : null,
           );
         } on GallerySaveFailed {
           // The server copy matters more; the caller is told.

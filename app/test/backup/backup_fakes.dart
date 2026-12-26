@@ -57,7 +57,8 @@ class FakeLibrary implements LocalLibrary {
   }
 
   @override
-  bool isWhole(File original) => location ?? false;
+  Future<bool> isGone(String localId) async =>
+      !entries.containsKey(localId) && access == LocalPermission.granted;
 
   @override
   Future<void> release(File original) async => released.add(original.path);
@@ -186,6 +187,8 @@ class FakeRepairServer implements RepairServer {
   /// Called before each request with what it is; may throw.
   void Function(String request)? before;
 
+  Future<void> Function()? whileSending;
+
   Future<T> _answer<T>(String request, T Function() answer) async {
     before?.call(request);
     await null;
@@ -215,12 +218,14 @@ class FakeRepairServer implements RepairServer {
       _answer('preview $id', () => previews[id] = jpeg);
 
   @override
-  Future<bool> complete(String id, String sha256, File original) =>
-      _answer('complete $id', () {
-        if (refuses.contains(id)) return false;
-        sent[id] = original.readAsStringSync();
-        return true;
-      });
+  Future<bool> complete(String id, String sha256, File original) async {
+    await whileSending?.call();
+    return _answer('complete $id', () {
+      if (refuses.contains(id)) return false;
+      sent[id] = original.readAsStringSync();
+      return true;
+    });
+  }
 }
 
 class FakeScheduler implements BackgroundScheduler {

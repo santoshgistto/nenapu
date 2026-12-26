@@ -223,7 +223,15 @@ class SqliteBackupStore implements BackupStore {
   @override
   Future<RepairCounts> repairCounts({required bool placesShown}) async {
     final again = placesShown ? 'OR looked & ${Looked.placeHidden} != 0' : '';
-    int having(int bit) => _count('$_onServer AND looked & $bit != 0');
+    // Two copies on the phone are one photo on the server.
+    int having(int bit) =>
+        _db
+                .select(
+                  'SELECT COUNT(DISTINCT COALESCE(remote_id, local_id)) AS n '
+                  'FROM backup_items WHERE $_onServer AND looked & $bit != 0',
+                )
+                .first['n']
+            as int;
     return RepairCounts(
       total: _count(_onServer),
       toCheck: _count(

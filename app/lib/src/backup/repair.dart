@@ -46,7 +46,6 @@ class Repair {
   final DateTime Function() _now;
 
   bool _supported = false;
-  bool? _placesShown;
   int _failures = 0;
 
   /// Whether the server can do this at all. Throws when it cannot be
@@ -64,8 +63,9 @@ class Repair {
     } on Object {
       return false;
     }
-    _placesShown = await library.locationAllowed();
-    if (_placesShown ?? false) await store.lookAgainForPlaces();
+    if (await library.locationAllowed() ?? false) {
+      await store.lookAgainForPlaces();
+    }
     return true;
   }
 
@@ -102,29 +102,49 @@ class Repair {
       _failures++;
       // A server that is away says nothing about this item.
       final away = error is ServerAway;
-      final attempts = item.attempts + (away ? 0 : 1);
+      final failed = away ? item : await _attempted(item);
       await store.update(
-        attempts >= _maxAttempts
-            ? item.copyWith(
+        !away && failed.attempts >= _maxAttempts
+            ? failed.copyWith(
                 looked: item.looked | Looked.all | Looked.refused,
                 attempts: 0,
                 nextAttemptAt: null,
               )
-            : item.copyWith(
-                attempts: attempts,
-                nextAttemptAt: _now().add(
-                  _waits[attempts.clamp(0, _waits.length - 1)],
-                ),
-              ),
+            : failed.copyWith(nextAttemptAt: _now().add(_wait(failed))),
       );
     }
   }
 
-  Future<BackupItem> _details(BackupItem item) async {
-    final local = await library.item(item.localId);
-    if (local == null) {
+  Duration _wait(BackupItem item) =>
+      _waits[(item.attempts - 1).clamp(0, _waits.length - 1)];
+
+  /// [item] with one more try, unless [_sending] has counted it.
+  Future<BackupItem> _attempted(BackupItem item) async {
+    final now = await store.get(item.localId) ?? item;
+    return now.attempts > item.attempts
+        ? now
+        : item.copyWith(attempts: item.attempts + 1);
+  }
+
+  /// Counts the try before a file is sent. A large one can take longer than
+  /// Android lets background work run, and it would then be the first again
+  /// every time.
+  Future<void> _sending(BackupItem item) {
+    final next = item.copyWith(attempts: item.attempts + 1);
+    return store.update(next.copyWith(nextAttemptAt: _now().add(_wait(next))));
+  }
+
+  /// What to do with an item the phone does not give.
+  Future<BackupItem> _missing(BackupItem item) async {
+    if (await library.isGone(item.localId)) {
       return item.copyWith(looked: item.looked | Looked.all | Looked.gone);
     }
+    throw const OriginalUnavailable('The phone does not show it.');
+  }
+
+  Future<BackupItem> _details(BackupItem item) async {
+    final local = await library.item(item.localId);
+    if (local == null) return _missing(item);
     final known = await server.look(item.sha256!);
     if (!known.exists) {
       // Deleted for good. It stays that way.
@@ -145,25 +165,41 @@ class Repair {
       );
     }
     var looked = item.looked | Looked.details;
+    if (place != null) looked |= Looked.placed;
     if (date?.at != null) looked |= Looked.dated;
     return item.copyWith(remoteId: known.id, looked: looked);
   }
 
   Future<BackupItem> _file(BackupItem item) async {
+    final shown = await library.locationAllowed() ?? false;
     final File original;
     try {
       original = await library.original(item.localId);
     } on OriginalUnavailable {
-      return item.copyWith(looked: item.looked | Looked.all | Looked.gone);
+      return _missing(item);
     }
     try {
-      return await _compare(item, original);
+      return await _compare(item, original, shown);
     } finally {
       await library.release(original);
     }
   }
 
-  Future<BackupItem> _compare(BackupItem item, File original) async {
+  Future<bool> _complete(
+    BackupItem item,
+    String id,
+    String sha,
+    File original,
+  ) async {
+    await _sending(item);
+    return server.complete(id, sha, original);
+  }
+
+  Future<BackupItem> _compare(
+    BackupItem item,
+    File original,
+    bool shown,
+  ) async {
     final before = item.sha256!;
     final known = await server.look(before);
     if (!known.exists) {
@@ -171,11 +207,17 @@ class Repair {
     }
 
     final sha = await hashFile(original);
-    final whole = library.isWhole(original);
+    final whole = shown && (await library.locationAllowed() ?? false);
     var looked = item.looked | Looked.file;
-    // While it is not known whether places are shown, as in background
-    // work, the app looks again.
-    if (!whole && _placesShown != true) looked |= Looked.placeHidden;
+    if (!whole) looked |= Looked.placeHidden;
+
+    if (whole &&
+        sha == before &&
+        sha == known.sha256 &&
+        item.looked & Looked.placed != 0) {
+      // It has a place that it did not have, and yet nothing changed.
+      throw StateError('Android still blanks the file.');
+    }
 
     var sameNow = true;
     if (sha == known.sha256) {
@@ -186,7 +228,7 @@ class Repair {
     } else if (!whole) {
       // Changed since by another app. What was backed up stays.
       sameNow = false;
-    } else if (await server.complete(known.id, sha, original)) {
+    } else if (await _complete(item, known.id, sha, original)) {
       looked |= Looked.completed;
     } else {
       looked |= Looked.refused;
