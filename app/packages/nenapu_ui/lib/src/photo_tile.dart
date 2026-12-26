@@ -13,6 +13,7 @@ class PhotoTile extends StatefulWidget {
     this.favorite = false,
     this.chosen,
     this.note,
+    this.badge,
     this.onTap,
     this.onLongPress,
     this.onChoose,
@@ -31,6 +32,9 @@ class PhotoTile extends StatefulWidget {
 
   /// Why it cannot be chosen. Dims the picture.
   final String? note;
+
+  /// Something short to know about it, and how a screen reader says it.
+  final ({String text, String spoken})? badge;
 
   final VoidCallback? onTap;
   final VoidCallback? onLongPress;
@@ -54,6 +58,7 @@ class _PhotoTileState extends State<PhotoTile> {
       :favorite,
       :chosen,
       :note,
+      :badge,
       :onTap,
       :onLongPress,
       :onChoose,
@@ -64,6 +69,7 @@ class _PhotoTileState extends State<PhotoTile> {
     final kind = [
       length == null ? 'Photo' : 'Video, $length',
       if (favorite) 'favorite',
+      if (badge != null) badge.spoken,
     ].join(', ');
 
     return Semantics(
@@ -93,6 +99,17 @@ class _PhotoTileState extends State<PhotoTile> {
                 left: 4,
                 bottom: 4,
                 child: _Patch(icon: Icons.favorite),
+              ),
+            if (badge != null)
+              Positioned(
+                top: 4,
+                left: 4,
+                // Clear of the tick.
+                right: 34,
+                child: Align(
+                  alignment: Alignment.topLeft,
+                  child: _Patch(text: badge.text),
+                ),
               ),
             if (note != null)
               Center(

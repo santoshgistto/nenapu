@@ -26,6 +26,7 @@ import 'settings/settings_frame.dart';
 import 'settings/settings_screen.dart';
 import 'setup/ready_screen.dart';
 import 'setup/setup_screen.dart';
+import 'trash/trash_screen.dart';
 import 'viewer/viewer_screen.dart';
 
 /// Route paths. Build links with the helpers, never by hand.
@@ -43,6 +44,7 @@ abstract final class Routes {
   static const settings = '/settings';
   static const accounts = '/settings/accounts';
   static const searchSettings = '/settings/search';
+  static const trash = '/settings/trash';
   static const about = '/settings/about';
   static const testReport = '/settings/test-report';
 
@@ -152,6 +154,12 @@ final routerProvider = Provider<GoRouter>((ref) {
                         ),
                       ),
                       GoRoute(
+                        path: 'trash',
+                        parentNavigatorKey: root,
+                        pageBuilder: (context, state) =>
+                            _settingsPage(context, state, const TrashScreen()),
+                      ),
+                      GoRoute(
                         path: 'about',
                         parentNavigatorKey: root,
                         pageBuilder: (context, state) =>
@@ -225,7 +233,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         path: '/asset/:id',
         pageBuilder: (context, state) {
           final source = state.extra;
-          return CustomTransitionPage<bool>(
+          return CustomTransitionPage<void>(
             key: state.pageKey,
             transitionDuration: const Duration(milliseconds: 220),
             reverseTransitionDuration: const Duration(milliseconds: 200),

@@ -3,6 +3,7 @@ package trash
 import (
 	"net/http"
 	"strconv"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
@@ -17,6 +18,9 @@ const (
 	pageSize = 200
 	maxIDs   = 500
 )
+
+// maxDeleting is how long one request deletes at most. Changed in tests.
+var maxDeleting = 20 * time.Second
 
 func registerRoutes(app core.App) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
@@ -107,9 +111,11 @@ func removeForGood(e *core.RequestEvent) error {
 		}
 		where["id"] = among
 	}
-	removed, err := removeMany(e.App, where, types.DateTime{})
+	// A full trash can take a small machine minutes, longer than some
+	// proxies wait. The app asks again while there is more.
+	removed, more, err := removeMany(e.App, where, types.DateTime{}, time.Now().Add(maxDeleting))
 	if err != nil {
 		return e.InternalServerError("Could not delete everything.", err)
 	}
-	return e.JSON(http.StatusOK, map[string]any{"deleted": removed})
+	return e.JSON(http.StatusOK, map[string]any{"deleted": removed, "more": more})
 }

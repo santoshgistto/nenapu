@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../albums/albums_controller.dart';
 import '../auth/auth_controller.dart';
+import '../backup/backup_screen.dart' show withThousands;
 import '../favorites/favorites_controller.dart';
 import '../library/asset.dart';
 import '../library/timeline_controller.dart';
@@ -47,6 +48,10 @@ final trashOfferedProvider = Provider<bool>(
 /// What came of moving photos to the trash: how many were, and how to
 /// bring them back. Null when none were.
 typedef Moved = ({int count, Future<bool> Function() undo});
+
+/// Such as "1 photo" or "1,234 photos".
+String photoCount(int count) =>
+    count == 1 ? '1 photo' : '${withThousands(count)} photos';
 
 class Trash extends AsyncNotifier<TrashSummary?> {
   @override
@@ -125,6 +130,34 @@ class Trash extends AsyncNotifier<TrashSummary?> {
   /// something failed.
   Future<int> restore(List<Asset> assets) =>
       _inLots(assets, ref.read(trashRepositoryProvider).restore, _restored);
+
+  /// Deletes photos in the trash for good. Returns how many it did before
+  /// something failed.
+  Future<int> deleteForGood(List<Asset> assets) async {
+    final done = await _inLots(
+      assets,
+      ref.read(trashRepositoryProvider).delete,
+      (_) {},
+    );
+    refresh().ignore();
+    return done;
+  }
+
+  /// Deletes everything in the trash for good. Returns false when that
+  /// did not work for all of it.
+  Future<bool> empty() async {
+    final repository = ref.read(trashRepositoryProvider);
+    try {
+      while (await repository.empty()) {
+        await refresh();
+      }
+      return true;
+    } on Object {
+      return false;
+    } finally {
+      if (ref.mounted) await refresh();
+    }
+  }
 
   /// Takes photos that left the library off every screen.
   void removed(Set<String> ids) {

@@ -102,6 +102,9 @@ class FakeServer {
   /// this many have been made.
   int? trashFailsAfter;
 
+  /// How many one request deletes for good before it runs out of time.
+  int deletesAtOnce = 500;
+
   void _putBack(Map<String, dynamic> asset) {
     asset.remove('trashed_at');
     final at = assets.indexWhere((a) => _when(a).compareTo(_when(asset)) < 0);
@@ -136,8 +139,8 @@ class FakeServer {
     bool named(Map<String, dynamic> a) =>
         body['all'] == true || ids.contains(a['id']);
     final from = path == base ? assets : trash;
-    final chosen = from.where(named).toList();
-    from.removeWhere(named);
+    final chosen = from.where(named).take(deletesAtOnce).toList();
+    from.removeWhere(chosen.contains);
     switch (path.substring(base.length)) {
       case '':
         for (final asset in chosen) {
@@ -146,7 +149,7 @@ class FakeServer {
       case '/restore':
         chosen.forEach(_putBack);
       case '/delete':
-        return _json(200, {'deleted': chosen.length});
+        return _json(200, {'deleted': chosen.length, 'more': trash.any(named)});
     }
     return _json(200, {
       'changed': [for (final asset in chosen) asset['id']],

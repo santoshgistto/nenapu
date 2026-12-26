@@ -41,5 +41,7 @@ func Cleanup(app core.App, now time.Time) (int, error) {
 	if err != nil {
 		return 0, err
 	}
-	return removeMany(app, dbx.NewExp("trashed_at < {:before}", dbx.Params{"before": before.String()}), before)
+	due := dbx.NewExp("trashed_at < {:before}", dbx.Params{"before": before.String()})
+	removed, _, err := removeMany(app, due, before, time.Time{})
+	return removed, err
 }

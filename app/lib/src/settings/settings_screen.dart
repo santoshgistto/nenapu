@@ -3,12 +3,14 @@ import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
+import '../accounts/server_account.dart' show formatBytes;
 import '../auth/auth_controller.dart';
 import '../backup/backup_controller.dart';
 import '../backup/backup_screen.dart' show withThousands;
 import '../indexing/index_card.dart';
 import '../people/people_card.dart';
 import '../router.dart';
+import '../trash/trash.dart';
 import 'about_screen.dart';
 import 'account.dart';
 import 'account_badge.dart';
@@ -100,6 +102,19 @@ class SettingsScreen extends ConsumerWidget {
           ),
           const IndexCard(),
           const PeopleCard(),
+          if (ref.watch(trashProvider).value case final trash?)
+            ListTile(
+              leading: const Icon(Icons.delete_outline),
+              title: const Text('Trash'),
+              subtitle: Text(
+                trash.total == 0
+                    ? 'Empty'
+                    : '${photoCount(trash.total)}, '
+                          '${formatBytes(trash.bytes)}',
+              ),
+              trailing: const Icon(Icons.chevron_right),
+              onTap: () => context.push(Routes.trash),
+            ),
           const Divider(height: 32),
           const LicencesTile(),
         ],
