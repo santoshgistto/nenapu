@@ -82,7 +82,7 @@ func Pick(photos []Photo, n int, l Limits) (chosen []string, cover string)
 - [x] Tests: photos in 3 years make a card, in 2 none; unnamed and hidden people have none; two of each year, oldest first; the row takes turns by date and is the same all day; "Don't show this again" keeps the person away; joining two people keeps that, and removing the person removes the row; without "Group people" there are none and nothing fails.
 
 ### Task 6: Whole check and documents
-- [ ] A built binary and the web gallery in Chrome, outside network blocked: the row, a card, sending away and Undo, Highlights.
+- [x] A built binary and the web gallery in Chrome, outside network blocked: the row, a card, sending away and Undo. Highlights comes with trips.
 - [ ] Santosh checks on his phone: which cards are good, which are not, and that the timeline opens as fast as before.
 - [ ] Update `docs/design.md` (sections 5, 6 and 8: no `memories` collection), `docs/status.md`, and the Project's copies.
 
