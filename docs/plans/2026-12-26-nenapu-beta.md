@@ -9,7 +9,7 @@ A few people who are not Santosh run their own Nenapu with their real photos, an
 **It is ready when**
 - somebody who has never seen Nenapu gets from the README to a finished first backup without help
 - Santosh has used the same build for a week, and nothing was lost or doubled
-- an update installs over the last version, on the phone and on the server
+- an update installs over the last version, on the phone and on the server, and no photo is lost
 - a copy of the server has been restored and compared
 
 **Would make it a failure:** a tester loses a photo, or a stranger sees one.
@@ -24,6 +24,8 @@ A few people who are not Santosh run their own Nenapu with their real photos, an
 | Backup, search, people, memories, trash, editor, accounts | Trips (#206), similar photos (#101), shared spaces (#258), import (#252) |
 
 No new features before the beta, except what keeps photos safe or lets people report problems.
+
+**No backward compatibility until the stable release** (Santosh, 2026-12-26). App and server are updated together; when their versions differ, the app says so and waits (#234). Code for older versions is removed, and none is added. An update may drop what can be made again, such as the search index or groups of faces, and its release notes say so. Photos and videos themselves are always kept (#235).
 
 ## 3. The order
 
