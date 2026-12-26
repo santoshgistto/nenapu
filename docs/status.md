@@ -34,7 +34,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Trash ([design](plans/2026-12-25-nenapu-trash-design.md)): deleting asks nothing and offers Undo. A deleted photo shows nowhere for 30 days and can be brought back whole from Settings > Trash, where it can also be deleted for good. A backup does not bring it back. Deleting from an app that was not updated goes to the trash too. On an older server the app asks first and has no Trash.
 - Memories, first part ([design](plans/2026-12-25-nenapu-memories-design.md)): a row of cards above Photos with this day in earlier years, chosen by the server without people having to do anything; a card opens like an album and can be sent away. Somebody with a name and photos from three years or more gets a card too, "Amma through the years", one person a day. Photos that look alike, that are no real photos, that have no preview, or whose date is only a guess are left out. `nenapu try-memories page.html` shows a page of what would be chosen, and prints how many photos have a place.
 - Whole originals and right dates ([design](plans/2026-12-26-nenapu-repair-design.md)): the app asks Android for the place of photos, without which Android blanks it in every file; backup goes on without it and says so. A photo without a date of its own takes it from its name, then from the file, and the details say so. "Complete your backup" on the Backup page corrects what was backed up before that: dates and places first, then the files themselves, and missing previews. The server replaces a file only by one that differs in nothing but what was blanked. A whole file that is uploaded as new completes its blanked copy too, so a phone that has lost its list makes no second photos.
-- `nenapu join-copies` counts photos that are there twice, blanked and whole; with `--yes`, and the server stopped, it makes one of each two (issue #226).
+- `nenapu join-copies` counts photos that are there twice, blanked and whole; with `--yes`, and the server stopped, it makes one of each two (issue #226). On 2026-12-26 it brought Santosh's library back from 1,231 to 848, after the app had to be uninstalled because every APK had another signature.
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
 
 **AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding, and finding and reading faces with YuNet and SFace.
@@ -59,7 +59,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 
 ## Not checked yet
 
-- Joining Santosh's own copies (847 became 1,231 on 2026-12-26, after the app had to be uninstalled because every APK had another signature), and an APK signed with the key from the secrets.
+- An APK signed with the key from the secrets, and installing one over another.
 - Setting up from the phone app, and Accounts on a phone: checked in tests and in Chrome only.
 - Removing an account with thousands of photos: how long it takes on a Raspberry Pi.
 - The new colours and font on a phone: checked in Chrome, light and dark, with outside network blocked.
