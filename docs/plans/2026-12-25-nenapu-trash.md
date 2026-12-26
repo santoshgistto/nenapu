@@ -72,7 +72,7 @@
 ### Task 5: Whole check and documents
 - [x] A script against a real binary with real files: delete as an old app would, restore, a clean-up with the date set back, and the disk really freed.
 - [x] Web gallery in Chrome, outside network blocked: delete, Undo, Trash, restore, empty.
-- [x] Santosh checks on his phone: delete one and several, restore, and that the next backup does not bring a deleted photo back.
+- [ ] Santosh checks on his phone: delete one and several, restore, and that the next backup does not bring a deleted photo back.
 - [x] Update `docs/design.md`, `docs/status.md`, and the Project's copies.
 
 ## Order
