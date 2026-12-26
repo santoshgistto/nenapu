@@ -138,6 +138,7 @@ class HttpUploader implements Uploader {
           : const UploadRetryable('The server gave an unexpected answer.');
     }
     if (status == 401) return const UploadUnauthorized();
+    if (status == 507) return const UploadServerFull();
     if (status == 413) {
       return const UploadRejected('The server says this file is too large.');
     }

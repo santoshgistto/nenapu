@@ -6,8 +6,10 @@ import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/auth/session_store.dart';
 import 'package:nenapu/src/backup/background_backup.dart';
 import 'package:nenapu/src/backup/backup_controller.dart';
+import 'package:nenapu/src/backup/backup_health.dart';
 import 'package:nenapu/src/backup/backup_settings.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
+import 'package:nenapu/src/backup/uploader.dart';
 import 'package:nenapu_media/nenapu_media.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -25,6 +27,7 @@ void main() {
   var unmetered = true;
 
   setUp(() {
+    SharedPreferences.setMockInitialValues({});
     library = FakeLibrary()..add('a');
     uploader = FakeUploader();
     store = MemoryBackupStore();
@@ -42,12 +45,16 @@ void main() {
     BackupSettings settings = const BackupSettings(enabled: true),
     Duration budget = const Duration(minutes: 9),
     FakeRepairServer? repair,
+    void Function()? beforeStore,
   }) => BackgroundBackup(
     loadSettings: () async => settings,
     session: session,
     library: library,
     isUnmetered: () async => unmetered,
-    openStore: () async => store,
+    openStore: () async {
+      beforeStore?.call();
+      return store;
+    },
     uploaderFor: (client) => uploader,
     repairServerFor: (client) => repair ?? FakeRepairServer(),
     httpClientFactory: server.client,
@@ -170,6 +177,60 @@ void main() {
     expect(settings.enabled, isTrue);
     expect(settings.wifiOnly, isFalse);
     expect(settings.includeVideos, isTrue);
+  });
+
+  group('what is noted', () {
+    test('a pass renews the session, even with nothing to send', () async {
+      library.entries.clear();
+      server.renewedToken = 'a-newer-token';
+      expect(await task().run(), BackgroundOutcome.ran);
+      expect(jsonDecode(session.value!)['token'], 'a-newer-token');
+      final health = await loadBackupHealth();
+      expect(health.trouble, isNull);
+      expect(health.lastGood, isNotNull);
+    });
+
+    test('signing out meanwhile is not undone', () async {
+      library.entries.clear();
+      server.renewedToken = 'a-newer-token';
+      final run = task(beforeStore: () => session.value = null).run();
+      await run;
+      expect(session.value, isNull);
+    });
+
+    test('a server that is away, with nothing waiting', () async {
+      library.entries.clear();
+      server.reachable = false;
+      expect(await task().run(), BackgroundOutcome.serverAway);
+      final health = await loadBackupHealth();
+      expect(health.trouble, BackupTrouble.serverAway);
+      expect(health.lastGood, isNull);
+    });
+
+    test('an ended session', () async {
+      server.sessionExpired = true;
+      await task().run();
+      expect((await loadBackupHealth()).trouble, BackupTrouble.signedOut);
+    });
+
+    test('nothing gets through', () async {
+      uploader.answer = (_) => const UploadRetryable('No.');
+      expect(await task().run(), BackgroundOutcome.stuck);
+      expect((await loadBackupHealth()).trouble, BackupTrouble.stuck);
+    });
+
+    test('a full server', () async {
+      uploader.answer = (_) => const UploadServerFull();
+      expect(await task().run(), BackgroundOutcome.serverFull);
+    });
+
+    test('standing back for the app says nothing', () async {
+      await store.tryLock('the app', DateTime.now());
+      await task().run();
+      final health = await loadBackupHealth();
+      expect(health.trouble, isNull);
+      expect(health.lastGood, isNull);
+    });
   });
 
   group('scheduling', () {

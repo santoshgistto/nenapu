@@ -1,3 +1,4 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
@@ -78,6 +79,22 @@ void main() {
       await open(t, settings: on);
 
       expect(uploader.uploaded.toSet(), {'a', 'b'});
+    });
+
+    testWidgets('says when it last worked, and when the server is away', (
+      t,
+    ) async {
+      final container = await open(t, settings: on);
+      expect(find.textContaining('Last backup: Today'), findsOneWidget);
+
+      server.reachable = false;
+      final later = DateTime.now().add(const Duration(hours: 1));
+      await withClock(Clock.fixed(later), () async {
+        container.read(backupControllerProvider.notifier).evaluate();
+        await settle(t);
+      });
+      expect(find.text("Your server can't be reached right now"), findsOne);
+      await t.pumpWidget(const SizedBox());
     });
 
     testWidgets(

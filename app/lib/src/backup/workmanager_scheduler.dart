@@ -8,6 +8,10 @@ const periodicBackupTask = 'nenapu.backup.periodic';
 /// The check that Android starts when the photo collection changes.
 const onNewMediaBackupTask = 'nenapu.backup.onNewMedia';
 
+/// Looks whether backup stands still. It has no conditions, because it is
+/// there for when the others cannot run.
+const watchBackupTask = 'nenapu.backup.watch';
+
 Constraints _constraints({
   required bool unmeteredOnly,
   bool onNewMedia = false,
@@ -56,11 +60,18 @@ class WorkmanagerScheduler implements BackgroundScheduler {
       existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
     );
     await registerOnNewMedia(unmeteredOnly: unmeteredOnly);
+    await Workmanager().registerPeriodicTask(
+      watchBackupTask,
+      watchBackupTask,
+      frequency: const Duration(hours: 12),
+      existingWorkPolicy: ExistingPeriodicWorkPolicy.update,
+    );
   }
 
   @override
   Future<void> cancel() async {
     await Workmanager().cancelByUniqueName(periodicBackupTask);
     await Workmanager().cancelByUniqueName(onNewMediaBackupTask);
+    await Workmanager().cancelByUniqueName(watchBackupTask);
   }
 }

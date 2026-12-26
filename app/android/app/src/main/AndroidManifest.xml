@@ -8,9 +8,11 @@
     <uses-permission android:name="android.permission.READ_EXTERNAL_STORAGE" android:maxSdkVersion="32"/>
     <!-- Keeps the location inside photos when the original is read. -->
     <uses-permission android:name="android.permission.ACCESS_MEDIA_LOCATION"/>
+    <!-- To say so when photos are not being backed up. -->
+    <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
         android:usesCleartextTraffic="true"
-        android:label="nenapu"
+        android:label="Nenapu"
         android:name="${applicationName}"
         android:icon="@mipmap/ic_launcher">
         <activity

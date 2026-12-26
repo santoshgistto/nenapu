@@ -5,12 +5,14 @@ import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nenapu_media/nenapu_media.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../library/timeline_controller.dart';
 import 'background_scheduler.dart';
 import 'backup_engine.dart';
+import 'backup_health.dart';
 import 'backup_platform.dart' as platform;
 import 'backup_settings.dart';
 import 'backup_store.dart';
@@ -37,6 +39,11 @@ final backupStoreProvider = FutureProvider<BackupStore>((ref) async {
 /// Arranges backup while the app is closed.
 final backgroundSchedulerProvider = Provider<BackgroundScheduler>(
   (ref) => platform.createBackgroundScheduler(),
+);
+
+/// Tells somebody when backup stands still.
+final backupNotifierProvider = Provider<BackupNotifier>(
+  (ref) => platform.createBackupNotifier(),
 );
 
 /// Builds the uploader for a signed-in client.
@@ -104,6 +111,12 @@ enum BackupPhase {
   /// Some items failed for now and will be tried again.
   retrying,
 
+  /// The server does not answer.
+  serverAway,
+
+  /// The server has no room left.
+  serverFull,
+
   /// The session is over; backup resumes after signing in.
   sessionEnded,
 }
@@ -118,6 +131,7 @@ class BackupStatus {
     this.failed = const [],
     this.canComplete = false,
     this.repair = const RepairCounts(),
+    this.lastGood,
   });
 
   final BackupPhase phase;
@@ -141,6 +155,9 @@ class BackupStatus {
   /// How far that has come.
   final RepairCounts repair;
 
+  /// When the server last had, or was getting, all that it should have.
+  final DateTime? lastGood;
+
   /// Items on the phone that are not on the server yet.
   int get waiting => total - done - failed.length;
 
@@ -159,6 +176,7 @@ class BackupStatus {
     List<BackupItem>? failed,
     bool? canComplete,
     RepairCounts? repair,
+    DateTime? lastGood,
   }) {
     return BackupStatus(
       phase: phase ?? this.phase,
@@ -169,6 +187,7 @@ class BackupStatus {
       failed: failed ?? this.failed,
       canComplete: canComplete ?? this.canComplete,
       repair: repair ?? this.repair,
+      lastGood: lastGood ?? this.lastGood,
     );
   }
 }
@@ -188,6 +207,9 @@ class BackupController extends Notifier<BackupStatus> {
   int _shown = 0;
   DateTime _shownAt = clock.now();
   Object? _engineKey;
+
+  /// When the session was last renewed from here.
+  DateTime? _renewed;
   StreamSubscription<BackupProgress>? _progress;
   Timer? _retryTimer;
   Future<void> _queue = Future.value();
@@ -321,9 +343,11 @@ class BackupController extends Notifier<BackupStatus> {
         phase: BackupPhase.needsPermission,
         permission: permission,
       );
+      await _note(BackupTrouble.noAccess);
       return;
     }
 
+    await _askToNotify();
     final location = await ref.read(localLibraryProvider).locationAllowed();
     if (!ref.mounted) return;
     state = state.copyWith(locationAllowed: location);
@@ -354,6 +378,7 @@ class BackupController extends Notifier<BackupStatus> {
         phase: BackupPhase.waitingForWifi,
         permission: permission,
       );
+      await _note(BackupTrouble.noWifi);
       return;
     }
 
@@ -361,6 +386,7 @@ class BackupController extends Notifier<BackupStatus> {
     state = state.copyWith(phase: BackupPhase.running, permission: permission);
 
     final before = state.done;
+    final countsBefore = await store.counts();
     _shown = state.repair.changes;
     _shownAt = clock.now();
     await engine.run();
@@ -372,13 +398,30 @@ class BackupController extends Notifier<BackupStatus> {
       ref.read(timelineControllerProvider.notifier).refresh().ignore();
     }
 
+    var trouble = switch (engine.serverTrouble) {
+      ServerTrouble.away => BackupTrouble.serverAway,
+      ServerTrouble.full => BackupTrouble.serverFull,
+      null when engine.isPaused => BackupTrouble.signedOut,
+      null when isStuck(countsBefore, await store.counts()) =>
+        BackupTrouble.stuck,
+      null => null,
+    };
+    if (trouble == null && state.done <= before && !await _serverAnswers()) {
+      trouble = BackupTrouble.serverAway;
+    }
+    if (!ref.mounted) return;
     state = state.copyWith(
-      phase: engine.isPaused
-          ? BackupPhase.sessionEnded
-          : state.waiting > 0
-          ? BackupPhase.retrying
-          : BackupPhase.upToDate,
+      phase: switch (trouble) {
+        BackupTrouble.signedOut => BackupPhase.sessionEnded,
+        BackupTrouble.serverAway => BackupPhase.serverAway,
+        BackupTrouble.serverFull => BackupPhase.serverFull,
+        _ when engine.isPaused => BackupPhase.sessionEnded,
+        _ when state.waiting > 0 => BackupPhase.retrying,
+        _ => BackupPhase.upToDate,
+      },
     );
+    if (!engine.lastRunWasLockedOut) await _note(trouble);
+    if (!ref.mounted) return;
 
     if (engine.lastRunWasLockedOut && ref.mounted) {
       // The background task is at work; look again shortly.
@@ -386,10 +429,55 @@ class BackupController extends Notifier<BackupStatus> {
       return;
     }
     final next = await store.nextAttemptAfter(DateTime.now());
-    if (next != null && ref.mounted) {
+    if (!ref.mounted) return;
+    if (next != null) {
       _retryTimer = Timer(next.difference(DateTime.now()), evaluate);
+    } else if (trouble == BackupTrouble.serverAway) {
+      _retryTimer = Timer(const Duration(minutes: 5), evaluate);
     }
   }
+
+  /// Whether the server is there, which an empty queue does not show.
+  /// Renews the session on the way; an app that is only ever put aside
+  /// would otherwise lose it.
+  Future<bool> _serverAnswers() async {
+    final renewed = _renewed;
+    if (renewed != null &&
+        clock.now().difference(renewed) < const Duration(minutes: 15)) {
+      return true;
+    }
+    final answers = await ref.read(authControllerProvider.notifier).refresh();
+    if (answers) _renewed = clock.now();
+    return answers;
+  }
+
+  /// Keeps how a pass ended, for the screen and for [watchBackup].
+  Future<void> _note(BackupTrouble? trouble) async {
+    try {
+      await noteBackup(trouble, clock.now());
+      final health = await loadBackupHealth();
+      if (ref.mounted) state = state.copyWith(lastGood: health.lastGood);
+      if (trouble == null && ref.mounted) {
+        await ref.read(backupNotifierProvider).clear();
+      }
+    } on Object {
+      // Only a note.
+    }
+  }
+
+  /// Asks once to be allowed to tell when backup stands still.
+  Future<void> _askToNotify() async {
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (prefs.getBool(_askedKey) ?? false) return;
+      await prefs.setBool(_askedKey, true);
+      if (ref.mounted) await ref.read(backupNotifierProvider).ask();
+    } on Object {
+      // Backup works without it.
+    }
+  }
+
+  static const _askedKey = 'backup.askedToNotify';
 
   /// Keeps background backup in step: on with the given network rule, or
   /// off when [wifiOnly] is null.
@@ -401,6 +489,7 @@ class BackupController extends Notifier<BackupStatus> {
     try {
       if (wifiOnly == null) {
         await scheduler.cancel();
+        await forgetBackupHealth();
       } else {
         await scheduler.schedule(unmeteredOnly: wifiOnly);
       }

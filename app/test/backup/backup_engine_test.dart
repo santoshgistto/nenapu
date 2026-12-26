@@ -9,6 +9,7 @@ import 'package:nenapu/src/backup/backup_engine.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/backup/uploader.dart';
 import 'package:nenapu_media/nenapu_media.dart';
+import 'package:pocketbase/pocketbase.dart' show ClientException;
 
 class _Library implements LocalLibrary {
   _Library(this.dir);
@@ -130,6 +131,8 @@ void main() {
   late MemoryBackupStore store;
   late Set<String> onServer;
   late bool sessionExpired;
+  late bool serverAway;
+  late int asked;
   late DateTime now;
 
   BackupEngine engine({bool includeVideos = true}) => BackupEngine(
@@ -140,6 +143,8 @@ void main() {
     includeVideos: includeVideos,
     now: () => now,
     exists: (sha) async {
+      asked++;
+      if (serverAway) throw ClientException();
       if (sessionExpired) throw const Unauthorized();
       return ExistsResult(
         exists: onServer.contains(sha),
@@ -155,6 +160,8 @@ void main() {
     store = MemoryBackupStore();
     onServer = {};
     sessionExpired = false;
+    serverAway = false;
+    asked = 0;
     now = DateTime.utc(2026, 12, 22, 12);
   });
   tearDown(() => dir.delete(recursive: true));
@@ -359,6 +366,52 @@ void main() {
       ]);
     },
   );
+
+  test(
+    'a server that is away stops the pass and is held against no item',
+    () async {
+      for (var i = 0; i < 5; i++) {
+        library.add('p$i');
+      }
+      serverAway = true;
+      final e = engine();
+      await e.scan();
+      // A working day on another network.
+      for (var i = 0; i < 100; i++) {
+        final before = asked;
+        await e.run();
+        expect(asked - before, lessThanOrEqualTo(BackupEngine.concurrency));
+        expect(e.serverTrouble, ServerTrouble.away);
+        now = now.add(const Duration(minutes: 6));
+      }
+      expect((await store.counts()).failed, 0);
+
+      serverAway = false;
+      await e.run();
+      expect(e.serverTrouble, isNull);
+      expect((await store.counts()).done, 5);
+    },
+  );
+
+  test('a full server stops the pass until there is room', () async {
+    for (var i = 0; i < 5; i++) {
+      library.add('p$i');
+    }
+    for (var i = 0; i < 5; i++) {
+      uploader.script['p$i'] = [const UploadServerFull()];
+    }
+    final e = engine();
+    await e.scan();
+    await e.run();
+    expect(e.serverTrouble, ServerTrouble.full);
+    expect(uploader.jobs.length, lessThanOrEqualTo(2));
+    expect((await store.counts()).failed, 0);
+
+    uploader.script.clear();
+    now = now.add(const Duration(minutes: 31));
+    await e.run();
+    expect((await store.counts()).done, 5);
+  });
 
   test('an item waiting to retry is not attempted early', () async {
     library.add('a');

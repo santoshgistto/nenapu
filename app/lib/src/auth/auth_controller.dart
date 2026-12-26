@@ -111,6 +111,39 @@ RestoredSession? restoreSession(
   }
 }
 
+/// Renews the session in [saved] through [client] and puts it back into
+/// [store]. Returns whether the server answered; throws [Unauthorized] when
+/// the session is over.
+///
+/// For the background, where there is no [AuthController]: sessions end
+/// unless they are renewed, also for somebody who never opens the app.
+Future<bool> renewSession(
+  SessionStore store,
+  String saved,
+  RestoredSession session,
+) async {
+  final RecordAuth auth;
+  try {
+    auth = await session.client.guard(
+      () => session.client.pb.collection('users').authRefresh(),
+    );
+  } on ClientException {
+    return false;
+  }
+  // Somebody may have signed out, or in as somebody else, meanwhile.
+  if (await store.read() == saved) {
+    await store.write(encodeSession(session.serverUrl, auth));
+  }
+  return true;
+}
+
+/// The form in which a session is kept.
+String encodeSession(String url, RecordAuth auth) => jsonEncode({
+  'serverUrl': url,
+  'token': auth.token,
+  'record': auth.record.toJson(),
+});
+
 const _mustChange = 'must_change_password';
 
 /// How HTTP clients are made. Overridden in tests.
@@ -290,18 +323,21 @@ class AuthController extends Notifier<AuthState> {
   }
 
   /// Renews the session and learns what an admin has changed about the
-  /// account. Without a connection everything stays as it was.
-  Future<void> refresh() async {
+  /// account. Without a connection everything stays as it was. Returns
+  /// whether the server answered and still knows this session.
+  Future<bool> refresh() async {
     final client = this.client;
     final signedIn = state;
-    if (client == null || signedIn is! SignedIn) return;
+    if (client == null || signedIn is! SignedIn) return false;
     try {
       final auth = await client.guard(
         () => client.pb.collection('users').authRefresh(),
       );
       if (identical(client, this.client)) await _save(signedIn.serverUrl, auth);
+      return true;
     } on Object {
       // A session that has ended was dealt with by the client.
+      return false;
     }
   }
 
@@ -352,15 +388,8 @@ class AuthController extends Notifier<AuthState> {
     state = SignedIn(userId: auth.record.id, serverUrl: url);
   }
 
-  Future<void> _save(String url, RecordAuth auth) => ref
-      .read(sessionStoreProvider)
-      .write(
-        jsonEncode({
-          'serverUrl': url,
-          'token': auth.token,
-          'record': auth.record.toJson(),
-        }),
-      );
+  Future<void> _save(String url, RecordAuth auth) =>
+      ref.read(sessionStoreProvider).write(encodeSession(url, auth));
 
   /// Restores the saved session, if there is one. Makes no network
   /// call: a stale session is discovered by the first real request.

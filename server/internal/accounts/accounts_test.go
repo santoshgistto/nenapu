@@ -317,3 +317,16 @@ func TestCommands(t *testing.T) {
 		}
 	}
 }
+
+// Backup on a phone that is away from home for weeks must still find itself
+// signed in.
+func TestSessionsLastNinetyDays(t *testing.T) {
+	app := testutil.NewTestApp(t)
+	users, err := app.FindCollectionByNameOrId("users")
+	if err != nil {
+		t.Fatal(err)
+	}
+	if got := users.AuthToken.DurationTime(); got != 90*24*time.Hour {
+		t.Fatalf("sessions last %v", got)
+	}
+}
