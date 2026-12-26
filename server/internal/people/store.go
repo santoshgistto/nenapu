@@ -259,6 +259,7 @@ func (s *store) deleteAll(app core.App, owner string) error {
 		const mine = `(SELECT p.id FROM people p INNER JOIN spaces s ON s.id = p.space WHERE s.owner = {:owner})`
 		for _, query := range []string{
 			`DELETE FROM people_answers WHERE person IN ` + mine,
+			`DELETE FROM hidden_memories WHERE person IN ` + mine,
 			`DELETE FROM faces WHERE asset IN (SELECT id FROM assets WHERE owner = {:owner})`,
 			`DELETE FROM people WHERE id IN ` + mine,
 			`UPDATE assets SET face_state = '' WHERE owner = {:owner} AND face_state != ''`,

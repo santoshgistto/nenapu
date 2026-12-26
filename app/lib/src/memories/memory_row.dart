@@ -50,7 +50,10 @@ class MemoryRow extends ConsumerWidget {
 
     showNotice(
       screen,
-      "You won't see this memory again",
+      switch (memory.person) {
+        final person? => "You won't see memories of ${person.name} again",
+        null => "You won't see this memory again",
+      },
       action: (label: 'Undo', onPressed: bringBack),
     );
   }
@@ -82,10 +85,9 @@ class MemoryRow extends ConsumerWidget {
                 size: AssetImageSize.preview,
               ),
               // Broken there rather than within "3 years ago".
-              title: memoryTitle(
-                memory,
-                memories.day,
-              ).replaceFirst(', ', ',\n'),
+              title: memory.person == null
+                  ? memoryTitle(memory, memories.day).replaceFirst(', ', ',\n')
+                  : memoryTitle(memory, memories.day),
               detail: memoryDates(memory),
               label: memoryLabel(memory, memories.day),
               onTap: () => _open(context, memory),

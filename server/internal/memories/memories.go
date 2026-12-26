@@ -86,7 +86,18 @@ func forDay(app core.App, owner string, today time.Time, offset time.Duration) (
 	}
 	l := library{app: app, owner: owner, offset: offset, hidden: hidden, limits: pick.DefaultLimits}
 	cards, err := l.onThisDay(today)
-	return cards[:min(len(cards), perRow)], err
+	if err != nil {
+		return nil, err
+	}
+	someone, err := l.throughTheYears(today)
+	if err != nil {
+		return nil, err
+	}
+	if someone != nil {
+		// The last place in the row, however many years there are.
+		cards = append(cards[:min(len(cards), perRow-1)], someone)
+	}
+	return cards, nil
 }
 
 // fill puts the records of the chosen photos in the cards.

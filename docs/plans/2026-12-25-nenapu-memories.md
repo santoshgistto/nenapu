@@ -75,9 +75,11 @@ func Pick(photos []Photo, n int, l Limits) (chosen []string, cover string)
 - [ ] Tests: a weekend 100 km away; 30 km away is none; one day without photos in between; two days without end it; photos without a location between two located ones belong; moving house gives no trip and a new home; fewer than 20 located days gives none; 0, 0 counts as no location; both sides of the date line; the row shows it only in its week in later years; days sent away are left out, and a trip that falls under 10 photos disappears. App: the side bar item only with cards; layouts as in Task 2.
 
 ### Task 5: A person through the years
+**As built:** before Task 4, which waits for more photos with a location (39 of 848 on 2026-12-26). So the card is in the row only; the Highlights page still comes with trips.
+
 **Files:** create `server/internal/memories/persons.go`; modify `memories.go`, `highlights_screen.dart`.
 
-- [ ] Tests: photos in 3 years make a card, in 2 none; unnamed and hidden people have none; two of each year, oldest first; the row takes turns by date and is the same all day; "Don't show this again" keeps the person away; joining two people keeps that, and removing the person removes the row; without "Group people" there are none and nothing fails.
+- [x] Tests: photos in 3 years make a card, in 2 none; unnamed and hidden people have none; two of each year, oldest first; the row takes turns by date and is the same all day; "Don't show this again" keeps the person away; joining two people keeps that, and removing the person removes the row; without "Group people" there are none and nothing fails.
 
 ### Task 6: Whole check and documents
 - [ ] A built binary and the web gallery in Chrome, outside network blocked: the row, a card, sending away and Undo, Highlights.

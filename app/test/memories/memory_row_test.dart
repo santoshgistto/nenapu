@@ -265,6 +265,57 @@ void main() {
     expect(_week, findsOneWidget);
   });
 
+  group('a person', () {
+    final amma = find.byKey(const ValueKey('memory person p1'));
+
+    FakeServer withPerson({String name = 'Amma'}) => _server()
+      ..addMemory(
+        'person',
+        '2021-12-22',
+        ['w2', 'm1', 'a5'],
+        to: '2026-12-19',
+        person: (id: 'p1', name: name),
+      );
+
+    testWidgets('has a card, which opens', (t) async {
+      await _open(t, withPerson(), window: const Size(900, 800));
+      expect(find.text('Amma through the years'), findsOneWidget);
+      expect(find.text('2021–2026'), findsOneWidget);
+      expect(
+        find.bySemanticsLabel('Amma through the years, 2021–2026, 3 photos'),
+        findsOneWidget,
+      );
+      await _tap(t, amma);
+      expect(find.byKey(const ValueKey('viewer-page-w2')), findsOneWidget);
+    });
+
+    testWidgets('is sent away as a person, and comes back', (t) async {
+      final server = withPerson();
+      await _open(t, server, window: const Size(900, 800));
+      await _tap(t, _options(amma));
+      await _tap(t, find.text("Don't show this again"));
+      expect(server.hiddenMemories.values, ['p1']);
+      expect(amma, findsNothing);
+      expect(_week, findsOneWidget, reason: 'has the same first day');
+      expect(find.text("You won't see memories of Amma again"), findsOneWidget);
+      await _tap(t, find.text('Undo'));
+      expect(amma, findsOneWidget);
+    });
+
+    testWidgets('keeps a name with a comma, and fits a long one', (t) async {
+      t.platformDispatcher.textScaleFactorTestValue = 2;
+      addTearDown(t.platformDispatcher.clearAllTestValues);
+      const name = 'Lakshmi, grandmother of Venkatanarasimharajuvaripeta';
+      await _open(t, withPerson(name: name), window: const Size(1360, 900));
+      expect(find.text('$name through the years'), findsOneWidget);
+      expect(t.takeException(), isNull);
+    });
+
+    test('without the person it is not a card', () {
+      expect(Memory.fromJson({'kind': 'person', 'person': null}), isNull);
+    });
+  });
+
   for (final window in const [
     Size(390, 800),
     Size(900, 800),
