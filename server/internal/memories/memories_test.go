@@ -12,7 +12,9 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/security"
 
+	"nenapu/server/internal/embeddings"
 	"nenapu/server/internal/testutil"
+	"nenapu/server/internal/vectors"
 )
 
 type server struct {
@@ -38,7 +40,7 @@ func (s *server) add(owner *core.Record, photos ...string) []string {
 			id := security.RandomStringWithAlphabet(15, "abcdefghijklmnopqrstuvwxyz0123456789")
 			ids = append(ids, id)
 			row := dbx.Params{
-				"id": id, "owner": owner.Id, "sha256": security.SHA256(id), "kind": "photo", "original": "p.jpg",
+				"id": id, "owner": owner.Id, "sha256": security.SHA256(id), "kind": "photo", "original": "p.jpg", "preview": "p.jpg",
 				"taken_at": "", "trashed_at": "", "favorite": strings.Contains(p, "favorite"),
 				"created": "2020-01-01 00:00:00.000Z", "updated": "2020-01-01 00:00:00.000Z",
 			}
@@ -293,4 +295,28 @@ func BenchmarkARow(b *testing.B) {
 			b.Fatal("not a full row")
 		}
 	}
+}
+
+func TestTheSearchIndexIsUsed(t *testing.T) {
+	s := start(t)
+	ids := s.add(s.a, append(day("2024-12-25"), "2024-12-25 12:05:00")...)
+	axis := func(i int) string {
+		v := make([]float32, vectors.Dim)
+		v[i] = 1
+		return vectors.Encode(v)
+	}
+	// The last is the first once more, five minutes later.
+	for i, a := range []int{0, 1, 2, 0} {
+		_, err := s.app.DB().Insert("embeddings", dbx.Params{
+			"id": fmt.Sprintf("vectorvector%03d", i), "asset": ids[i], "model_id": embeddings.CurrentModel, "vector": axis(a)}).Execute()
+		if err != nil {
+			t.Fatal(err)
+		}
+	}
+	s.expect("2026-12-25", "day 2024-12-25..2024-12-25 3/4")
+
+	if _, err := s.app.DB().Update("assets", dbx.Params{"preview": ""}, dbx.HashExp{"id": ids[1]}).Execute(); err != nil {
+		t.Fatal(err)
+	}
+	s.expect("2026-12-25", "")
 }

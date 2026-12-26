@@ -78,7 +78,9 @@ At most 12 in a card, 30 for a trip.
 
 Measured beforehand on public pictures (400 ordinary photos, 150 phone screenshots, 100 receipts): the middle setting leaves out 1, 148 and 100 of them.
 
-The limits (nearly the same, screenshot, weights) are not known yet. They are set in a trial on Santosh's own photos before this part is merged, as with faces.
+**Trial, 2026-12-26,** on 20 days of Santosh's 847 photos: the middle setting took out every ticket, boarding pass and app screenshot and not one photo. The strictest took out pictures of a wedding. The limits are 0.93 alike for a repeat and 0.015 for a screenshot. Pictures of quotes and cards made to look like photos still get through.
+
+The trial also showed that none of the photos has a location, and that photos without a date of their own carry the day they reached the phone. Trips wait for the first; the second puts old photos on the wrong day.
 
 ## 6. What never appears
 
