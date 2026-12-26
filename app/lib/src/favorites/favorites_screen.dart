@@ -8,6 +8,7 @@ import '../library/asset_tile.dart';
 import '../library/selection.dart';
 import '../library/tile_size.dart';
 import '../tab_taps.dart';
+import '../trash/delete_button.dart';
 import 'favorite_button.dart';
 import 'favorites_controller.dart';
 
@@ -62,6 +63,7 @@ class _FavoritesScreenState extends ConsumerState<FavoritesScreen> {
               actions: [
                 FavoriteButton(selection: _selection, assets: assets),
                 AddToAlbumButton(selection: _selection, assets: assets),
+                DeleteButton(selection: _selection, assets: assets),
               ],
             )
           : AppBar(

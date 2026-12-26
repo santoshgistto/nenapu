@@ -7,6 +7,7 @@ import 'indexing/index_controller.dart';
 import 'people/people_controller.dart';
 import 'router.dart';
 import 'tab_taps.dart';
+import 'trash/trash.dart';
 
 /// The signed-in frame around the sections of the app.
 ///
@@ -67,7 +68,9 @@ class _HomeShellState extends ConsumerState<HomeShell> {
     // for each photo.
     ref
       ..listen(indexControllerProvider, (_, _) {})
-      ..listen(faceScanProvider, (_, _) {});
+      ..listen(faceScanProvider, (_, _) {})
+      // Known by the time something is deleted.
+      ..listen(trashProvider, (_, _) {});
 
     // Back leads to Photos first; only from there does it leave the app.
     return PopScope(

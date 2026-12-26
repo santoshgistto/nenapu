@@ -93,6 +93,69 @@ class FakeServer {
   /// Whether this server is new enough to have favorites.
   bool knowsFavorites = true;
 
+  /// Whether this server is new enough to have a trash, and what is in
+  /// it, last deleted first.
+  bool knowsTrash = true;
+  final trash = <Map<String, dynamic>>[];
+
+  /// When set, changes to the trash are answered with a server error once
+  /// this many have been made.
+  int? trashFailsAfter;
+
+  void _putBack(Map<String, dynamic> asset) {
+    asset.remove('trashed_at');
+    final at = assets.indexWhere((a) => _when(a).compareTo(_when(asset)) < 0);
+    assets.insert(at < 0 ? assets.length : at, asset);
+  }
+
+  /// The routes of the trash. Returns null for other paths.
+  http.Response? _trashRoutes(http.Request request) {
+    const base = '/api/nenapu/trash';
+    final path = request.url.path;
+    if (!path.startsWith(base) || !knowsTrash) return null;
+    if (request.method == 'GET') {
+      final query = request.url.queryParameters;
+      final start = (int.parse(query['page'] ?? '1') - 1) * 200;
+      return _json(200, {
+        'items': query['summary'] != null
+            ? <Object>[]
+            : trash.skip(start).take(200).toList(),
+        'more': trash.length > start + 200,
+        'total': trash.length,
+        'bytes': trash.length * 4000000,
+        'days': 30,
+      });
+    }
+    if (trashFailsAfter case final left?) {
+      if (left == 0) return _json(500, {'status': 500, 'message': ''});
+      trashFailsAfter = left - 1;
+    }
+    final body = jsonDecode(request.body) as Map<String, dynamic>;
+    final ids = (body['assets'] as List? ?? const []).cast<String>();
+    if (ids.length > 500) return _json(400, {'status': 400, 'message': ''});
+    bool named(Map<String, dynamic> a) =>
+        body['all'] == true || ids.contains(a['id']);
+    final from = path == base ? assets : trash;
+    final chosen = from.where(named).toList();
+    from.removeWhere(named);
+    switch (path.substring(base.length)) {
+      case '':
+        for (final asset in chosen) {
+          trash.insert(0, {...asset, 'trashed_at': _stamp(now)});
+        }
+      case '/restore':
+        chosen.forEach(_putBack);
+      case '/delete':
+        return _json(200, {'deleted': chosen.length});
+    }
+    return _json(200, {
+      'changed': [for (final asset in chosen) asset['id']],
+    });
+  }
+
+  static String _stamp(DateTime at) =>
+      at.toUtc().toIso8601String().replaceFirst('T', ' ');
+
   /// When set, changes to a photo are answered with a server error.
   bool refusesChanges = false;
 
@@ -339,6 +402,7 @@ class FakeServer {
       final items = albumAssets
           .where((l) => album == null || l['album'] == album)
           .where((l) => asset == null || l['asset'] == asset)
+          .where((l) => !trash.any((a) => a['id'] == l['asset']))
           .map((l) {
             final expanded = _assetById(l['asset'] as String);
             if (!expand.contains('asset') || expanded == null) return l;
@@ -492,6 +556,7 @@ class FakeServer {
       return _json(401, {'status': 401, 'message': 'Unauthorized.'});
     }
     if (_adminRoutes(request) case final answer?) return answer;
+    if (_trashRoutes(request) case final answer?) return answer;
     if (path == '/api/collections/users/auth-refresh') {
       return _json(200, {'token': token, 'record': accountRecord});
     }
@@ -722,7 +787,8 @@ class FakeServer {
         return _json(404, {'status': 404, 'message': 'Not found.'});
       }
       if (request.method == 'DELETE') {
-        assets.removeAt(index);
+        final gone = assets.removeAt(index);
+        if (knowsTrash) trash.insert(0, {...gone, 'trashed_at': _stamp(now)});
         return http.Response('', 204);
       }
       if (request.method == 'PATCH') {

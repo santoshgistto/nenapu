@@ -33,13 +33,13 @@ class FavoritesController extends AsyncNotifier<List<Asset>> {
     );
   }
 
-  /// Drops a photo that has been deleted.
-  void remove(String assetId) {
+  /// Drops photos that have been deleted.
+  void remove(Set<String> assetIds) {
     final current = state.value;
     if (current == null) return;
     state = AsyncData([
       for (final asset in current)
-        if (asset.id != assetId) asset,
+        if (!assetIds.contains(asset.id)) asset,
     ]);
   }
 

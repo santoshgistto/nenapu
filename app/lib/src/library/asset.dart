@@ -19,6 +19,7 @@ class Asset {
     required this.previewFile,
     this.sha256 = '',
     this.favorite,
+    this.trashedAt,
     DateTime? updated,
   }) : updated = updated ?? created;
 
@@ -45,6 +46,7 @@ class Asset {
       favorite: record.data.containsKey('favorite')
           ? record.getBoolValue('favorite')
           : null,
+      trashedAt: _date(record.getStringValue('trashed_at')),
       updated: _date(record.getStringValue('updated')),
     );
   }
@@ -79,6 +81,9 @@ class Asset {
   /// the server is too old to know. Screens ask [FavoriteMarks], which
   /// also knows of later changes.
   final bool? favorite;
+
+  /// When it was put in the trash; null for all others.
+  final DateTime? trashedAt;
 
   /// When its record last changed on the server.
   final DateTime updated;

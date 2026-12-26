@@ -143,6 +143,23 @@ void main() {
     expect(find.byType(ViewerScreen), findsOneWidget);
   });
 
+  testWidgets('a result that is deleted goes, and Undo brings it back', (
+    t,
+  ) async {
+    server.searchResults = ['a2', 'a0'];
+    await open(t);
+    await openSearch(t);
+    await type(t, 'cat');
+    await t.tap(find.byKey(const ValueKey('tile-a2')).last);
+    await settle(t);
+    await t.tap(find.byTooltip('Delete'));
+    await settle(t);
+    expect(shown(t), ['a0']);
+    await t.tap(find.text('Undo'));
+    await settle(t);
+    expect(shown(t), ['a2', 'a0']);
+  });
+
   testWidgets('a result deleted since it was indexed is left out', (t) async {
     server.searchResults = ['gone', 'a1'];
     await open(t);

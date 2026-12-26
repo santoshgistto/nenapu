@@ -229,8 +229,8 @@ void main() {
     await openPerson(t, 'p2');
     await tap(t, tile('a0'));
     await tap(t, find.byTooltip('Delete'));
-    await tap(t, find.text('Delete').last);
-    expect(find.text('Amma is not here any more.'), findsOneWidget);
+    // It says how to undo that, not that somebody has gone.
+    expect(find.text('Moved to trash'), findsOneWidget);
     expect(person('p3'), findsOneWidget);
     expect(person('p2'), findsNothing);
   });

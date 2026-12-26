@@ -11,6 +11,8 @@ import '../library/asset_tile.dart';
 import '../library/selection.dart';
 import '../library/tile_size.dart';
 import '../router.dart';
+import '../trash/delete_button.dart';
+import '../trash/trash.dart';
 import 'add_to_album.dart';
 import 'album.dart';
 import 'album_dialogs.dart';
@@ -151,11 +153,22 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
   }
 
   @override
-  Widget build(BuildContext context) => ListenableBuilder(
-    listenable: _selection,
-    builder: (context, _) =>
-        SelectionScope(selection: _selection, child: _screen(context)),
-  );
+  Widget build(BuildContext context) {
+    ref.listen(deletedPhotosProvider, (_, deleted) {
+      if (_assets case final assets?) {
+        _show([
+          for (final asset in assets)
+            if (!deleted.contains(asset.id)) asset,
+        ]);
+      }
+      _load();
+    });
+    return ListenableBuilder(
+      listenable: _selection,
+      builder: (context, _) =>
+          SelectionScope(selection: _selection, child: _screen(context)),
+    );
+  }
 
   Widget _screen(BuildContext context) {
     final assets = _assets;
@@ -182,6 +195,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                   icon: const Icon(Icons.remove_circle_outline),
                   onPressed: _removeChosen,
                 ),
+                DeleteButton(selection: _selection, assets: assets ?? const []),
               ],
             )
           : AppBar(
@@ -245,7 +259,6 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
                       assets: assets,
                     ),
                     selection: _selection,
-                    onDeleted: () => _reloadAssets().ignore(),
                   ),
                 );
               },

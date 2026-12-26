@@ -12,6 +12,8 @@ import '../library/asset_tile.dart';
 import '../library/selection.dart';
 import '../library/tile_size.dart';
 import '../router.dart';
+import '../trash/delete_button.dart';
+import '../trash/trash.dart';
 import 'face_chooser.dart';
 import 'face_picture.dart';
 import 'people.dart';
@@ -35,6 +37,9 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
   Person? _person;
   PersonPhotos? _photos;
   bool _failed = false;
+
+  /// Whether this page is on its way out.
+  bool _leaving = false;
   final _selection = Selection();
 
   PeopleRepository get _repo => ref.read(peopleRepositoryProvider);
@@ -71,7 +76,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         _failed = false;
       });
     } on Object catch (error) {
-      if (!mounted) return;
+      if (!mounted || _leaving) return;
       if (error is ClientException && error.statusCode == 404) return _gone();
       if (_photos != null) {
         showNotice(context, "Couldn't refresh the photos.");
@@ -195,7 +200,22 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
 
   @override
   Widget build(BuildContext context) {
-    ref.listen(peopleChangesProvider, (_, _) => _load());
+    ref
+      ..listen(peopleChangesProvider, (_, _) {
+        if (!_leaving) _load();
+      })
+      ..listen(deletedPhotosProvider, (_, deleted) {
+        final photos = _photos;
+        if (photos == null || _leaving) return;
+        final left = photos.without(deleted);
+        if (left.assets.isNotEmpty) {
+          setState(() => _photos = left);
+          return;
+        }
+        // Nobody to show any more. The notice with Undo stays.
+        _leaving = true;
+        context.go(Routes.people);
+      });
     return ListenableBuilder(
       listenable: _selection,
       builder: (context, _) =>
@@ -228,6 +248,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
                   icon: const Icon(Icons.person_remove_outlined),
                   onPressed: _notHere,
                 ),
+                DeleteButton(selection: _selection, assets: assets ?? const []),
               ],
             )
           : AppBar(

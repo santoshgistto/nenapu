@@ -105,7 +105,8 @@ class AssetRepository {
     ),
   );
 
-  /// Deletes the server's copy. The phone's own gallery is never touched.
+  /// Deletes the server's copy: on a server with a trash into it, on an
+  /// older one for good. The phone's own gallery is never touched.
   Future<void> delete(String id) =>
       _client.guard(() => _client.pb.collection('assets').delete(id));
 }

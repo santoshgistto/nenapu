@@ -21,9 +21,10 @@ import '../library/asset_repository.dart';
 import '../library/asset_tile.dart';
 import '../library/timeline.dart';
 import '../library/timeline_controller.dart';
-import '../people/people.dart';
 import '../people/photo_people.dart';
 import '../router.dart';
+import '../trash/delete_button.dart';
+import '../trash/trash.dart';
 import 'viewer_bars.dart';
 import 'viewer_picture.dart';
 
@@ -86,6 +87,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
 
   /// Whether the details are beside the photo, in a wide window.
   bool _details = false;
+
+  bool _deleting = false;
 
   /// Whether a photo is being fetched for the editor.
   bool _opening = false;
@@ -154,39 +157,46 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     await Future.wait([fetch(index + 1), fetch(index - 1)]);
   }
 
-  void _close({bool deleted = false}) {
+  void _close() {
     if (context.canPop()) {
-      context.pop(deleted);
+      context.pop();
     } else {
       context.go(Routes.timeline);
     }
   }
 
   Future<void> _delete(Asset asset) async {
+    if (_deleting) return;
+    _deleting = true;
+    try {
+      final gone = ref.read(trashOfferedProvider)
+          ? await moveToTrash(context, ref, [asset])
+          : await _deleteForGood(asset);
+      if (gone && mounted) _close();
+    } finally {
+      _deleting = false;
+    }
+  }
+
+  /// On a server without a trash, or while that is not known.
+  Future<bool> _deleteForGood(Asset asset) async {
+    final trash = ref.read(trashProvider.notifier);
     final confirmed = await askToConfirm(
       context,
-      message: ref.read(backupSupportedProvider)
-          ? 'Delete from Nenapu? The copy on this phone is not affected.'
-          : 'Delete from Nenapu? Copies on your phone are not affected.',
+      message:
+          'Delete from Nenapu? This cannot be undone. '
+          '${ref.read(backupSupportedProvider) ? 'The copy on this phone is not affected.' : 'Copies on your phone are not affected.'}',
       confirm: 'Delete',
     );
-    if (!confirmed || !mounted) return;
-
+    if (!confirmed || !mounted) return false;
     try {
       await ref.read(assetRepositoryProvider).delete(asset.id);
     } on Object {
-      if (!mounted) return;
-      showNotice(context, "Couldn't delete. Try again.");
-      return;
+      if (mounted) showNotice(context, deleteFailed);
+      return false;
     }
-    for (final timeline in openTimelines(ref)) {
-      timeline.remove(asset.id);
-    }
-    ref.read(favoriteMarksProvider.notifier).forget(asset.id);
-    if (ref.read(peopleOfferedProvider)) {
-      ref.read(peopleChangesProvider.notifier).changed();
-    }
-    if (mounted) _close(deleted: true);
+    trash.removed({asset.id});
+    return true;
   }
 
   Future<void> _mark(Asset asset, bool favorite) async {
@@ -280,7 +290,7 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
   /// Puts the new photo in the timeline and in front of the user, just
   /// before its original.
   Future<void> _showEdited(String? id, {required Asset original}) async {
-    final timelines = openTimelines(ref);
+    final timelines = ref.read(openTimelinesProvider)();
     final Asset edited;
     try {
       if (id == null) throw const FileUnavailable(404);
@@ -346,6 +356,8 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
+    // Known by the time Delete is pressed.
+    ref.watch(trashOfferedProvider);
     final assets = _assets;
     final client = ref.watch(nenapuClientProvider);
     final current = assets == null ? null : assets[_index];
