@@ -9,6 +9,7 @@ import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/backup/http_uploader.dart';
 import 'package:nenapu/src/backup/uploader.dart';
 import 'package:nenapu/src/library/asset.dart';
+import 'package:nenapu_media/nenapu_media.dart' show TakenFrom;
 import 'package:pocketbase/pocketbase.dart';
 
 void main() {
@@ -55,6 +56,7 @@ void main() {
     sha256: 'a' * 64,
     kind: AssetKind.video,
     takenAt: takenAt ?? DateTime.utc(2026, 12, 20, 10, 30),
+    takenFrom: TakenFrom.file,
     width: 1920,
     height: 1080,
     duration: const Duration(milliseconds: 12500),
@@ -91,6 +93,7 @@ void main() {
     expect(field('sha256'), 'a' * 64);
     expect(field('kind'), 'video');
     expect(field('taken_at'), '2026-12-20 10:30:00.000Z');
+    expect(field('taken_from'), 'file');
     expect(field('width'), '1920');
     expect(field('height'), '1080');
     expect(field('duration'), '12.5');

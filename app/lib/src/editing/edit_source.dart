@@ -33,8 +33,12 @@ Future<EditSource> loadEditSource({
     try {
       final file = await library.original(localId);
       // Another app may have changed it since it was backed up.
-      if (await hashFile(file) == asset.sha256) {
-        return EditSource(bytes: await file.readAsBytes(), onThisPhone: true);
+      try {
+        if (await hashFile(file) == asset.sha256) {
+          return EditSource(bytes: await file.readAsBytes(), onThisPhone: true);
+        }
+      } finally {
+        await library.release(file);
       }
     } on OriginalUnavailable {
       // No longer on the phone.

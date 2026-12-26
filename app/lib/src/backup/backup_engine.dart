@@ -93,6 +93,7 @@ class BackupEngine {
   final _current = <String>{};
   Future<void>? _running;
   bool _paused = false;
+  bool _tidied = false;
 
   Stream<BackupProgress> get progress => _progress.stream;
 
@@ -134,6 +135,12 @@ class BackupEngine {
     if (_lockedOut) return;
     try {
       final deadline = budget == null ? null : _now().add(budget);
+      if (!_tidied) {
+        // Copies left by a pass that was cut off. They would also hide
+        // that a photo has changed since.
+        _tidied = true;
+        await library.releaseAll();
+      }
       await store.resetInterrupted();
       while (!_paused) {
         if (deadline != null && !_now().isBefore(deadline)) break;
@@ -184,11 +191,30 @@ class BackupEngine {
       return;
     }
 
-    final sha = item.sha256 ?? await hashFile(original);
-    item = item.copyWith(sha256: sha);
+    try {
+      await _send(item, local, original);
+    } finally {
+      await library.release(original);
+    }
+  }
+
+  Future<void> _send(BackupItem queued, LocalItem local, File original) async {
+    // Always anew: it may have been read with the place blanked before.
+    final sha = await hashFile(original);
+    var item = queued.copyWith(sha256: sha);
 
     final ExistsResult known;
     try {
+      final before = queued.sha256;
+      if (before != null && before != sha) {
+        // It may have arrived then without the phone hearing of it. A
+        // second copy would be worse than one to complete later.
+        final earlier = await exists(before);
+        if (earlier.exists) {
+          await _done(queued, earlier.id);
+          return;
+        }
+      }
       known = await exists(sha);
     } on Unauthorized {
       await _sessionEnded(item);
@@ -220,6 +246,7 @@ class BackupEngine {
         sha256: sha,
         kind: local.kind,
         takenAt: local.takenAt,
+        takenFrom: local.takenFrom,
         width: local.width,
         height: local.height,
         duration: local.duration,

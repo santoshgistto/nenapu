@@ -22,6 +22,7 @@ class _Library implements LocalLibrary {
       localId: id,
       kind: kind,
       takenAt: DateTime.utc(2026, 12, 20, 10),
+      takenFrom: TakenFrom.name,
       width: 4000,
       height: 3000,
       duration: kind == AssetKind.video
@@ -33,6 +34,25 @@ class _Library implements LocalLibrary {
     );
     File('${dir.path}/$id').writeAsStringSync(content ?? 'bytes of $id');
   }
+
+  final released = <String>[];
+
+  @override
+  Future<bool?> locationAllowed() async => true;
+
+  @override
+  Future<bool?> askForLocation() async => true;
+
+  @override
+  bool isWhole(File original) => true;
+
+  @override
+  Future<void> release(File original) async => released.add(original.path);
+
+  @override
+  Future<void> releaseAll() async => tidied++;
+
+  int tidied = 0;
 
   @override
   Future<LocalPermission> permission() async => LocalPermission.granted;
@@ -198,6 +218,7 @@ void main() {
       expect(job.sha256, _sha('movie'));
       expect(job.kind, AssetKind.video);
       expect(job.takenAt, DateTime.utc(2026, 12, 20, 10));
+      expect(job.takenFrom, TakenFrom.name);
       expect(job.width, 4000);
       expect(job.height, 3000);
       expect(job.duration, const Duration(seconds: 12));
@@ -209,6 +230,40 @@ void main() {
       final item = (await store.get('v'))!;
       expect(item.state, BackupState.done);
       expect(item.remoteId, 'remote-v');
+    },
+  );
+
+  test('copies are deleted after sending, and old ones first', () async {
+    library
+      ..add('a')
+      ..add('b');
+    uploader.script['b'] = [const UploadRetryable('network')];
+    final e = engine();
+    await e.scan();
+    await e.run();
+    await e.run();
+    expect(library.released, unorderedEquals([endsWith('/a'), endsWith('/b')]));
+    expect(library.tidied, 1);
+  });
+
+  test(
+    'a photo that reads differently now is not sent a second time',
+    () async {
+      library.add('a', content: 'whole');
+      onServer.add(_sha('blanked'));
+      final e = engine();
+      await e.scan();
+      // Sent before the phone showed places, but the answer was lost.
+      await store.update(
+        (await store.get('a'))!.copyWith(sha256: _sha('blanked')),
+      );
+      await e.run();
+      final item = (await store.get('a'))!;
+      expect(uploader.jobs, isEmpty);
+      expect(item.state, BackupState.done);
+      expect(item.remoteId, 'remote-known');
+      // Still what the server has.
+      expect(item.sha256, _sha('blanked'));
     },
   );
 

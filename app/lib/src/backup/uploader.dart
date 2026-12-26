@@ -1,5 +1,7 @@
 import 'dart:io';
 
+import 'package:nenapu_media/nenapu_media.dart' show TakenFrom;
+
 import '../library/asset.dart';
 
 /// Everything needed to send one item to the server.
@@ -17,6 +19,7 @@ class UploadJob {
     required this.lon,
     required this.original,
     required this.preview,
+    this.takenFrom,
   });
 
   final String localId;
@@ -24,6 +27,9 @@ class UploadJob {
   final String sha256;
   final AssetKind kind;
   final DateTime? takenAt;
+
+  /// Where [takenAt] comes from, when that is known.
+  final TakenFrom? takenFrom;
   final int width;
   final int height;
   final Duration duration;

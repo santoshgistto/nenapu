@@ -29,6 +29,38 @@ class FakeLibrary implements LocalLibrary {
     );
   }
 
+  /// Files handed back.
+  final released = <String>[];
+
+  /// Whether the phone shows places, and what somebody says when asked.
+  bool? location = true;
+  bool allowsLocation = true;
+  int locationRequests = 0;
+
+  /// How long the answer takes; none when Android does not ask any more.
+  Duration thinksFor = Duration.zero;
+
+  @override
+  Future<bool?> locationAllowed() async => location;
+
+  @override
+  Future<bool?> askForLocation() async {
+    locationRequests++;
+    await Future<void>.delayed(thinksFor);
+    return location = allowsLocation;
+  }
+
+  @override
+  bool isWhole(File original) => location ?? false;
+
+  @override
+  Future<void> release(File original) async => released.add(original.path);
+
+  int copiesCleared = 0;
+
+  @override
+  Future<void> releaseAll() async => copiesCleared++;
+
   @override
   Future<LocalPermission> permission() async {
     permissionRequests++;

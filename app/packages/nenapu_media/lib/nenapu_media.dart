@@ -19,4 +19,5 @@ export 'src/gallery/local_library.dart'
         LocalLibrary,
         LocalPermission,
         OriginalUnavailable;
+export 'src/gallery/taken.dart' show TakenFrom, dateInName, takenOf;
 export 'src/video/network_video.dart' show NetworkVideo;

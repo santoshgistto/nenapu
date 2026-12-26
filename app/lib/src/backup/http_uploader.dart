@@ -110,6 +110,7 @@ class HttpUploader implements Uploader {
       'kind': job.kind == AssetKind.video ? 'video' : 'photo',
       if (takenAt != null)
         'taken_at': takenAt.toUtc().toIso8601String().replaceFirst('T', ' '),
+      'taken_from': ?job.takenFrom?.name,
       if (job.width > 0) 'width': '${job.width}',
       if (job.height > 0) 'height': '${job.height}',
       if (job.duration > Duration.zero)

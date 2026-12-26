@@ -504,6 +504,7 @@ class FakeServer {
     double lat = 0,
     double lon = 0,
     bool favorite = false,
+    String takenFrom = '',
   }) => {
     'id': id,
     'collectionId': 'pbc_assets',
@@ -512,6 +513,7 @@ class FakeServer {
     'sha256': id.padRight(64, '0'),
     'kind': kind,
     'taken_at': takenAt,
+    'taken_from': takenFrom,
     'width': width,
     'height': height,
     'duration': duration,

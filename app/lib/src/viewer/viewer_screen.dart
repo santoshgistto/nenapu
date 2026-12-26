@@ -769,7 +769,13 @@ class _Details extends StatelessWidget {
             ListTile(
               leading: const Icon(Icons.calendar_today_outlined),
               title: const Text('Date'),
-              subtitle: Text(assetDateTime(asset)),
+              subtitle: Text(switch (asset.takenFrom) {
+                TakenFrom.name =>
+                  '${assetDateTime(asset)}\nDate from the file name',
+                TakenFrom.file ||
+                TakenFrom.added => '${assetDateTime(asset)}\nDate not certain',
+                _ => assetDateTime(asset),
+              }),
             ),
             if (asset.width > 0 && asset.height > 0)
               ListTile(
