@@ -174,7 +174,7 @@ One Flutter codebase, app identifier `com.santosh.nenapu`. Android 10 or newer; 
 2. **Mobile backup and timeline:** Android and iOS, background upload with previews, timeline, viewer, albums. *Built; confirmed on an Android phone except background backup. iOS not run yet.*
 3. **Web gallery.** *Browse, viewer and albums are built and served by the binary. Upload from the browser is not built.*
 4. **Mobile indexing:** ONNX Runtime, the models, vector upload, catch-up indexing from previews. *Image indexing with SigLIP 2 is built and has run on an Android phone. Finding and reading faces is built, not yet run on a phone.*
-5. **Server smarts:** search, people, memories, highlights, cleanup. *Search, people and memories of this day in earlier years are built. Trips, memories of a person and cleanup are not.*
+5. **Server smarts:** search, people, memories, highlights, cleanup. *Search, people, and memories of this day in earlier years and of a person are built. Trips and cleanup are not.*
 6. **Slideshow and editor.** *The photo editor is built, not yet run on a phone. The slideshow is not.*
 7. **macOS desktop app:** gallery, folder upload, indexing.
 8. **Later:** shared spaces UI, folder import, S3, Windows and Linux desktop, auto-edit.
