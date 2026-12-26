@@ -15,6 +15,16 @@ Identifier: `com.santosh.nenapu`. Minimum Android 10 (API 29), iOS 15.
 
 ## Install on an Android phone without building
 
-Every change to the app builds an APK. On the repository's **Actions** tab, open the **App** workflow, pick the newest green run, and download `nenapu-android` under Artifacts. Unzip it, copy `app-release.apk` to the phone and open it; Android will ask you to allow installing from that source.
+On the repository's **Actions** tab, open the **App** workflow, start it with **Run workflow**, wait until it is green, and download `nenapu-android` under Artifacts. Unzip it, copy `app-release.apk` to the phone and open it; Android will ask you to allow installing from that source.
 
-This APK is signed with a test key. It is for trying the app, not for publishing.
+### The signing key
+
+Android installs an APK over the app only when both are signed with the same key. Make one once, on your own computer (`keytool` comes with Java and with Android Studio), and store it as two secrets of the repository:
+
+```sh
+keytool -genkeypair -keystore nenapu.jks -alias nenapu -keyalg RSA -keysize 4096 -validity 10000 -dname "CN=Nenapu"
+base64 < nenapu.jks | gh secret set ANDROID_KEYSTORE --repo santoshgistto/nenapu
+gh secret set ANDROID_KEYSTORE_PASSWORD --repo santoshgistto/nenapu
+```
+
+The last command asks for the password chosen in the first. Keep `nenapu.jks` and the password in a safe place, and never commit them: without them no update can be installed over the app. The workflow does not build an APK without the secrets.

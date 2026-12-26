@@ -29,7 +29,15 @@ func Register(app core.App) {
 		if err != nil {
 			return e.InternalServerError("Could not check for the file.", err)
 		}
-		if known != nil {
+		completed := false
+		if known == nil && e.Auth != nil && e.Auth.Id == e.Record.GetString("owner") {
+			// A phone that has lost its list sends everything again, now
+			// with the places. It has to hear that these are here already.
+			if completed, err = completeByUpload(e.App, e.Record); err != nil {
+				return e.InternalServerError("Could not complete the photo.", err)
+			}
+		}
+		if known != nil || completed {
 			return e.BadRequestError("Failed to create record.", validation.Errors{
 				"sha256": validation.NewError("validation_not_unique", "Value must be unique."),
 			})
