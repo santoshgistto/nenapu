@@ -82,13 +82,14 @@ class TrashRepository {
     );
   }
 
-  Future<void> _post(String path, Map<String, dynamic> body) => _client.guard(
-    () => _client.pb.send<void>(
-      '/api/nenapu/trash$path',
-      method: 'POST',
-      body: body,
-    ),
-  );
+  Future<Map<String, dynamic>> _post(String path, Map<String, dynamic> body) =>
+      _client.guard(
+        () => _client.pb.send<Map<String, dynamic>>(
+          '/api/nenapu/trash$path',
+          method: 'POST',
+          body: body,
+        ),
+      );
 
   /// At most [mostAtOnce], like the other two.
   Future<void> move(List<String> ids) => _post('', {'assets': ids});
@@ -97,7 +98,12 @@ class TrashRepository {
 
   Future<void> delete(List<String> ids) => _post('/delete', {'assets': ids});
 
-  Future<void> empty() => _post('/delete', {'all': true});
+  /// Deletes for good for as long as the server allows one request to
+  /// take. Returns whether there is more, and some progress was made.
+  Future<bool> empty() async {
+    final answer = await _post('/delete', {'all': true});
+    return answer['more'] == true && answer['deleted'] != 0;
+  }
 }
 
 /// Only read while signed in.

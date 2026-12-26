@@ -6,6 +6,7 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 import '../home_frame.dart';
 import '../indexing/index_controller.dart';
 import '../router.dart';
+import '../trash/trash.dart';
 import 'account.dart';
 
 /// The pages of Settings, as listed beside them in a wide window.
@@ -14,6 +15,7 @@ enum SettingsSection {
   accounts('Accounts', Icons.group_outlined, Routes.accounts),
   backup('Backup', Icons.cloud_upload_outlined, Routes.backup),
   search('Search and people', Icons.search, Routes.searchSettings),
+  trash('Trash', Icons.delete_outline, Routes.trash),
   about('About', Icons.info_outline, Routes.about);
 
   const SettingsSection(this.label, this.icon, this.route);
@@ -31,11 +33,15 @@ class SettingsFrame extends ConsumerWidget {
     super.key,
     required this.section,
     this.actions = const [],
+    this.selectionBar,
     required this.body,
   });
 
   final SettingsSection section;
   final List<Widget> actions;
+
+  /// Takes the place of the bar while photos are being chosen.
+  final PreferredSizeWidget? selectionBar;
   final Widget body;
 
   static bool isWide(BuildContext context) =>
@@ -45,11 +51,14 @@ class SettingsFrame extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     if (!isWide(context)) {
       return Scaffold(
-        appBar: AppBar(title: Text(section.label), actions: actions),
+        appBar:
+            selectionBar ??
+            AppBar(title: Text(section.label), actions: actions),
         body: body,
       );
     }
     final admin = ref.watch(accountProvider).admin;
+    final trash = ref.watch(trashOfferedProvider);
     final searches = ref.watch(indexSupportedProvider);
     return HomeFrame(
       onSelected: (index) => context.go(HomeFrame.sections[index]),
@@ -63,6 +72,7 @@ class SettingsFrame extends ConsumerWidget {
                 if (switch (section) {
                   SettingsSection.accounts => admin,
                   SettingsSection.search => searches,
+                  SettingsSection.trash => trash,
                   _ => true,
                 })
                   section,
@@ -77,11 +87,13 @@ class SettingsFrame extends ConsumerWidget {
                 child: Padding(
                   padding: const EdgeInsets.symmetric(horizontal: 16),
                   child: Scaffold(
-                    appBar: AppBar(
-                      automaticallyImplyLeading: false,
-                      title: Text(section.label),
-                      actions: actions,
-                    ),
+                    appBar:
+                        selectionBar ??
+                        AppBar(
+                          automaticallyImplyLeading: false,
+                          title: Text(section.label),
+                          actions: actions,
+                        ),
                     body: body,
                   ),
                 ),

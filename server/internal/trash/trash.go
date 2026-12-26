@@ -8,6 +8,7 @@ import (
 	"database/sql"
 	"errors"
 	"slices"
+	"time"
 
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
@@ -95,10 +96,12 @@ func remove(app core.App, owner, id string, before types.DateTime) (bool, error)
 // batch is how many photos are looked up at a time when many are deleted.
 const batch = 100
 
-// removeMany deletes everything in the trash that where matches. One that
-// cannot be deleted is reported and does not stop the others.
-func removeMany(app core.App, where dbx.Expression, before types.DateTime) (int, error) {
-	removed, last := 0, ""
+// removeMany deletes everything in the trash that where matches, or what
+// it can until the deadline when there is one; more tells whether any may
+// be left then. One that cannot be deleted is reported and does not stop
+// the others.
+func removeMany(app core.App, where dbx.Expression, before types.DateTime, deadline time.Time) (removed int, more bool, err error) {
+	last := ""
 	var failed []error
 	for {
 		var rows []struct {
@@ -109,12 +112,15 @@ func removeMany(app core.App, where dbx.Expression, before types.DateTime) (int,
 			Where(dbx.And(dbx.NewExp("trashed_at != ''"), dbx.NewExp("id > {:last}", dbx.Params{"last": last}), where)).
 			OrderBy("id").Limit(batch).All(&rows)
 		if err != nil {
-			return removed, errors.Join(append(failed, err)...)
+			return removed, true, errors.Join(append(failed, err)...)
 		}
 		if len(rows) == 0 {
-			return removed, errors.Join(failed...)
+			return removed, false, errors.Join(failed...)
 		}
 		for _, row := range rows {
+			if !deadline.IsZero() && time.Now().After(deadline) {
+				return removed, true, errors.Join(failed...)
+			}
 			done, err := remove(app, row.Owner, row.ID, before)
 			if err != nil {
 				failed = append(failed, err)

@@ -220,6 +220,23 @@ func TestEmptyingAFullTrash(t *testing.T) {
 	}
 }
 
+// A request that runs out of time says so, and can be repeated.
+func TestEmptyingInParts(t *testing.T) {
+	s := start(t)
+	a := testutil.CreateUser(t, s.app, "a@example.com")
+	s.Must(a, "POST", "nenapu/trash", assets(s.photo(a), s.photo(a)))
+	restore := trash.SetMaxDeleting(-time.Second)
+	got := s.Must(a, "POST", "nenapu/trash/delete", map[string]any{"all": true})
+	restore()
+	if got["deleted"] != 0.0 || got["more"] != true {
+		t.Fatal(got)
+	}
+	got = s.Must(a, "POST", "nenapu/trash/delete", map[string]any{"all": true})
+	if got["deleted"] != 2.0 || got["more"] != false {
+		t.Fatal(got)
+	}
+}
+
 func TestCleanup(t *testing.T) {
 	s := start(t)
 	a := testutil.CreateUser(t, s.app, "a@example.com")
