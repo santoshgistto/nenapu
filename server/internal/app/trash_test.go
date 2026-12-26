@@ -120,6 +120,7 @@ func (l *library) everywhere(amma string) map[string]string {
 		"photos of Amma":   get("nenapu/people/" + amma + "/assets"),
 		"spaces":           get("collections/spaces/records?expand=space_assets_via_space.asset"),
 		"placed":           get("collections/space_assets/records?perPage=200&expand=asset"),
+		"memories":         get("nenapu/memories?date=2024-07-01&offset=0"),
 		"questions":        get("nenapu/people/questions"),
 		"waiting to index": ids(l.Must(l.owner, "GET", filter(`index_state != "done"`), nil)),
 		"waiting for faces": ids(l.Must(l.owner, "GET",
@@ -145,6 +146,9 @@ func TestAMarkedPhotoIsNowhere(t *testing.T) {
 	// somebody known.
 	p := l.photo("2023-07-01 10:00:00.000Z")
 	l.faces(p, face(0, 1, 0), face(1, 1, 0))
+	for _, near := range []string{"29", "30"} {
+		l.photo("2023-06-" + near + " 10:00:00.000Z")
+	}
 	unsure := l.photo("2023-08-01 10:00:00.000Z")
 	l.faces(unsure, face(0, 0.55, 0.835))
 	waiting := l.photo("2023-09-01 10:00:00.000Z")
@@ -168,7 +172,7 @@ func TestAMarkedPhotoIsNowhere(t *testing.T) {
 			}
 		}
 		t.Logf("%s is in %d places", x.Id, seen)
-		if x == p && seen != 11 || x == unsure && seen != 6 || x == waiting && seen != 6 {
+		if x == p && seen != 12 || x == unsure && seen != 6 || x == waiting && seen != 6 {
 			t.Errorf("%s is in %d places before", x.Id, seen)
 		}
 		l.mark(x, true)
