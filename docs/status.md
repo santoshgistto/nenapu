@@ -33,7 +33,8 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - People ([design](plans/2026-12-24-nenapu-people-design.md)): "Group people" in Settings, off by default, looks for faces on the phone while the app is open, after the search index. The People section, on phones and in the web gallery, shows everybody who is in three photos or more; people can be named, joined, hidden and given a cover. Until somebody chooses a cover, it is a clear face that is typical of the person. Nenapu asks "Same person?" when it is not sure. At the top of a person's page, "Change cover" and "Remove wrong photos" show their face from each photo to choose from. A wrong match is corrected there, for several photos at once, or from the details of a photo. All face data can be deleted. On an older server the app hides all of it. **Test report**, below the switch, tests this on the phone: it reads up to 300 photos (or keeps reading them for 15 minutes), measures speed, memory by kind at each step, battery and heat, checks the models against a known portrait, and shows how the faces would be grouped at four levels, as one web page to share, with faces or numbers only. Nothing of it is stored on the server.
 - Trash ([design](plans/2026-12-25-nenapu-trash-design.md)): deleting asks nothing and offers Undo. A deleted photo shows nowhere for 30 days and can be brought back whole from Settings > Trash, where it can also be deleted for good. A backup does not bring it back. Deleting from an app that was not updated goes to the trash too. On an older server the app asks first and has no Trash.
 - Memories, first part ([design](plans/2026-12-25-nenapu-memories-design.md)): a row of cards above Photos with this day in earlier years, chosen by the server without people having to do anything; a card opens like an album and can be sent away. Photos that look alike, that are no real photos, that have no preview, or whose date is only a guess are left out. `nenapu try-memories page.html` shows a page of what would be chosen, and prints how many photos have a place.
-- Whole originals and right dates ([design](plans/2026-12-26-nenapu-repair-design.md)): the app asks Android for the place of photos, without which Android blanks it in every file; backup goes on without it and says so. A photo without a date of its own takes it from its name, then from the file, and the details say so. "Complete your backup" on the Backup page corrects what was backed up before that: dates and places first, then the files themselves, and missing previews. The server replaces a file only by one that differs in nothing but what was blanked.
+- Whole originals and right dates ([design](plans/2026-12-26-nenapu-repair-design.md)): the app asks Android for the place of photos, without which Android blanks it in every file; backup goes on without it and says so. A photo without a date of its own takes it from its name, then from the file, and the details say so. "Complete your backup" on the Backup page corrects what was backed up before that: dates and places first, then the files themselves, and missing previews. The server replaces a file only by one that differs in nothing but what was blanked. A whole file that is uploaded as new completes its blanked copy too, so a phone that has lost its list makes no second photos.
+- `nenapu join-copies` counts photos that are there twice, blanked and whole; with `--yes`, and the server stopped, it makes one of each two (issue #226).
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
 
 **AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding, and finding and reading faces with YuNet and SFace.
@@ -58,6 +59,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 
 ## Not checked yet
 
+- Joining Santosh's own copies (847 became 1,231 on 2026-12-26, after the app had to be uninstalled because every APK had another signature), and an APK signed with the key from the secrets.
 - Setting up from the phone app, and Accounts on a phone: checked in tests and in Chrome only.
 - Removing an account with thousands of photos: how long it takes on a Raspberry Pi.
 - The new colours and font on a phone: checked in Chrome, light and dark, with outside network blocked.
@@ -111,7 +113,6 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 - One family's photos set how strict grouping is, at the strictest level tried.
 - No upload from the browser; no search on the web.
 - Uploads do not resume part-way; an interrupted file starts again.
-- Completing a backup needs the phone's own list of what it sent. After the app has been reinstalled, photos whose place was blanked arrive once more as new ones, if they had not been completed.
 - A photo whose blanked copy was edited on the phone afterwards stays as it was backed up.
 - A date cannot be changed by hand.
 - An edit saved from a photo with a wrong date, before dates were corrected, keeps that date and counts as the camera's.

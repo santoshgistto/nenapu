@@ -32,11 +32,22 @@ android {
         versionName = flutter.versionName
     }
 
+    // Android installs an app over another one only when both are signed with
+    // the same key. The App workflow gives it; without it, as on a developer's
+    // machine, that machine's own debug key is used.
+    val keystore = System.getenv("NENAPU_KEYSTORE")
+    if (keystore != null) {
+        signingConfigs.create("nenapu") {
+            storeFile = file(keystore)
+            storePassword = System.getenv("NENAPU_KEYSTORE_PASSWORD")
+            keyAlias = "nenapu"
+            keyPassword = System.getenv("NENAPU_KEYSTORE_PASSWORD")
+        }
+    }
+
     buildTypes {
         release {
-            // TODO: Add your own signing config for the release build.
-            // Signing with the debug keys for now, so `flutter run --release` works.
-            signingConfig = signingConfigs.getByName("debug")
+            signingConfig = signingConfigs.getByName(if (keystore != null) "nenapu" else "debug")
         }
     }
 }

@@ -202,7 +202,7 @@ func TestTheWholeFileIsHereAlready(t *testing.T) {
 	l := newLibrary(t)
 	photo, at := whole(5000)
 	id := l.backUp(blank(photo, at, string(make([]byte, 21))))
-	l.backUp(photo)
+	l.insertPhoto(photo, nil)
 	if code, answer := l.complete(l.me, id, photo); code != 409 || answer["reason"] != "known" {
 		t.Error(code, answer)
 	}

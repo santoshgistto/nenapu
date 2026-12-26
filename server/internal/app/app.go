@@ -34,6 +34,7 @@ func New() *pocketbase.PocketBase {
 	pb.RootCmd.AddCommand(serve, cmd.NewSuperuserCommand(pb))
 	pb.RootCmd.AddCommand(accounts.Commands(pb)...)
 	pb.RootCmd.AddCommand(memories.Commands(pb)...)
+	pb.RootCmd.AddCommand(assets.Commands(pb)...)
 
 	Register(pb, opts)
 	return pb
