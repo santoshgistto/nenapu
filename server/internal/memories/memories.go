@@ -27,8 +27,6 @@ const (
 	maxOffset = 14 * 60
 )
 
-
-
 // card is one memory. Apps write its title.
 type card struct {
 	Kind string `json:"kind"`

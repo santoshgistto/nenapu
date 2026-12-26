@@ -8,6 +8,7 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
+	"ganigeorgiev.com/pocketbase/pocketbase/tools/filesystem"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 
 	"nenapu/server/internal/accounts"
@@ -42,6 +43,11 @@ func (l *library) photo(taken string) *core.Record {
 	shas++
 	p := seedAsset(l.t, l.app, l.owner, fmt.Sprintf("%064x", shas))
 	p.Set("taken_at", taken)
+	preview, err := filesystem.NewFileFromBytes([]byte("\xff\xd8\xff\xe0\x00\x10JFIF\x00"), "p.jpg")
+	if err != nil {
+		l.t.Fatal(err)
+	}
+	p.Set("preview", preview)
 	if err := l.app.Save(p); err != nil {
 		l.t.Fatal(err)
 	}
