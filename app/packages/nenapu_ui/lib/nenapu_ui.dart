@@ -5,6 +5,7 @@ library;
 export 'src/album_card.dart';
 export 'src/confirm.dart';
 export 'src/frame.dart';
+export 'src/memory_card.dart';
 export 'src/message.dart';
 export 'src/napi.dart';
 export 'src/notice.dart';

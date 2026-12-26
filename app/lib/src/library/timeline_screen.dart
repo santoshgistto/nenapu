@@ -9,6 +9,8 @@ import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../backup/backup_controller.dart';
 import '../favorites/favorite_button.dart';
+import '../memories/memories.dart';
+import '../memories/memory_row.dart';
 import '../router.dart';
 import '../tab_taps.dart';
 import '../trash/delete_button.dart';
@@ -252,13 +254,15 @@ class _GridState extends ConsumerState<_Grid> {
     int columns,
     double gap, {
     required double headingWidth,
+    required double above,
   }) {
     // Each heading needs room above as little as one photo.
     final shared =
         FrameSize.of(context) != FrameSize.phone &&
         width / columns >= headingWidth;
     final last = _layout;
-    if (last != null && last.isFor(_sections, width, columns, shared: shared)) {
+    if (last != null &&
+        last.isFor(_sections, width, columns, shared: shared, above: above)) {
       return last;
     }
     final next = _layout = TimelineLayout(
@@ -268,6 +272,7 @@ class _GridState extends ConsumerState<_Grid> {
       gap: gap,
       headerHeight: _headerHeight,
       shared: shared,
+      above: above,
     );
     final scroll = PrimaryScrollController.maybeOf(context);
     if (last == null || scroll == null || !scroll.hasClients) return next;
@@ -279,6 +284,9 @@ class _GridState extends ConsumerState<_Grid> {
   }
 
   Future<void> _refresh() async {
+    if (widget.before == null) {
+      ref.read(memoriesProvider.notifier).refresh().ignore();
+    }
     final done = await _controller.refresh();
     if (done || !mounted) return;
     showNotice(context, "Couldn't refresh your photos.");
@@ -292,11 +300,18 @@ class _GridState extends ConsumerState<_Grid> {
     final source = AssetSource(name: 'timeline', assets: state.assets);
     final small = ref.watch(smallTilesProvider).value ?? false;
     final grid = photoGrid(context, small: small);
+    // Among the newest days only.
+    final memories = widget.months || widget.before != null
+        ? null
+        : ref.watch(shownMemoriesProvider);
+    final remembers = memories != null && memories.items.isNotEmpty;
 
     return RefreshIndicator(
       onRefresh: _refresh,
       child: NotificationListener<ScrollNotification>(
         onNotification: (notification) {
+          // Not from the row of memories, which moves sideways.
+          if (notification.depth > 0) return false;
           // Fetch the next page while there are still two screens of
           // photos left to scroll through.
           final metrics = notification.metrics;
@@ -313,11 +328,16 @@ class _GridState extends ConsumerState<_Grid> {
               grid.crossAxisCount,
               grid.mainAxisSpacing,
               headingWidth: MediaQuery.textScalerOf(context).scale(110),
+              above: remembers ? MemoryRow.heightOf(context) : 0,
             );
             return CustomScrollView(
               primary: true,
               physics: const AlwaysScrollableScrollPhysics(),
               slivers: [
+                if (remembers)
+                  SliverToBoxAdapter(
+                    child: MemoryRow(client: widget.client, memories: memories),
+                  ),
                 for (final block in layout.blocks)
                   SliverMainAxisGroup(
                     slivers: [

@@ -35,6 +35,7 @@ class TimelineLayout {
     required this.gap,
     required this.headerHeight,
     this.shared = false,
+    this.above = 0,
   }) {
     final usual = (width - gap * (columns - 1)) / columns;
     final rows = shared
@@ -42,7 +43,7 @@ class TimelineLayout {
         : [
             for (final section in sections) [section],
           ];
-    var top = 0.0;
+    var top = above;
     for (final row in rows) {
       final block = TimelineBlock._(row, usual: usual, width: width, gap: gap);
       blocks.add(block);
@@ -62,6 +63,9 @@ class TimelineLayout {
   /// Whether short sections share a row.
   final bool shared;
 
+  /// The room something else takes before the first section.
+  final double above;
+
   final blocks = <TimelineBlock>[];
   final double width;
   final int columns;
@@ -77,11 +81,13 @@ class TimelineLayout {
     double width,
     int columns, {
     required bool shared,
+    double above = 0,
   }) =>
       identical(sections, this.sections) &&
       width == this.width &&
       columns == this.columns &&
-      shared == this.shared;
+      shared == this.shared &&
+      above == this.above;
 
   /// The scroll position in [after] that shows the same photos as
   /// [offset] does here. When the first one on screen is gone, the next
@@ -90,7 +96,7 @@ class TimelineLayout {
     for (final MapEntry(key: id, value: (top, bottom)) in _spans.entries) {
       if (bottom <= offset + headerHeight) continue;
       final now = after._spans[id];
-      if (now != null) return now.$1 + (offset - top);
+      if (now != null) return max(0, now.$1 + (offset - top));
     }
     return offset;
   }
