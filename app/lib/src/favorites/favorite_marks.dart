@@ -41,9 +41,6 @@ class FavoriteMarks extends Notifier<Map<String, FavoriteMark>> {
     return const {};
   }
 
-  /// Forgets a photo that has been deleted.
-  void forget(String assetId) => ref.openFavorites?.remove(assetId);
-
   /// Marks or unmarks a photo, on screen at once. Returns false, and
   /// takes it back, when it could not be saved.
   Future<bool> mark(Asset asset, bool favorite) async {

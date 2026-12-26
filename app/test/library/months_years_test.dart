@@ -109,7 +109,6 @@ void main() {
     await _year(t, '2021');
     await _tap(t, _tile('m1'));
     await _tap(t, find.byTooltip('Delete'));
-    await _tap(t, find.widgetWithText(FilledButton, 'Delete'));
     expect(_tile('m1'), findsNothing);
     expect(_tile('m2'), findsOneWidget);
     expect([

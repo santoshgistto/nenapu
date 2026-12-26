@@ -14,8 +14,10 @@ void main() {
     WidgetTester t, {
     Size window = const Size(1360, 800),
     bool phone = true,
+    bool knowsTrash = true,
   }) async {
     final server = FakeServer()
+      ..knowsTrash = knowsTrash
       ..assets.addAll([
         for (var i = 0; i < 3; i++)
           FakeServer.assetJson(
@@ -101,7 +103,7 @@ void main() {
   testWidgets('a phone has the actions at the bottom, details in a sheet', (
     t,
   ) async {
-    await open(t, window: const Size(400, 800));
+    await open(t, window: const Size(400, 800), knowsTrash: false);
     expect(t.getCenter(find.byTooltip('Details')).dy, greaterThan(700));
     await t.tap(find.byTooltip('Details'));
     await t.pumpAndSettle();
@@ -117,7 +119,7 @@ void main() {
   testWidgets('in a browser, deleting does not speak of "this phone"', (
     t,
   ) async {
-    await open(t, phone: false);
+    await open(t, phone: false, knowsTrash: false);
     await t.tap(find.byTooltip('Delete'));
     await t.pumpAndSettle();
     expect(find.textContaining('this phone'), findsNothing);

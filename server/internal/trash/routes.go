@@ -29,10 +29,12 @@ func registerRoutes(app core.App) {
 	})
 }
 
-// list sends what is in the trash, last deleted first.
+// list sends what is in the trash, last deleted first. With summary set
+// it sends only how much there is.
 func list(e *core.RequestEvent) error {
+	query := e.Request.URL.Query()
 	page := 1
-	if raw := e.Request.URL.Query().Get("page"); raw != "" {
+	if raw := query.Get("page"); raw != "" {
 		var err error
 		if page, err = strconv.Atoi(raw); err != nil || page < 1 || page > 1_000_000 {
 			return e.BadRequestError("page must be a number from 1.", nil)
@@ -48,9 +50,11 @@ func list(e *core.RequestEvent) error {
 		return e.InternalServerError("Could not read the trash.", err)
 	}
 	items := []*core.Record{}
-	if err := e.App.RecordQuery("assets").AndWhere(mine).OrderBy("trashed_at DESC", "id").
-		Limit(pageSize + 1).Offset(int64(page-1) * pageSize).All(&items); err != nil {
-		return e.InternalServerError("Could not read the trash.", err)
+	if query.Get("summary") == "" {
+		if err := e.App.RecordQuery("assets").AndWhere(mine).OrderBy("trashed_at DESC", "id").
+			Limit(pageSize + 1).Offset(int64(page-1) * pageSize).All(&items); err != nil {
+			return e.InternalServerError("Could not read the trash.", err)
+		}
 	}
 	more := len(items) > pageSize
 	return e.JSON(http.StatusOK, map[string]any{

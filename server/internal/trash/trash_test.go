@@ -105,6 +105,9 @@ func TestInAndOut(t *testing.T) {
 	if !slices.Equal(list(got), []string{two, one}) || got["total"] != 2.0 || got["bytes"] != 20.0 || got["more"] != false || got["days"] != 30.0 {
 		t.Fatal(got)
 	}
+	if got := s.Must(a, "GET", "nenapu/trash?summary=1", nil); len(list(got)) != 0 || got["total"] != 2.0 || got["bytes"] != 20.0 {
+		t.Fatal(got)
+	}
 	if got := s.Must(b, "GET", "nenapu/trash", nil); len(list(got)) != 0 || got["bytes"] != 0.0 {
 		t.Fatal(got)
 	}

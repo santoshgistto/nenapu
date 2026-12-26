@@ -150,27 +150,33 @@ void main() {
     expect(find.text('Length'), findsNothing);
   });
 
-  testWidgets('delete asks first; cancelling keeps the asset', (t) async {
-    final server = _library();
-    final container = await _open(t, server, 'a1');
+  testWidgets(
+    'without a trash, delete asks first; cancelling keeps the asset',
+    (t) async {
+      final server = _library()..knowsTrash = false;
+      final container = await _open(t, server, 'a1');
 
-    await t.tap(find.byTooltip('Delete'));
-    await t.pumpAndSettle();
-    expect(
-      find.text('Delete from Nenapu? Copies on your phone are not affected.'),
-      findsOneWidget,
-    );
+      await t.tap(find.byTooltip('Delete'));
+      await t.pumpAndSettle();
+      expect(
+        find.text(
+          'Delete from Nenapu? This cannot be undone. '
+          'Copies on your phone are not affected.',
+        ),
+        findsOneWidget,
+      );
 
-    await t.tap(find.widgetWithText(TextButton, 'Cancel'));
-    await t.pumpAndSettle();
-    expect(server.assets, hasLength(3));
-    expect(_path(container), Routes.asset('a1'));
-  });
+      await t.tap(find.widgetWithText(TextButton, 'Cancel'));
+      await t.pumpAndSettle();
+      expect(server.assets, hasLength(3));
+      expect(_path(container), Routes.asset('a1'));
+    },
+  );
 
-  testWidgets('confirming delete removes it from the server and the timeline', (
+  testWidgets('confirming it removes it from the server and the timeline', (
     t,
   ) async {
-    final server = _library();
+    final server = _library()..knowsTrash = false;
     final container = await _open(t, server, 'a1');
 
     await t.tap(find.byTooltip('Delete'));
@@ -190,8 +196,8 @@ void main() {
     expect(_path(container), Routes.timeline);
   });
 
-  testWidgets('a failed delete says so and keeps the asset', (t) async {
-    final server = _library();
+  testWidgets('failing says so and keeps the asset', (t) async {
+    final server = _library()..knowsTrash = false;
     final container = await _open(t, server, 'a1');
 
     await t.tap(find.byTooltip('Delete'));

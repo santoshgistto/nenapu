@@ -1,3 +1,5 @@
+import 'dart:math' as math;
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_controller.dart';
@@ -37,6 +39,10 @@ class TimelineController extends AsyncNotifier<TimelineState> {
   int _page = 1;
   Future<void>? _loadingMore;
 
+  /// For each reading under way, what was deleted since it began. The
+  /// answer may still have it.
+  final _goneSince = <Set<String>>{};
+
   @override
   Future<TimelineState> build() => _firstPage();
 
@@ -59,9 +65,16 @@ class TimelineController extends AsyncNotifier<TimelineState> {
 
   Future<void> _nextPage(TimelineState current) async {
     final next = _page + 1;
-    final page = await ref
-        .read(assetRepositoryProvider)
-        .list(page: next, perPage: _perPage, before: before);
+    final gone = <String>{};
+    _goneSince.add(gone);
+    final AssetPage page;
+    try {
+      page = await ref
+          .read(assetRepositoryProvider)
+          .list(page: next, perPage: _perPage, before: before);
+    } finally {
+      _goneSince.remove(gone);
+    }
     // A refresh may have finished in the meantime.
     if (next > _page) _page = next;
     // Photos may have been added or removed while the page was loading.
@@ -74,17 +87,28 @@ class TimelineController extends AsyncNotifier<TimelineState> {
         assets: [
           ...current.assets,
           for (final asset in page.items)
-            if (!known.contains(asset.id)) asset,
+            if (!known.contains(asset.id) && !gone.contains(asset.id)) asset,
         ],
         hasMore: page.hasMore,
       ),
     );
+    if (gone.isNotEmpty) _stepBack();
+  }
+
+  /// Photos on the server move up when some are deleted, so the next page
+  /// starts among what used to be the last one.
+  void _stepBack() {
+    final whole = (state.value?.assets.length ?? 0) ~/ _perPage;
+    if (whole < _page) _page = whole;
   }
 
   /// Adds a photo that was just stored on the server, in its place,
   /// without reloading. One that belongs after everything loaded so far
   /// is left for the page that will bring it.
   void insert(Asset asset) {
+    for (final gone in _goneSince) {
+      gone.remove(asset.id);
+    }
     final current = state.value;
     if (current == null || current.assets.any((a) => a.id == asset.id)) return;
     final end = before;
@@ -100,19 +124,23 @@ class TimelineController extends AsyncNotifier<TimelineState> {
     );
   }
 
-  /// Drops an asset that has been deleted, without reloading.
-  void remove(String assetId) {
+  /// Drops assets that have been deleted, without reloading.
+  void remove(Set<String> assetIds) {
+    for (final gone in _goneSince) {
+      gone.addAll(assetIds);
+    }
     final current = state.value;
     if (current == null) return;
     state = AsyncData(
       TimelineState(
         assets: [
           for (final asset in current.assets)
-            if (asset.id != assetId) asset,
+            if (!assetIds.contains(asset.id)) asset,
         ],
         hasMore: current.hasMore,
       ),
     );
+    _stepBack();
   }
 
   /// Reads everything loaded so far again, so that nothing the user has
@@ -123,9 +151,13 @@ class TimelineController extends AsyncNotifier<TimelineState> {
       state = await AsyncValue.guard(_firstPage);
       return !state.hasError;
     }
+    final gone = <String>{};
     try {
       await _loadingMore;
-      final wanted = _page * _perPage;
+      _goneSince.add(gone);
+      // At least the first page, and everything there is now.
+      final loaded = (state.value!.assets.length / _perPage).ceil();
+      final wanted = math.max(1, math.max(_page, loaded)) * _perPage;
       final perPage = wanted < _maxPerPage ? wanted : _maxPerPage;
       final pages = (wanted / perPage).ceil();
       final assets = <String, Asset>{};
@@ -135,7 +167,7 @@ class TimelineController extends AsyncNotifier<TimelineState> {
             .read(assetRepositoryProvider)
             .list(page: page, perPage: perPage, before: before);
         for (final asset in result.items) {
-          assets[asset.id] = asset;
+          if (!gone.contains(asset.id)) assets[asset.id] = asset;
         }
         hasMore = result.hasMore;
       }
@@ -144,9 +176,12 @@ class TimelineController extends AsyncNotifier<TimelineState> {
       state = AsyncData(
         TimelineState(assets: assets.values.toList(), hasMore: hasMore),
       );
+      if (gone.isNotEmpty) _stepBack();
       return true;
     } on Object {
       return false;
+    } finally {
+      _goneSince.remove(gone);
     }
   }
 }
@@ -184,10 +219,12 @@ class TimelineJump extends Notifier<DateTime?> {
 
 /// The lists that show a change to the library: the whole one, and the
 /// old photos that are on screen.
-List<TimelineController> openTimelines(WidgetRef ref) {
-  final jump = ref.read(timelineJumpProvider);
-  return [
-    ref.read(timelineControllerProvider.notifier),
-    if (jump != null) ref.read(pastTimelineProvider(jump).notifier),
-  ];
-}
+final openTimelinesProvider = Provider<List<TimelineController> Function()>(
+  (ref) => () {
+    final jump = ref.read(timelineJumpProvider);
+    return [
+      ref.read(timelineControllerProvider.notifier),
+      if (jump != null) ref.read(pastTimelineProvider(jump).notifier),
+    ];
+  },
+);

@@ -117,7 +117,6 @@ void main() {
     await _tap(t, _section);
     await _tap(t, _tile('a0'));
     await _tap(t, find.byTooltip('Delete'));
-    await _tap(t, find.widgetWithText(FilledButton, 'Delete'));
     expect(_tile('a0'), findsNothing);
     expect(_tile('a1'), findsOneWidget);
   });

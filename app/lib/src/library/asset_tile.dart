@@ -34,7 +34,6 @@ class AssetTile extends ConsumerWidget {
     required this.client,
     required this.source,
     this.selection,
-    this.onDeleted,
   });
 
   final Asset asset;
@@ -46,16 +45,8 @@ class AssetTile extends ConsumerWidget {
   /// Lets photos be ticked, with a long press or the mouse to start.
   final Selection? selection;
 
-  /// Called when a photo was deleted in the viewer this tile opened.
-  final VoidCallback? onDeleted;
-
-  Future<void> _open(BuildContext context) async {
-    final deleted = await context.push<bool>(
-      Routes.asset(asset.id),
-      extra: source,
-    );
-    if (deleted ?? false) onDeleted?.call();
-  }
+  void _open(BuildContext context) =>
+      context.push(Routes.asset(asset.id), extra: source);
 
   @override
   Widget build(BuildContext context, WidgetRef ref) {

@@ -406,8 +406,6 @@ void main() {
       await t.pumpAndSettle();
       await t.tap(find.byTooltip('Delete'));
       await t.pumpAndSettle();
-      await t.tap(find.widgetWithText(FilledButton, 'Delete'));
-      await t.pumpAndSettle();
 
       expect(find.byKey(const ValueKey('album-tile-a0')), findsNothing);
       expect(find.text('This album is empty'), findsOneWidget);

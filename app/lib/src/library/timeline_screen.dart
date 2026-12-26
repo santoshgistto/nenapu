@@ -11,6 +11,7 @@ import '../backup/backup_controller.dart';
 import '../favorites/favorite_button.dart';
 import '../router.dart';
 import '../tab_taps.dart';
+import '../trash/delete_button.dart';
 import 'asset.dart';
 import 'asset_tile.dart';
 import 'selection.dart';
@@ -98,6 +99,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
                 actions: [
                   FavoriteButton(selection: _selection, assets: assets),
                   AddToAlbumButton(selection: _selection, assets: assets),
+                  DeleteButton(selection: _selection, assets: assets),
                 ],
               )
             : AppBar(

@@ -8,6 +8,7 @@ import '../backup/backup_controller.dart';
 import '../backup/backup_settings.dart';
 import '../indexing/index_platform.dart' as platform;
 import '../library/asset.dart';
+import '../trash/trash.dart';
 import 'search_model_source.dart';
 
 final searchModelSourceProvider = Provider<SearchModelSource>(
@@ -90,6 +91,19 @@ class SearchController extends Notifier<SearchState> {
   /// Counts searches, so an answer to an old one is dropped.
   int _latest = 0;
 
+  /// What the search on screen found, and what was deleted before it.
+  List<Asset>? _found;
+  Set<String> _deletedBefore = const {};
+
+  SearchState _shown(List<Asset> found) {
+    final deleted = ref.read(deletedPhotosProvider).difference(_deletedBefore);
+    final left = [
+      for (final asset in found)
+        if (!deleted.contains(asset.id)) asset,
+    ];
+    return left.isEmpty ? const SearchNoMatches() : SearchResults(left);
+  }
+
   @override
   SearchState build() {
     ref
@@ -97,6 +111,10 @@ class SearchController extends Notifier<SearchState> {
       // Wi-Fi coming or going changes whether the download is offered.
       ..listen(networkControllerProvider, (_, _) {
         if (state is SearchNeedsModel) _run();
+      })
+      ..listen(deletedPhotosProvider, (_, _) {
+        final found = _found;
+        if (found != null) state = _shown(found);
       });
     return const SearchIdle();
   }
@@ -123,12 +141,21 @@ class SearchController extends Notifier<SearchState> {
       if (current()) state = next;
     }
 
+    _found = null;
     if (_query.isEmpty) return show(const SearchIdle());
     try {
       final embedder = await _ready(show, current);
       if (embedder == null || !current()) return;
       show(const SearchBusy());
-      show(await _search(embedder));
+      _deletedBefore = ref.read(deletedPhotosProvider);
+      final result = await _search(embedder);
+      if (!current()) return;
+      if (result is SearchResults) {
+        _found = result.assets;
+        show(_shown(result.assets));
+      } else {
+        show(result);
+      }
     } on Unauthorized {
       show(const SearchFailed('Sign in again to search.'));
     } on ModelCheckFailed {

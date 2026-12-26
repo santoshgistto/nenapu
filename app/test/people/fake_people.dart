@@ -53,13 +53,19 @@ class FakePeople {
   Map<String, dynamic>? _asset(String id) =>
       server.assets.where((a) => a['id'] == id).firstOrNull;
 
+  List<String> _live(FakePerson p) => [
+    for (final a in p.assets)
+      if (_asset(a) != null) a,
+  ];
+
   Map<String, dynamic> _json(FakePerson p) {
-    final cover = p.cover ?? '${p.assets.first}-${p.id}';
+    final live = _live(p);
+    final cover = p.cover ?? '${live.first}-${p.id}';
     return {
       'id': p.id,
       'name': p.name,
       'hidden': p.hidden,
-      'photos': p.assets.length,
+      'photos': live.length,
       'cover': {
         'face': cover,
         'box': [0.1, 0.1, 0.2, 0.2],
@@ -93,14 +99,17 @@ class FakePeople {
     if (refuses && request.method != 'GET') {
       return http.Response('{"status":500}', 500);
     }
+    // What is in the trash may come back; the rest is gone for good.
     people.removeWhere((p) {
-      p.assets.removeWhere((a) => _asset(a) == null);
+      p.assets.removeWhere(
+        (a) => _asset(a) == null && !server.trash.any((t) => t['id'] == a),
+      );
       return p.assets.isEmpty;
     });
 
     switch ((request.method, parts)) {
       case ('GET', ['people']):
-        final sorted = [...people]
+        final sorted = people.where((p) => _live(p).isNotEmpty).toList()
           ..sort((a, b) {
             final named = (a.name.isEmpty ? 1 : 0) - (b.name.isEmpty ? 1 : 0);
             if (named != 0) return named;
@@ -146,15 +155,17 @@ class FakePeople {
         return done;
       case ('GET', ['people', final id]):
         final person = byId(id);
-        return person == null ? gone : ok(_json(person));
+        return person == null || _live(person).isEmpty
+            ? gone
+            : ok(_json(person));
       case ('GET', ['people', final id, 'assets']):
         final person = byId(id);
         if (person == null) return gone;
         return ok({
-          'items': [for (final a in person.assets) _asset(a)],
+          'items': [for (final a in _live(person)) _asset(a)],
           if (sendsFaces)
             'faces': [
-              for (final a in person.assets)
+              for (final a in _live(person))
                 {
                   'id': '$a-$id',
                   'asset': a,
