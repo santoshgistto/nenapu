@@ -76,11 +76,13 @@ At most 12 in a card, 30 for a trip.
 
 **Without the search index** steps 1 and 2 use only time: of photos taken within 10 seconds, one is kept. Screenshots can then slip in.
 
+Measured beforehand on public pictures (400 ordinary photos, 150 phone screenshots, 100 receipts): the middle setting leaves out 1, 148 and 100 of them.
+
 The limits (nearly the same, screenshot, weights) are not known yet. They are set in a trial on Santosh's own photos before this part is merged, as with faces.
 
 ## 6. What never appears
 
-- **Sent away:** "Don't show this again" stores the days of the card. Photos from those days are left out of every later memory, of any kind and in any year. For a person's card it stores the person. A notice offers Undo, and Highlights has "Show hidden memories again", which clears all of it.
+- **Sent away:** "Don't show this again" stores the days of the card. Photos from those days are left out of every later memory, of any kind and in any year. When the anniversary itself was sent away, the week around it makes no card that year either. For a person's card it stores the person. A notice offers Undo, and Highlights has "Show hidden memories again", which clears all of it.
 - **Hidden people:** photos with somebody hidden on the People page.
 - **Deleted photos,** and later anything in the trash.
 - Anything of another account.

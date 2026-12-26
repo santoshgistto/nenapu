@@ -61,7 +61,7 @@ type Limits struct { Same, NotPhoto float32 }
 var DefaultLimits Limits // from the trial
 func Pick(photos []Photo, n int, l Limits) (chosen []string, cover string)
 ```
-`phrases.json` holds the vectors of a few phrases for screenshots and documents, and a few for ordinary photos; a photo is left out when it is closer to the first by `NotPhoto`. `trymemories DATA_DIR PAGE.html` only reads a copy of a server's data and writes one local page: for 20 days, what is chosen at three settings, what was left out, and why.
+`phrases.json` holds the vectors of a few phrases for screenshots and documents, and a few for ordinary photos; a photo is left out when it is closer to the first by `NotPhoto`. **As built:** it is a command of the server itself, `./nenapu try-memories PAGE.html`, so that nothing else has to be installed; `Pick` takes and gives `Photo`s, and `pick.Tried` has the three settings. `trymemories DATA_DIR PAGE.html` only reads a copy of a server's data and writes one local page: for 20 days, what is chosen at three settings, what was left out, and why.
 
 - [ ] Tests, with made vectors: repeats collapse to the favorite, else the named one, else the clearest face; a favorite is never left out as a screenshot; without vectors the time rule holds; the choice covers the whole time span; the same input gives the same choice.
 - [ ] Santosh runs `trymemories` and says which setting is right. Put the values in `DefaultLimits` and the numbers in the design. **If no setting gives good cards,** stop and discuss before Tasks 4 and 5.

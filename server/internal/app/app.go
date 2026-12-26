@@ -31,6 +31,7 @@ func New() *pocketbase.PocketBase {
 		"also open PocketBase's dashboard at /_/, for maintenance")
 	pb.RootCmd.AddCommand(serve, cmd.NewSuperuserCommand(pb))
 	pb.RootCmd.AddCommand(accounts.Commands(pb)...)
+	pb.RootCmd.AddCommand(memories.Commands(pb)...)
 
 	Register(pb, opts)
 	return pb

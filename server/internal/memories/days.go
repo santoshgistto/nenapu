@@ -70,7 +70,7 @@ func (l *library) cardFor(kind string, span days) (*card, error) {
 	if err != nil || len(photos) < fewest {
 		return nil, err
 	}
-	chosen, cover := pick.Pick(photos, perCard)
+	chosen, cover := pick.Pick(photos, perCard, l.limits)
 	if len(chosen) < fewest {
 		return nil, nil
 	}
