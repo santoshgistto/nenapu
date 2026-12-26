@@ -1,6 +1,6 @@
 # Nenapu: memories and highlights
 
-Date: 2026-12-25 · Status: direction approved by Santosh (cards in the app, no notifications, worked out on the server, no new AI model); this document waits for his approval · Issue #100 · Builds on [design.md](../design.md)
+Date: 2026-12-25 · Status: approved by Santosh, 2026-12-25; built after Trash (#107) · Issue #100 · Builds on [design.md](../design.md)
 
 ## 1. What and why
 
