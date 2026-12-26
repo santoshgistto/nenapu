@@ -15,6 +15,8 @@ import 'backup_platform.dart' as platform;
 import 'backup_settings.dart';
 import 'backup_store.dart';
 import 'http_uploader.dart';
+import 'repair.dart';
+import 'repair_server.dart';
 import 'uploader.dart';
 
 /// Whether this device can back up its gallery at all.
@@ -48,6 +50,12 @@ final editUploaderFactoryProvider = Provider<Uploader Function(NenapuClient)>(
   (ref) =>
       (client) => HttpUploader(client, stallLimit: const Duration(seconds: 60)),
 );
+
+/// Builds what completes a backup, for a signed-in client.
+final repairServerFactoryProvider =
+    Provider<RepairServer Function(NenapuClient)>(
+      (ref) => HttpRepairServer.new,
+    );
 
 /// Whether the phone is on Wi-Fi (or wired), as opposed to mobile data.
 final networkControllerProvider = NotifierProvider<NetworkController, bool>(
@@ -108,6 +116,8 @@ class BackupStatus {
     this.total = 0,
     this.done = 0,
     this.failed = const [],
+    this.canComplete = false,
+    this.repair = const RepairCounts(),
   });
 
   final BackupPhase phase;
@@ -125,6 +135,12 @@ class BackupStatus {
   /// Items given up on, with their reasons.
   final List<BackupItem> failed;
 
+  /// Whether the server can complete what was backed up earlier.
+  final bool canComplete;
+
+  /// How far that has come.
+  final RepairCounts repair;
+
   /// Items on the phone that are not on the server yet.
   int get waiting => total - done - failed.length;
 
@@ -141,6 +157,8 @@ class BackupStatus {
     int? total,
     int? done,
     List<BackupItem>? failed,
+    bool? canComplete,
+    RepairCounts? repair,
   }) {
     return BackupStatus(
       phase: phase ?? this.phase,
@@ -149,6 +167,8 @@ class BackupStatus {
       total: total ?? this.total,
       done: done ?? this.done,
       failed: failed ?? this.failed,
+      canComplete: canComplete ?? this.canComplete,
+      repair: repair ?? this.repair,
     );
   }
 }
@@ -162,6 +182,11 @@ final backupControllerProvider =
 /// phone allows access to its photos, and the network is allowed.
 class BackupController extends Notifier<BackupStatus> {
   BackupEngine? _engine;
+  Repair? _repair;
+
+  /// What had been completed when Photos was last brought up to date.
+  int _shown = 0;
+  DateTime _shownAt = clock.now();
   Object? _engineKey;
   StreamSubscription<BackupProgress>? _progress;
   Timer? _retryTimer;
@@ -178,9 +203,9 @@ class BackupController extends Notifier<BackupStatus> {
     }
 
     ref
-      ..listen(backupSettingsProvider, (_, _) => evaluate())
-      ..listen(networkControllerProvider, (_, _) => evaluate())
-      ..listen(authControllerProvider, (_, _) => evaluate());
+      ..listen(backupSettingsProvider, (_, _) => _conditionsChanged())
+      ..listen(networkControllerProvider, (_, _) => _conditionsChanged())
+      ..listen(authControllerProvider, (_, _) => _conditionsChanged());
 
     // Coming back to the app is when new photos are most likely.
     final lifecycle = AppLifecycleListener(onResume: evaluate);
@@ -195,9 +220,40 @@ class BackupController extends Notifier<BackupStatus> {
     return const BackupStatus(phase: BackupPhase.off);
   }
 
+  /// A pass that is going on stops at once when it may not go on; what is
+  /// being sent is finished. [evaluate] waits for its end.
+  void _conditionsChanged() {
+    final settings = ref.read(backupSettingsProvider).value;
+    if (settings != null &&
+        (!settings.enabled ||
+            settings.wifiOnly && !ref.read(networkControllerProvider) ||
+            ref.read(authControllerProvider) is! SignedIn)) {
+      _engine?.pause();
+    }
+    evaluate();
+  }
+
+  /// Starts completing what was backed up earlier. The places come with
+  /// it when the user allows them; dates are corrected all the same.
+  Future<void> startCompleting() async {
+    await ref.read(localLibraryProvider).askForLocation();
+    if (!ref.mounted) return;
+    await ref
+        .read(backupSettingsProvider.notifier)
+        .change((s) => s.copyWith(completing: true, completionSeen: false));
+    await evaluate();
+  }
+
+  /// Puts away what came of it.
+  Future<void> closeCompletion() => ref
+      .read(backupSettingsProvider.notifier)
+      .change((s) => s.copyWith(completionSeen: true));
+
   /// Looks at the current conditions and starts, continues or pauses
   /// the backup accordingly. Calls are run one after another.
   Future<void> evaluate() {
+    // New photos do not wait until all the older ones are complete.
+    _engine?.interruptRepair();
     return _queue = _queue.then((_) async {
       if (!ref.mounted) return;
       try {
@@ -279,6 +335,19 @@ class BackupController extends Notifier<BackupStatus> {
     if (!ref.mounted) return;
     await _refresh(store);
 
+    final repair = _repair!;
+    engine.repair = settings.completing ? repair : null;
+    if (state.repair.toCheck > 0) {
+      var can = false;
+      try {
+        can = await repair.supported();
+      } on Object {
+        // Asked again next time.
+      }
+      if (!ref.mounted) return;
+      state = state.copyWith(canComplete: can);
+    }
+
     if (settings.wifiOnly && !ref.read(networkControllerProvider)) {
       engine.pause();
       state = state.copyWith(
@@ -292,11 +361,13 @@ class BackupController extends Notifier<BackupStatus> {
     state = state.copyWith(phase: BackupPhase.running, permission: permission);
 
     final before = state.done;
+    _shown = state.repair.changes;
+    _shownAt = clock.now();
     await engine.run();
     if (!ref.mounted) return;
     await _refresh(store);
 
-    if (state.done > before) {
+    if (state.done > before || state.repair.changes > _shown) {
       // What was just uploaded should show up in Photos.
       ref.read(timelineControllerProvider.notifier).refresh().ignore();
     }
@@ -359,9 +430,26 @@ class BackupController extends Notifier<BackupStatus> {
       ownerId: userId,
       includeVideos: settings.includeVideos,
     );
-    _progress = engine.progress.listen((progress) {
+    _repair = Repair(
+      store: store,
+      library: ref.read(localLibraryProvider),
+      server: ref.read(repairServerFactoryProvider)(client),
+    );
+    _progress = engine.progress.listen((progress) async {
       if (!ref.mounted) return;
       state = state.copyWith(total: progress.total, done: progress.done);
+      if (engine.repair == null) return;
+      final repair = await _repairCounts(store);
+      if (!ref.mounted) return;
+      state = state.copyWith(repair: repair);
+      // Completing can take hours, and a photo's file has another name
+      // afterwards.
+      if (repair.changes > _shown &&
+          clock.now().difference(_shownAt) > const Duration(minutes: 1)) {
+        _shown = repair.changes;
+        _shownAt = clock.now();
+        ref.read(timelineControllerProvider.notifier).refresh().ignore();
+      }
     });
     _engine = engine;
     _engineKey = key;
@@ -371,11 +459,16 @@ class BackupController extends Notifier<BackupStatus> {
   Future<void> _refresh(BackupStore store) async {
     final counts = await store.counts();
     final failed = await store.failed();
+    final repair = await _repairCounts(store);
     if (!ref.mounted) return;
     state = state.copyWith(
       total: counts.total,
       done: counts.done,
       failed: failed,
+      repair: repair,
     );
   }
+
+  Future<RepairCounts> _repairCounts(BackupStore store) =>
+      store.repairCounts(placesShown: state.locationAllowed ?? false);
 }

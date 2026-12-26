@@ -21,6 +21,14 @@ type existsResponse struct {
 	Trashed bool `json:"trashed"`
 	// Preview says whether there is a picture to show for it.
 	Preview bool `json:"preview"`
+	// What is stored now. Sha256 is another one than was asked for when the
+	// file has been replaced by the whole one. The phone corrects the rest
+	// where it knows better.
+	Sha256    string  `json:"sha256"`
+	TakenAt   string  `json:"taken_at"`
+	TakenFrom string  `json:"taken_from"`
+	Lat       float64 `json:"lat"`
+	Lon       float64 `json:"lon"`
 }
 
 func registerExists(app core.App) {
@@ -45,5 +53,15 @@ func handleExists(e *core.RequestEvent) error {
 	if asset == nil {
 		return e.JSON(http.StatusOK, existsResponse{})
 	}
-	return e.JSON(http.StatusOK, existsResponse{Exists: true, ID: asset.Id, Trashed: InTrash(asset), Preview: asset.GetString("preview") != ""})
+	return e.JSON(http.StatusOK, existsResponse{
+		Exists:    true,
+		ID:        asset.Id,
+		Trashed:   InTrash(asset),
+		Preview:   asset.GetString("preview") != "",
+		Sha256:    asset.GetString("sha256"),
+		TakenAt:   asset.GetString("taken_at"),
+		TakenFrom: asset.GetString("taken_from"),
+		Lat:       asset.GetFloat("lat"),
+		Lon:       asset.GetFloat("lon"),
+	})
 }

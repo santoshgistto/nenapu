@@ -44,7 +44,9 @@ class _Library implements LocalLibrary {
   Future<bool?> askForLocation() async => true;
 
   @override
-  bool isWhole(File original) => true;
+  bool isWhole(File original) => whole;
+
+  bool whole = true;
 
   @override
   Future<void> release(File original) async => released.add(original.path);
@@ -266,6 +268,57 @@ void main() {
       expect(item.sha256, _sha('blanked'));
     },
   );
+
+  group('what is known to be complete', () {
+    Future<int> looked({bool whole = true, required ExistsResult known}) async {
+      library
+        ..add('a', content: 'x')
+        ..whole = whole;
+      final e = BackupEngine(
+        store: store,
+        library: library,
+        uploader: uploader,
+        ownerId: 'user1',
+        now: () => now,
+        exists: (sha) async => known,
+      );
+      await e.scan();
+      await e.run();
+      return (await store.get('a'))!.looked;
+    }
+
+    test('what is sent now is', () async {
+      const none = ExistsResult(exists: false, id: '', knowsDetails: true);
+      expect(await looked(known: none), Looked.all);
+    });
+
+    test('without the place, only until it is allowed', () async {
+      const none = ExistsResult(exists: false, id: '', knowsDetails: true);
+      expect(
+        await looked(known: none, whole: false),
+        Looked.all | Looked.placeHidden,
+      );
+    });
+
+    test('an older server did not keep all of it', () async {
+      const none = ExistsResult(exists: false, id: '');
+      expect(await looked(known: none), 0);
+    });
+
+    test('what was there already is looked at, unless it has been', () async {
+      ExistsResult there(TakenFrom? from) => ExistsResult(
+        exists: true,
+        id: 'r',
+        sha256: _sha('x'),
+        preview: true,
+        takenFrom: from,
+        knowsDetails: true,
+      );
+      expect(await looked(known: there(null)), 0);
+      store = MemoryBackupStore();
+      expect(await looked(known: there(TakenFrom.camera)), Looked.all);
+    });
+  });
 
   test('a duplicate result counts as done', () async {
     library.add('a');

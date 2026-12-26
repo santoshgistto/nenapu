@@ -43,6 +43,7 @@ LocalItem localItemFromEntity(
     kind: entity.type == AssetType.video ? AssetKind.video : AssetKind.photo,
     takenAt: taken?.at ?? date,
     takenFrom: taken?.from,
+    addedAt: undated ?? false ? date : null,
     width: entity.width,
     height: entity.height,
     duration: entity.type == AssetType.video

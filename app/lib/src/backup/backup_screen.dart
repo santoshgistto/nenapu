@@ -6,17 +6,10 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 import '../settings/settings_frame.dart';
 import 'backup_controller.dart';
 import 'backup_settings.dart';
+import 'repair_card.dart';
+import 'thousands.dart';
 
-/// 5310 as "5,310".
-String withThousands(int number) {
-  final digits = number.abs().toString();
-  final out = StringBuffer(number < 0 ? '-' : '');
-  for (var i = 0; i < digits.length; i++) {
-    if (i > 0 && (digits.length - i) % 3 == 0) out.write(',');
-    out.write(digits[i]);
-  }
-  return out.toString();
-}
+export 'thousands.dart';
 
 /// Turn backup on, see how it is going, and change its settings.
 class BackupScreen extends ConsumerWidget {
@@ -92,7 +85,16 @@ class BackupScreen extends ConsumerWidget {
                     child: Napi(NapiPose.saved),
                   ),
                 _Progress(status: status),
-                if (status.locationAllowed == false)
+                if (settings != null)
+                  RepairCard(
+                    status: status,
+                    settings: settings,
+                    onStart: controller.startCompleting,
+                    onClose: controller.closeCompletion,
+                  ),
+                // Start asks for them as well.
+                if (status.locationAllowed == false &&
+                    !(settings != null && RepairCard.offers(status, settings)))
                   _LocationHidden(onAllow: controller.allowLocation),
               ],
             ),
@@ -149,7 +151,10 @@ class _Progress extends StatelessWidget {
   Widget build(BuildContext context) {
     final theme = Theme.of(context);
     final (label, icon) = switch (status.phase) {
-      BackupPhase.running => ('Backing up…', Icons.sync),
+      BackupPhase.running when status.waiting > 0 || status.total == 0 => (
+        'Backing up…',
+        Icons.sync,
+      ),
       BackupPhase.waitingForWifi => ('Waiting for Wi-Fi', Icons.wifi_off),
       BackupPhase.retrying => (
         'Some items will be tried again soon',

@@ -7,6 +7,7 @@ import 'package:nenapu_media/nenapu_media.dart';
 
 import '../api/nenapu_client.dart';
 import 'backup_store.dart';
+import 'repair.dart';
 import 'uploader.dart';
 
 /// The SHA-256 of [file] as lowercase hex, read as a stream so a large
@@ -50,6 +51,7 @@ class BackupEngine {
     required this.exists,
     required this.ownerId,
     this.includeVideos = true,
+    this.repair,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
 
@@ -77,6 +79,10 @@ class BackupEngine {
 
   final String ownerId;
   final bool includeVideos;
+
+  /// Completes what is on the server already, whenever nothing new is
+  /// waiting. Null while the user has not asked for it.
+  Repair? repair;
   final DateTime Function() _now;
 
   /// Identifies this engine as a holder of the queue's run lock.
@@ -94,6 +100,7 @@ class BackupEngine {
   Future<void>? _running;
   bool _paused = false;
   bool _tidied = false;
+  bool _interrupted = false;
 
   Stream<BackupProgress> get progress => _progress.stream;
 
@@ -102,6 +109,10 @@ class BackupEngine {
 
   /// Stops taking new items. Items already being sent finish.
   void pause() => _paused = true;
+
+  /// Ends a pass that is only completing older items, so that new ones
+  /// can be looked for. What is being sent is finished.
+  void interruptRepair() => _interrupted = true;
 
   /// Allows [run] to work again.
   void resume() => _paused = false;
@@ -133,6 +144,12 @@ class BackupEngine {
   Future<void> _run(Duration? budget) async {
     _lockedOut = !await store.tryLock(_owner, _now());
     if (_lockedOut) return;
+    // One video can take longer than the lock lasts.
+    final renewal = Timer.periodic(
+      lockLifetime ~/ 4,
+      (_) => store.tryLock(_owner, _now()).ignore(),
+    );
+    _interrupted = false;
     try {
       final deadline = budget == null ? null : _now().add(budget);
       if (!_tidied) {
@@ -142,15 +159,29 @@ class BackupEngine {
         await library.releaseAll();
       }
       await store.resetInterrupted();
+      bool? repairing;
       while (!_paused) {
         if (deadline != null && !_now().isBefore(deadline)) break;
         final batch = await store.due(_now(), limit: concurrency);
-        if (batch.isEmpty) break;
-        await Future.wait(batch.map(_process));
+        if (batch.isNotEmpty) {
+          await Future.wait(batch.map(_process));
+        } else {
+          final repair = this.repair;
+          if (repair == null || _interrupted) break;
+          try {
+            repairing ??= await repair.begin();
+            if (!repairing || !await repair.step()) break;
+          } on Unauthorized {
+            _paused = true;
+            break;
+          }
+          await _emit(running: true);
+        }
         // Still working: keep the lock from expiring.
         await store.tryLock(_owner, _now());
       }
     } finally {
+      renewal.cancel();
       await store.unlock(_owner);
     }
     await _emit(running: false);
@@ -203,6 +234,7 @@ class BackupEngine {
     final sha = await hashFile(original);
     var item = queued.copyWith(sha256: sha);
 
+    final sent = Looked.sent(whole: library.isWhole(original));
     final ExistsResult known;
     try {
       final before = queued.sha256;
@@ -211,7 +243,7 @@ class BackupEngine {
         // second copy would be worse than one to complete later.
         final earlier = await exists(before);
         if (earlier.exists) {
-          await _done(queued, earlier.id);
+          await _done(queued, earlier.id, looked: 0);
           return;
         }
       }
@@ -224,7 +256,11 @@ class BackupEngine {
       return;
     }
     if (known.exists) {
-      await _done(item, known.id);
+      // What another phone or an earlier installation has sent is looked
+      // at once more, unless that has been done.
+      final finished =
+          known.sha256 == sha && known.takenFrom != null && known.preview;
+      await _done(item, known.id, looked: finished ? sent : 0);
       return;
     }
 
@@ -258,9 +294,9 @@ class BackupEngine {
     );
     switch (result) {
       case UploadCreated(:final remoteId):
-        await _done(item, remoteId);
+        await _done(item, remoteId, looked: known.knowsDetails ? sent : 0);
       case UploadDuplicate():
-        await _done(item, item.remoteId);
+        await _done(item, item.remoteId, looked: 0);
       case UploadUnauthorized():
         await _sessionEnded(item);
       case UploadRetryable(:final reason):
@@ -272,12 +308,18 @@ class BackupEngine {
     }
   }
 
-  Future<void> _done(BackupItem item, String? remoteId) => store.update(
+  Future<void> _done(
+    BackupItem item,
+    String? remoteId, {
+    required int looked,
+  }) => store.update(
     item.copyWith(
       state: BackupState.done,
       remoteId: remoteId,
       error: null,
+      attempts: 0,
       nextAttemptAt: null,
+      looked: looked,
     ),
   );
 

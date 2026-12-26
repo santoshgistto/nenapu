@@ -28,6 +28,7 @@ class SqliteBackupStore implements BackupStore {
         remote_id       TEXT
       )
     ''');
+    _addLooked();
     _db.execute(
       'CREATE INDEX IF NOT EXISTS backup_items_state '
       'ON backup_items (state, next_attempt_at)',
@@ -37,6 +38,29 @@ class SqliteBackupStore implements BackupStore {
       'CREATE INDEX IF NOT EXISTS backup_items_sha256 '
       'ON backup_items (sha256)',
     );
+  }
+
+  /// For queues from before [Looked] was kept.
+  void _addLooked() {
+    // The app and the background task may both get here first.
+    _db.execute('BEGIN IMMEDIATE');
+    try {
+      final columns = _db.select('PRAGMA table_info(backup_items)');
+      if (columns.every((c) => c['name'] != 'looked')) {
+        _db.execute(
+          'ALTER TABLE backup_items '
+          'ADD COLUMN looked INTEGER NOT NULL DEFAULT 0',
+        );
+        // Tries are counted anew for completing them.
+        _db.execute(
+          "UPDATE backup_items SET attempts = 0 WHERE state = 'done'",
+        );
+      }
+      _db.execute('COMMIT');
+    } on Object {
+      _db.execute('ROLLBACK');
+      rethrow;
+    }
   }
 
   /// Opens (creating if needed) the queue stored at [path].
@@ -61,6 +85,7 @@ class SqliteBackupStore implements BackupStore {
           : DateTime.fromMillisecondsSinceEpoch(next, isUtc: true),
       error: row['error'] as String?,
       remoteId: row['remote_id'] as String?,
+      looked: row['looked'] as int,
     );
   }
 
@@ -108,7 +133,7 @@ class SqliteBackupStore implements BackupStore {
   Future<void> update(BackupItem item) async {
     _db.execute(
       'UPDATE backup_items SET sha256 = ?, state = ?, attempts = ?, '
-      'next_attempt_at = ?, error = ?, remote_id = ? WHERE local_id = ?',
+      'next_attempt_at = ?, error = ?, remote_id = ?, looked = ? WHERE local_id = ?',
       [
         item.sha256,
         item.state.name,
@@ -116,6 +141,7 @@ class SqliteBackupStore implements BackupStore {
         item.nextAttemptAt?.millisecondsSinceEpoch,
         item.error,
         item.remoteId,
+        item.looked,
         item.localId,
       ],
     );
@@ -168,12 +194,55 @@ class SqliteBackupStore implements BackupStore {
     );
   }
 
+  static const _onServer = "state = 'done' AND sha256 IS NOT NULL";
+
+  @override
+  Future<List<BackupItem>> toLookAt(
+    int step,
+    DateTime now, {
+    required int limit,
+  }) async => _db
+      .select(
+        'SELECT * FROM backup_items WHERE $_onServer AND looked & ? = 0 '
+        'AND (next_attempt_at IS NULL OR next_attempt_at <= ?) '
+        'ORDER BY rowid LIMIT ?',
+        [step, now.millisecondsSinceEpoch, limit],
+      )
+      .map(_fromRow)
+      .toList();
+
+  @override
+  Future<void> lookAgainForPlaces() async {
+    _db.execute(
+      'UPDATE backup_items '
+      'SET looked = looked & ~${Looked.all | Looked.placeHidden} '
+      'WHERE $_onServer AND looked & ${Looked.placeHidden} != 0',
+    );
+  }
+
+  @override
+  Future<RepairCounts> repairCounts({required bool placesShown}) async {
+    final again = placesShown ? 'OR looked & ${Looked.placeHidden} != 0' : '';
+    int having(int bit) => _count('$_onServer AND looked & $bit != 0');
+    return RepairCounts(
+      total: _count(_onServer),
+      toCheck: _count(
+        '$_onServer AND (looked & ${Looked.all} != ${Looked.all} $again)',
+      ),
+      completed: having(Looked.completed),
+      dated: having(Looked.dated),
+      previewed: having(Looked.previewed),
+      gone: having(Looked.gone),
+      refused: having(Looked.refused),
+    );
+  }
+
   @override
   Future<DateTime?> nextAttemptAfter(DateTime now) async {
     final value =
         _db.select(
               "SELECT MIN(next_attempt_at) AS at FROM backup_items "
-              "WHERE state = 'pending' AND next_attempt_at > ?",
+              "WHERE state != 'failed' AND next_attempt_at > ?",
               [now.millisecondsSinceEpoch],
             ).first['at']
             as int?;

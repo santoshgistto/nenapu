@@ -2,6 +2,7 @@ import 'dart:convert';
 
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:nenapu/src/api/nenapu_client.dart';
 import 'package:nenapu/src/auth/session_store.dart';
 import 'package:nenapu/src/backup/background_backup.dart';
 import 'package:nenapu/src/backup/backup_controller.dart';
@@ -40,6 +41,7 @@ void main() {
   BackgroundBackup task({
     BackupSettings settings = const BackupSettings(enabled: true),
     Duration budget = const Duration(minutes: 9),
+    FakeRepairServer? repair,
   }) => BackgroundBackup(
     loadSettings: () async => settings,
     session: session,
@@ -47,6 +49,7 @@ void main() {
     isUnmetered: () async => unmetered,
     openStore: () async => store,
     uploaderFor: (client) => uploader,
+    repairServerFor: (client) => repair ?? FakeRepairServer(),
     httpClientFactory: server.client,
     budget: budget,
   );
@@ -55,6 +58,33 @@ void main() {
     expect(await task().run(), BackgroundOutcome.ran);
     expect(uploader.uploaded, ['a']);
     expect((await store.counts()).done, 1);
+  });
+
+  test('completes earlier ones, once that was started', () async {
+    await store.addPending(['a']);
+    await store.update(
+      (await store.get('a'))!
+          .copyWith(state: BackupState.done, sha256: 'a' * 64),
+    );
+    final repair = FakeRepairServer();
+    repair.photos['a' * 64] = ExistsResult(
+      exists: true,
+      id: 'r-a',
+      sha256: 'a' * 64,
+      knowsDetails: true,
+    );
+    // The app's own code is not there to ask.
+    library.location = null;
+
+    await task(repair: repair).run();
+    expect(repair.corrections, isEmpty);
+
+    const started = BackupSettings(enabled: true, completing: true);
+    await task(settings: started, repair: repair).run();
+    expect(repair.corrections.keys, ['r-a']);
+    expect(library.locationRequests, 0);
+    // Not known to be whole, so the app looks again.
+    expect((await store.get('a'))!.looked & Looked.placeHidden, isNot(0));
   });
 
   test('does nothing when backup is turned off', () async {

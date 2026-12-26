@@ -29,6 +29,7 @@ class LocalItem {
     required this.lon,
     required this.modifiedAt,
     this.takenFrom,
+    this.addedAt,
   });
 
   final String localId;
@@ -38,6 +39,10 @@ class LocalItem {
   /// Where [takenAt] comes from. Only [LocalLibrary.item] finds out; null
   /// when that is not known.
   final TakenFrom? takenFrom;
+
+  /// When it reached the phone. Only for items without a date of their
+  /// own, whose date this was taken for at first.
+  final DateTime? addedAt;
   final int width;
   final int height;
 

@@ -13,6 +13,8 @@ import 'backup_platform.dart' as platform;
 import 'backup_settings.dart';
 import 'backup_store.dart';
 import 'http_uploader.dart';
+import 'repair.dart';
+import 'repair_server.dart';
 import 'uploader.dart';
 import 'workmanager_scheduler.dart';
 
@@ -50,6 +52,7 @@ class BackgroundBackup {
     required this.isUnmetered,
     required this.openStore,
     required this.uploaderFor,
+    this.repairServerFor = HttpRepairServer.new,
     this.httpClientFactory,
     this.budget = const Duration(minutes: 9),
   });
@@ -74,6 +77,7 @@ class BackgroundBackup {
   final Future<bool> Function() isUnmetered;
   final Future<BackupStore> Function() openStore;
   final Uploader Function(NenapuClient) uploaderFor;
+  final RepairServer Function(NenapuClient) repairServerFor;
   final http.Client Function()? httpClientFactory;
 
   /// Android stops background work after ten minutes, so a pass stops
@@ -102,6 +106,13 @@ class BackgroundBackup {
       exists: restored.client.exists,
       ownerId: restored.userId,
       includeVideos: settings.includeVideos,
+      repair: settings.completing
+          ? Repair(
+              store: store,
+              library: library,
+              server: repairServerFor(restored.client),
+            )
+          : null,
     );
     try {
       // Counting needs no network, and lets the app show what is waiting.
