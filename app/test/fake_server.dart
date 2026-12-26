@@ -165,6 +165,58 @@ class FakeServer {
   static String _stamp(DateTime at) =>
       at.toUtc().toIso8601String().replaceFirst('T', ' ');
 
+  /// Whether this server is new enough for memories, the cards it would
+  /// answer with, and the days that were sent away, by id.
+  bool knowsMemories = true;
+  final memories = <Map<String, dynamic>>[];
+  final hiddenMemories = <String, String>{};
+  bool refusesHiding = false;
+
+  /// Adds a card with photos of the library.
+  void addMemory(
+    String kind,
+    String from,
+    List<String> ids, {
+    String? to,
+    String? cover,
+  }) => memories.add({
+    'kind': kind,
+    'from': from,
+    'to': to ?? from,
+    'person': null,
+    'total': ids.length,
+    'cover': cover ?? ids.first,
+    'ids': ids,
+  });
+
+  http.Response? _memoryRoutes(http.Request request) {
+    const base = '/api/nenapu/memories';
+    final path = request.url.path;
+    if (!path.startsWith(base) || !knowsMemories) return null;
+    if (request.method == 'GET') {
+      return _json(200, {
+        'items': [
+          for (final memory in memories)
+            if (!hiddenMemories.containsValue(memory['from']))
+              {
+                ...memory,
+                'assets': [
+                  for (final id in memory['ids'] as List) ?_assetById('$id'),
+                ],
+              },
+        ],
+      });
+    }
+    if (refusesHiding) return _json(500, {'status': 500, 'message': ''});
+    if (request.method == 'DELETE') {
+      hiddenMemories.remove(request.url.pathSegments.last);
+      return http.Response('', 204);
+    }
+    final id = 'hidden${_nextId++}';
+    hiddenMemories[id] = (jsonDecode(request.body) as Map)['from'] as String;
+    return _json(200, {'id': id});
+  }
+
   /// When set, changes to a photo are answered with a server error.
   bool refusesChanges = false;
 
@@ -566,6 +618,7 @@ class FakeServer {
     }
     if (_adminRoutes(request) case final answer?) return answer;
     if (_trashRoutes(request) case final answer?) return answer;
+    if (_memoryRoutes(request) case final answer?) return answer;
     if (path == '/api/collections/users/auth-refresh') {
       return _json(200, {'token': token, 'record': accountRecord});
     }

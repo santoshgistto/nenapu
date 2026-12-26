@@ -62,6 +62,9 @@ const _months = [
   'December',
 ];
 
+/// Such as "December" for 12.
+String monthName(int month) => _months[month - 1];
+
 /// "Today", "Yesterday", or a date such as "22 December 2026".
 String dayLabel(DateTime day, {DateTime? today}) {
   final now = today ?? DateTime.now();
