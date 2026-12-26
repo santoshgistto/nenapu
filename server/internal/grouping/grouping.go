@@ -31,15 +31,15 @@ type Rules struct {
 // in another trial were about people who are plainly different.
 var DefaultRules = Rules{Join: 0.60, Ask: 0.50, Margin: 0.05, Start: 3, Best: 3}
 
-const (
-	minPixels = 35
-	minScore  = 0.8
-)
+// MinPixels is how wide a face has to be to be of use.
+const MinPixels = 35
+
+const minScore = 0.8
 
 // Usable tells whether a face is clear enough to be grouped, by its width
 // in the picture that was read and the detector's score.
 func Usable(pixels int, score float64) bool {
-	return pixels >= minPixels && score >= minScore
+	return pixels >= MinPixels && score >= minScore
 }
 
 // How much of a very large library Questions looks at.

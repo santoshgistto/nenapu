@@ -1,0 +1,60 @@
+<!DOCTYPE html>
+<html lang="en">
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width">
+<title>Nenapu: trying memories</title>
+<style>
+:root { color-scheme: light dark; font: 16px/1.5 system-ui, sans-serif; }
+body { max-width: 1200px; margin: 0 auto; padding: 16px 16px 48px; }
+h2 { margin: 40px 0 0; }
+fieldset { border: 1px solid #8886; border-radius: 12px; margin: 12px 0 0; padding: 8px 14px 14px; }
+legend { font-weight: 600; padding: 0 6px; }
+label { display: inline-block; padding: 6px 14px 6px 0; }
+.row { display: flex; flex-wrap: wrap; gap: 6px; }
+figure { margin: 0; width: 110px; }
+figure img, .none { width: 110px; height: 110px; object-fit: cover; border-radius: 8px; display: block; }
+.none { background: #8884; }
+.cover img { outline: 4px solid #0b6b5d; outline-offset: -4px; }
+figcaption { font-size: 12px; }
+summary { cursor: pointer; margin-top: 8px; padding: 4px 0; }
+textarea { width: 100%; height: 150px; box-sizing: border-box; font: 13px/1.4 ui-monospace, monospace; }
+</style>
+<h1>Which photos would you keep?</h1>
+<p>{{.About}}</p>
+<p>For each day, three settings choose up to 12 photos. <b>A</b> leaves out the least, <b>C</b> the most. The green frame is the cover. Pick the one you like best for each day. Under "Left out" you can see what is missing and why.</p>
+<p>The page holds small copies of your photos and stays on this computer unless you send it. What you copy at the end has only numbers.</p>
+{{if not .Days}}<p><b>There is no day with at least 3 dated photos yet.</b> Back up more photos and run this again.</p>{{end}}
+{{range $day := .Days}}
+<h2>{{.Number}}. {{.Date}}</h2>
+<div>{{.Photos}} photos</div>
+{{range .Settings}}
+<fieldset><legend>{{.Letter}}</legend>
+<div class="row">{{range .Chosen}}<figure{{if .Cover}} class="cover"{{end}}>{{if .Picture}}<img loading="lazy" src="{{.Picture}}" alt="{{if .Cover}}Cover{{else}}Photo{{end}}">{{else}}<div class="none"></div>{{end}}</figure>{{end}}</div>
+{{if .Left}}<details><summary>Left out: {{len .Left}}</summary><div class="row">{{range .Left}}<figure>{{if .Picture}}<img loading="lazy" src="{{.Picture}}" alt="Left out">{{else}}<div class="none"></div>{{end}}<figcaption>{{.Why}}</figcaption></figure>{{end}}</div></details>{{end}}
+</fieldset>
+{{end}}
+<div role="radiogroup" aria-label="Best for day {{.Number}}">
+Best: {{range .Settings}}<label><input type="radio" name="d{{$day.Number}}" value="{{.Letter}}"> {{.Letter}}</label>{{end}}
+<label><input type="radio" name="d{{$day.Number}}" value="same"> All the same</label>
+<label><input type="radio" name="d{{$day.Number}}" value="bad"> None is good</label>
+</div>
+{{end}}
+<h2>Your answer</h2>
+<p><button id="copy" type="button">Copy</button> and paste it into the chat.</p>
+<textarea id="answer" readonly aria-label="Your answer"></textarea>
+<script>
+const numbers = {{.Numbers}};
+const answer = document.getElementById('answer');
+function write() {
+  const picked = [...document.querySelectorAll('input:checked')].map(i => i.name.slice(1) + ':' + i.value);
+  answer.value = 'Best: ' + (picked.join(' ') || 'nothing picked yet') + '\n' + numbers;
+}
+document.addEventListener('change', write);
+write();
+document.getElementById('copy').onclick = () => {
+  answer.select();
+  if (!navigator.clipboard) return document.execCommand('copy');
+  navigator.clipboard.writeText(answer.value).catch(() => document.execCommand('copy'));
+};
+</script>
+</html>

@@ -7,7 +7,10 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tools/types"
 
+	"nenapu/server/internal/embeddings"
+	"nenapu/server/internal/grouping"
 	"nenapu/server/internal/memories/pick"
+	"nenapu/server/internal/vectors"
 )
 
 // library reads one account's photos, with days as they are on its
@@ -17,6 +20,7 @@ type library struct {
 	owner  string
 	offset time.Duration
 	hidden []days
+	limits pick.Limits
 }
 
 // days is a span of whole days.
@@ -66,7 +70,70 @@ func (l *library) between(span days) ([]pick.Photo, error) {
 			photos = append(photos, pick.Photo{ID: r.ID, At: r.At.Time(), Video: r.Kind == "video", Favorite: r.Favorite})
 		}
 	}
-	return photos, nil
+	return photos, l.describe(photos, span)
+}
+
+// describe adds who is in the photos of these days, and what the search
+// index knows them by.
+func (l *library) describe(photos []pick.Photo, span days) error {
+	if len(photos) == 0 {
+		return nil
+	}
+	at := make(map[string]int, len(photos))
+	for i, p := range photos {
+		at[p.ID] = i
+	}
+	during := dbx.Params{
+		"owner": l.owner,
+		"from":  l.stored(span.first),
+		"to":    l.stored(span.last.AddDate(0, 0, 1)),
+		"model": embeddings.CurrentModel,
+	}
+	var faces []struct {
+		Asset  string  `db:"asset"`
+		Pixels int     `db:"pixels"`
+		Score  float64 `db:"score"`
+		Named  bool    `db:"named"`
+	}
+	err := l.app.DB().NewQuery(`
+		SELECT f.asset, f.pixels, f.score, COALESCE(p.name, '') != '' AS named
+		FROM assets a INNER JOIN faces f ON f.asset = a.id LEFT JOIN people p ON p.id = f.person
+		WHERE a.owner = {:owner} AND a.taken_at >= {:from} AND a.taken_at < {:to}`).
+		Bind(during).All(&faces)
+	if err != nil {
+		return err
+	}
+	for _, f := range faces {
+		i, ok := at[f.Asset]
+		if !ok {
+			continue
+		}
+		photos[i].Named = photos[i].Named || f.Named
+		if grouping.Usable(f.Pixels, f.Score) {
+			photos[i].Face = max(photos[i].Face, f.Score)
+		}
+	}
+	if l.limits == pick.NoLimits {
+		return nil
+	}
+	var known []struct {
+		Asset  string `db:"asset"`
+		Vector string `db:"vector"`
+	}
+	err = l.app.DB().NewQuery(`
+		SELECT e.asset, e.vector FROM assets a INNER JOIN embeddings e ON e.asset = a.id AND e.model_id = {:model}
+		WHERE a.owner = {:owner} AND a.taken_at >= {:from} AND a.taken_at < {:to}`).
+		Bind(during).All(&known)
+	if err != nil {
+		return err
+	}
+	for _, k := range known {
+		if i, ok := at[k.Asset]; ok {
+			// One that is damaged is as good as none.
+			photos[i].Vector, _ = vectors.Decode(k.Vector)
+		}
+	}
+	return nil
 }
 
 // stored is when a day begins, as dates are written in the database.
