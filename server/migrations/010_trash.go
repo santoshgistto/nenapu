@@ -13,10 +13,11 @@ func init() {
 	const (
 		mine   = "owner = @request.auth.id"
 		shared = "space_assets_via_asset.space.space_members_via_space.user ?= @request.auth.id"
+		placed = "space.space_members_via_space.user ?= @request.auth.id"
 		member = "album.space.space_members_via_space.user ?= @request.auth.id"
 	)
 
-	setRules := func(app core.App, list, view, inAlbum string) error {
+	setRules := func(app core.App, list, view, inAlbum, inSpace string) error {
 		photos, err := app.FindCollectionByNameOrId("assets")
 		if err != nil {
 			return err
@@ -30,7 +31,15 @@ func init() {
 			return err
 		}
 		links.ListRule, links.ViewRule = types.Pointer(inAlbum), types.Pointer(inAlbum)
-		return app.Save(links)
+		if err := app.Save(links); err != nil {
+			return err
+		}
+		places, err := app.FindCollectionByNameOrId("space_assets")
+		if err != nil {
+			return err
+		}
+		places.ListRule, places.ViewRule = types.Pointer(inSpace), types.Pointer(inSpace)
+		return app.Save(places)
 	}
 
 	m.Register(func(app core.App) error {
@@ -46,9 +55,10 @@ func init() {
 		return setRules(app,
 			`trashed_at = "" && (`+mine+` || `+shared+`)`,
 			mine+` || (trashed_at = "" && `+shared+`)`,
-			member+` && asset.trashed_at = ""`)
+			member+` && asset.trashed_at = ""`,
+			placed+` && asset.trashed_at = ""`)
 	}, func(app core.App) error {
-		if err := setRules(app, mine+" || "+shared, mine+" || "+shared, member); err != nil {
+		if err := setRules(app, mine+" || "+shared, mine+" || "+shared, member, placed); err != nil {
 			return err
 		}
 		photos, err := app.FindCollectionByNameOrId("assets")

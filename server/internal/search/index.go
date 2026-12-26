@@ -99,27 +99,46 @@ func (ix *index) deleted(asset string) {
 	}
 }
 
-// lacks tells whether owner's library is in memory without asset.
-func (ix *index) lacks(owner, asset string) bool {
+// follow takes an asset out while it is in the trash, and back in after.
+// It asks the database, because the record that was saved may have been
+// read before somebody else moved the asset.
+func (ix *index) follow(app core.App, asset string) error {
 	ix.mu.Lock()
 	defer ix.mu.Unlock()
-	_, loaded := ix.owners[owner]
-	_, there := ix.ownerOf[asset]
-	return loaded && !there
-}
-
-// restore adds asset's stored vector again, if it has one.
-func (ix *index) restore(app core.App, owner, asset string) error {
-	record, err := app.FindFirstRecordByFilter("embeddings", "asset = {:asset} && model_id = {:model}",
-		dbx.Params{"asset": asset, "model": embeddings.CurrentModel})
+	var row struct {
+		Owner   string `db:"owner"`
+		Trashed bool   `db:"trashed"`
+	}
+	err := app.DB().NewQuery(`SELECT owner, trashed_at != '' AS trashed FROM assets WHERE id = {:id}`).
+		Bind(dbx.Params{"id": asset}).One(&row)
 	if errors.Is(err, sql.ErrNoRows) {
 		return nil
 	}
 	if err != nil {
 		return err
 	}
-	if v, err := vectors.Decode(record.GetString("vector")); err == nil {
-		ix.stored(owner, asset, v)
+	lib, loaded := ix.owners[row.Owner]
+	_, there := ix.ownerOf[asset]
+	if !loaded || there == !row.Trashed {
+		return nil
+	}
+	if row.Trashed {
+		lib.remove(asset)
+		delete(ix.ownerOf, asset)
+		return nil
+	}
+	var stored string
+	err = app.DB().NewQuery(`SELECT vector FROM embeddings WHERE asset = {:id} AND model_id = {:model}`).
+		Bind(dbx.Params{"id": asset, "model": embeddings.CurrentModel}).Row(&stored)
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if v, err := vectors.Decode(stored); err == nil {
+		lib.add(asset, v)
+		ix.ownerOf[asset] = row.Owner
 	}
 	return nil
 }

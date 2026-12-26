@@ -24,12 +24,19 @@ class FileUnavailable implements Exception {
 
 /// Whether the signed-in account already holds a file.
 class ExistsResult {
-  const ExistsResult({required this.exists, required this.id});
+  const ExistsResult({
+    required this.exists,
+    required this.id,
+    this.trashed = false,
+  });
 
   final bool exists;
 
   /// The asset's id, or empty when [exists] is false.
   final String id;
+
+  /// Whether it is in the trash. A backup leaves it there.
+  final bool trashed;
 }
 
 /// Everything the app says to a Nenapu server goes through here.
@@ -151,6 +158,7 @@ class NenapuClient {
     return ExistsResult(
       exists: body['exists'] == true,
       id: (body['id'] as String?) ?? '',
+      trashed: body['trashed'] == true,
     );
   });
 

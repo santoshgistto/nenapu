@@ -136,7 +136,7 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
             },
           ),
           AsyncData(:final value) when client != null =>
-            value.assets.isEmpty
+            value.assets.isEmpty && !value.hasMore
                 ? MessagePage(
                     message: before != null
                         ? const Message(

@@ -45,11 +45,13 @@ func list(e *core.RequestEvent) error {
 		}
 	}
 	var sum struct {
-		Total int64 `db:"total"`
-		Bytes int64 `db:"bytes"`
+		Total int64          `db:"total"`
+		Bytes int64          `db:"bytes"`
+		Until types.DateTime `db:"until"`
 	}
 	mine := dbx.NewExp("owner = {:owner} AND trashed_at != ''", dbx.Params{"owner": e.Auth.Id})
-	if err := e.App.DB().Select("COUNT(*) AS total", "COALESCE(SUM(bytes), 0) AS bytes").
+	if err := e.App.DB().Select("COUNT(*) AS total", "COALESCE(SUM(bytes), 0) AS bytes",
+		"COALESCE(MAX(trashed_at), '') AS until").
 		From("assets").Where(mine).One(&sum); err != nil {
 		return e.InternalServerError("Could not read the trash.", err)
 	}
@@ -64,12 +66,16 @@ func list(e *core.RequestEvent) error {
 	return e.JSON(http.StatusOK, map[string]any{
 		"items": items[:min(len(items), pageSize)], "more": more,
 		"total": sum.Total, "bytes": sum.Bytes, "days": Days,
+		// To empty no more than what the caller was told about.
+		"until": sum.Until,
 	})
 }
 
 type form struct {
 	Assets []string `json:"assets"`
 	All    bool     `json:"all"`
+	// Until is what the list said, and comes with All.
+	Until types.DateTime `json:"until"`
 }
 
 func read(e *core.RequestEvent) (form, error) {
@@ -100,11 +106,16 @@ func removeForGood(e *core.RequestEvent) error {
 	if err != nil {
 		return err
 	}
-	if f.All == (len(f.Assets) > 0) {
-		return e.BadRequestError("The request must have either assets or all.", nil)
+	if f.All == (len(f.Assets) > 0) || f.All == f.Until.IsZero() {
+		return e.BadRequestError("The request must have either assets, or all and until.", nil)
 	}
 	where := dbx.HashExp{"owner": e.Auth.Id}
-	if !f.All {
+	var before types.DateTime
+	if f.All {
+		// Not what was deleted, trusting that it can be brought back,
+		// while somebody was asked whether to empty the trash.
+		before = f.Until.Add(time.Millisecond)
+	} else {
 		among := make([]any, len(f.Assets))
 		for i, id := range f.Assets {
 			among[i] = id
@@ -113,7 +124,7 @@ func removeForGood(e *core.RequestEvent) error {
 	}
 	// A full trash can take a small machine minutes, longer than some
 	// proxies wait. The app asks again while there is more.
-	removed, more, err := removeMany(e.App, where, types.DateTime{}, time.Now().Add(maxDeleting))
+	removed, more, err := removeMany(e.App, where, before, time.Now().Add(maxDeleting))
 	if err != nil {
 		return e.InternalServerError("Could not delete everything.", err)
 	}

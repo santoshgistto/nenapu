@@ -47,7 +47,10 @@ final trashOfferedProvider = Provider<bool>(
 
 /// What came of moving photos to the trash: how many were, and how to
 /// bring them back. Null when none were.
-typedef Moved = ({int count, Future<bool> Function() undo});
+///
+/// Undo returns whether all are back, or null when somebody else has
+/// signed in, who should not hear about them.
+typedef Moved = ({int count, Future<bool?> Function() undo});
 
 /// Such as "1 photo" or "1,234 photos".
 String photoCount(int count) =>
@@ -118,7 +121,7 @@ class Trash extends AsyncNotifier<TrashSummary?> {
       count: count,
       undo: () async {
         if (!ref.mounted || ref.read(nenapuClientProvider) != client) {
-          return true;
+          return null;
         }
         left = left.sublist(await restore(left));
         return left.isEmpty;
@@ -143,14 +146,11 @@ class Trash extends AsyncNotifier<TrashSummary?> {
     return done;
   }
 
-  /// Deletes everything in the trash for good. Returns false when that
-  /// did not work for all of it.
-  Future<bool> empty() async {
-    final repository = ref.read(trashRepositoryProvider);
+  /// Deletes everything that [counted] did for good. Returns false when
+  /// that did not work for all of it.
+  Future<bool> empty(TrashSummary counted) async {
     try {
-      while (await repository.empty()) {
-        await refresh();
-      }
+      await ref.read(trashRepositoryProvider).empty(counted);
       return true;
     } on Object {
       return false;

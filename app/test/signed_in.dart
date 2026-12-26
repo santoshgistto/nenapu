@@ -25,6 +25,15 @@ class SignedInAuth extends AuthController {
     serverUrl: 'https://photos.example.com',
   );
 
+  /// Somebody else signs in.
+  void switchAccount() {
+    _client = null;
+    state = const SignedIn(
+      userId: 'other',
+      serverUrl: 'https://photos.example.com',
+    );
+  }
+
   @override
   NenapuClient get client => _client ??= NenapuClient(
     'https://photos.example.com',

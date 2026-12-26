@@ -16,6 +16,9 @@ class FavoritesController extends AsyncNotifier<List<Asset>> {
   @override
   Future<List<Asset>> build() => ref.watch(assetRepositoryProvider).favorites();
 
+  /// For each reading under way, what was deleted since it began.
+  final _goneSince = <Set<String>>{};
+
   /// Puts a photo in or takes it out after its mark has changed.
   void changed(Asset asset) {
     final current = state.value;
@@ -35,6 +38,9 @@ class FavoritesController extends AsyncNotifier<List<Asset>> {
 
   /// Drops photos that have been deleted.
   void remove(Set<String> assetIds) {
+    for (final gone in _goneSince) {
+      gone.addAll(assetIds);
+    }
     final current = state.value;
     if (current == null) return;
     state = AsyncData([
@@ -46,12 +52,21 @@ class FavoritesController extends AsyncNotifier<List<Asset>> {
   /// Reads them again. Returns false, and keeps what was there, when the
   /// server cannot be asked.
   Future<bool> refresh() async {
+    final gone = <String>{};
+    _goneSince.add(gone);
     try {
       final favorites = await ref.read(assetRepositoryProvider).favorites();
-      if (ref.mounted) state = AsyncData(favorites);
+      if (ref.mounted) {
+        state = AsyncData([
+          for (final asset in favorites)
+            if (!gone.contains(asset.id)) asset,
+        ]);
+      }
       return true;
     } on Object {
       return false;
+    } finally {
+      _goneSince.remove(gone);
     }
   }
 }

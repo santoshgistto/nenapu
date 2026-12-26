@@ -95,6 +95,10 @@ call("POST", "collections/embeddings/records",
      {"asset": ids[0], "model_id": "siglip2-base-p16-224-v1", "vector": base64.b64encode(vector).decode()})
 
 
+def empty():
+    call("POST", "nenapu/trash/delete", {"all": True, "until": call("GET", "nenapu/trash?summary=1")["until"]})
+
+
 def seen():
     """How often the first photo shows, by place."""
     search = call("POST", "nenapu/search",
@@ -132,11 +136,11 @@ expect("only what is in the trash is deleted for good",
 expect("one is gone", status("GET", f"collections/assets/records/{ids[0]}"), 404)
 expect("the other is not", status("GET", f"collections/assets/records/{ids[5]}"), 200)
 expect("it may be backed up again", call("GET", f"nenapu/assets/exists?sha256={photos[0][1]}")["exists"], False)
-call("POST", "nenapu/trash/delete", {"all": True})
+empty()
 expect("emptied", call("GET", "nenapu/trash")["total"], 0)
 
 call("POST", "nenapu/trash", {"assets": ids[2:]})
-call("POST", "nenapu/trash/delete", {"all": True})
+empty()
 call("DELETE", f"collections/albums/records/{album}")
 expect("nothing is left", call("GET", "collections/assets/records")["totalItems"], 0)
 

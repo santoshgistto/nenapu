@@ -15,7 +15,18 @@ const Days = 30
 // starts, because a small machine may not be on at any set time, and
 // every six hours.
 func registerCleanup(app core.App) {
+	clock := newClock()
+	look := func() bool {
+		err := clock.check(app)
+		if err != nil {
+			app.Logger().Error("Could not correct the dates in the trash", "error", err)
+		}
+		return err == nil
+	}
 	run := func() {
+		if !look() {
+			return
+		}
 		removed, err := Cleanup(app, time.Now())
 		if err != nil {
 			app.Logger().Error("Could not delete everything that was due from the trash", "error", err)
@@ -24,6 +35,8 @@ func registerCleanup(app core.App) {
 			app.Logger().Info("Deleted from the trash for good", "photos", removed)
 		}
 	}
+	// Often, so that little is lost if the server stops soon after.
+	app.Cron().MustAdd("nenapuTrashClock", "* * * * *", func() { look() })
 	app.Cron().MustAdd("nenapuTrash", "17 */6 * * *", run)
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		// Tests build the routes without a server.

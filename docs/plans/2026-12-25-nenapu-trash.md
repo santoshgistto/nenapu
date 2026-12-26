@@ -1,6 +1,6 @@
 # Nenapu Trash Implementation Plan
 
-> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [ ]`) syntax for tracking.
+> **For agentic workers:** REQUIRED SUB-SKILL: Use superpowers:subagent-driven-development or superpowers:executing-plans to implement this plan task-by-task. Steps use checkbox (`- [x]`) syntax for tracking.
 
 **Goal:** Deleted photos can be brought back for 30 days, and appear nowhere else in the meantime.
 
@@ -39,8 +39,8 @@
 - `grouping`: `Cover(person string, skip func(asset string) bool) string`. Marked faces stay in the groups. Counts, covers, photos and questions leave them out; somebody with only marked photos is not listed but is not removed either.
 - `exists`: still true for a marked photo, with `"trashed": true`.
 
-- [ ] One test that marks a photo and asks everything: assets list, timeline page, months (count and cover), album list, count and cover, favorites, search, people (count, cover, photos), questions about a face and about two people, faces of a photo, photos waiting for search data or faces. Then it takes the mark away and expects all of it back.
-- [ ] Tests: the owner can read one marked photo and its files, another account cannot; a client cannot set or clear the mark; somebody's last photos marked and unmarked keep their name; review focus 1 and 2; restart gives the same.
+- [x] One test that marks a photo and asks everything: assets list, timeline page, months (count and cover), album list, count and cover, favorites, search, people (count, cover, photos), questions about a face and about two people, faces of a photo, photos waiting for search data or faces. Then it takes the mark away and expects all of it back.
+- [x] Tests: the owner can read one marked photo and its files, another account cannot; a client cannot set or clear the mark; somebody's last photos marked and unmarked keep their name; review focus 1 and 2; restart gives the same.
 
 ### Task 2: Server: into the trash, back, and gone
 **Files:** create `server/internal/trash/{trash,routes,cleanup}.go` and tests; modify `internal/app/app.go`.
@@ -55,25 +55,25 @@
 | `POST trash/restore` `{"assets":[…]}` | Takes the mark away; `{"changed":[ids]}` |
 | `POST trash/delete` `{"assets":[…]}` or `{"all":true}` | Deletes for good, only what is in the trash; `{"deleted":n}` |
 
-- [ ] Tests: each row, with a second account changing nothing; marking twice keeps the first date; `trash/delete` leaves a photo that is not in the trash alone; `all` with 250 photos; files, faces, search data and album places are gone after deleting for good; clean-up removes 31 days and keeps 29; one photo that cannot be removed does not stop the rest; it runs at start; review focus 3 and 5; removing an account with a full trash.
+- [x] Tests: each row, with a second account changing nothing; marking twice keeps the first date; `trash/delete` leaves a photo that is not in the trash alone; `all` with 250 photos; files, faces, search data and album places are gone after deleting for good; clean-up removes 31 days and keeps 29; one photo that cannot be removed does not stop the rest; it runs at start; review focus 3 and 5; removing an account with a full trash.
 
 ### Task 3: App: deleting is safe
 **Files:** create `app/lib/src/trash/{trash_repository,trash,delete_button}.dart`; modify `viewer/viewer_screen.dart`, `library/{asset,timeline_screen}.dart`, `albums/{album,album_screen,album_repository}.dart`, `favorites/favorites_screen.dart`, `people/person_screen.dart`, `search/search_screen.dart`, `nenapu_ui` `notice.dart` (a notice with an action).
 
 **Consumes:** Task 2. **Produces:** `TrashRepository` (one method per route), `trashOfferedProvider` (false on an older server and until known), `moveToTrash(context, ref, assets)` which updates every open list and shows Undo, `DeleteButton({selection, assets})`.
 
-- [ ] Tests: the viewer deletes without asking and Undo puts the photo back in its place; several from Photos, an album, Favorites and a person; in an album "Remove from album" stays its own action; a failure puts them back with a notice; an album whose cover is in the trash shows its icon; an older server asks first, with "This cannot be undone", and has no button for several; while it is not known which server it is, it asks; review focus 4.
+- [x] Tests: the viewer deletes without asking and Undo puts the photo back in its place; several from Photos, an album, Favorites and a person; in an album "Remove from album" stays its own action; a failure puts them back with a notice; an album whose cover is in the trash shows its icon; an older server asks first, with "This cannot be undone", and has no button for several; while it is not known which server it is, it asks; review focus 4.
 
 ### Task 4: App: the Trash page
 **Files:** create `app/lib/src/trash/trash_screen.dart`; modify `router.dart` (`/settings/trash`), `settings/settings_screen.dart` and the list of settings in wide windows.
 
-- [ ] Tests: number and size in Settings; order and "12 days"; restore several, and they are in the timeline without a refresh; delete forever and Empty trash ask first and do nothing on Cancel; pages of 200; empty; labels; layouts at 390, 900 and 1360 wide and at 200% text, light and dark; not there on an older server.
+- [x] Tests: number and size in Settings; order and "12 days"; restore several, and they are in the timeline without a refresh; delete forever and Empty trash ask first and do nothing on Cancel; pages of 200; empty; labels; layouts at 390, 900 and 1360 wide and at 200% text, light and dark; not there on an older server.
 
 ### Task 5: Whole check and documents
-- [ ] A script against a real binary with real files: delete as an old app would, restore, a clean-up with the date set back, and the disk really freed.
-- [ ] Web gallery in Chrome, outside network blocked: delete, Undo, Trash, restore, empty.
-- [ ] Santosh checks on his phone: delete one and several, restore, and that the next backup does not bring a deleted photo back.
-- [ ] Update `docs/design.md`, `docs/status.md`, and the Project's copies.
+- [x] A script against a real binary with real files: delete as an old app would, restore, a clean-up with the date set back, and the disk really freed.
+- [x] Web gallery in Chrome, outside network blocked: delete, Undo, Trash, restore, empty.
+- [x] Santosh checks on his phone: delete one and several, restore, and that the next backup does not bring a deleted photo back.
+- [x] Update `docs/design.md`, `docs/status.md`, and the Project's copies.
 
 ## Order
 

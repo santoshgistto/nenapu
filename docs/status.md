@@ -1,6 +1,6 @@
 # Nenapu: status
 
-As of 2026-12-25, after people (issue #99). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
+As of 2026-12-25, after the trash (issue #107). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
 
 The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The media editor still needs its check on a phone.
 
@@ -23,14 +23,15 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Photo editor (Edit in the viewer, not on web): crop and rotate, light and colour, filters, draw, text. Saves a new full-size JPEG to Nenapu, and to the phone's gallery when the original is on the phone.
 - Backup of the phone gallery: SHA-256 check, preview creation, upload, retry with backoff, Wi-Fi only option, count of items waiting (shown on the Backup screen and on the backup button).
 - Background backup on Android through WorkManager.
-- Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; where search does not run, such as the web gallery, a wide window has the account button at the bottom of the side bar instead. Settings and Backup are screens of their own on a phone; in wider windows the side bar stays, and Your account, Accounts, Backup and About (and Search and people, where they run) are listed beside the chosen page.
-- Photos side by side by window width (3 on a phone, 6 or more on a desktop), or small ones with more side by side. In wide windows, days (or months) with few photos share a row. Several photos can be ticked and added to an album, or taken out of one.
+- Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; where search does not run, such as the web gallery, a wide window has the account button at the bottom of the side bar instead. Settings and Backup are screens of their own on a phone; in wider windows the side bar stays, and Your account, Accounts, Backup, Trash and About (and Search and people, where they run) are listed beside the chosen page.
+- Photos side by side by window width (3 on a phone, 6 or more on a desktop), or small ones with more side by side. In wide windows, days (or months) with few photos share a row. Several photos can be ticked and added to an album, taken out of one, or deleted.
 - Viewer: date at the top and actions at the bottom, hidden or shown by a tap. On wide windows the actions are at the top right, details open beside the photo, and there are next and previous buttons, arrow keys and Escape.
 - Favorites: a heart in the viewer, on tiles and for several photos at once, and a Favorites section. Needs a server with the `favorite` field; on an older one the app hides all of it.
 - Photos by day, month or year. A year opens its months straight away, with a way back to the newest. Years needs the same newer server.
 - Search index (a switch in Settings, off by default): indexes photos on the phone with SigLIP 2 while the app is open.
 - Search by description (search bar at the top; not on web).
 - People ([design](plans/2026-12-24-nenapu-people-design.md)): "Group people" in Settings, off by default, looks for faces on the phone while the app is open, after the search index. The People section, on phones and in the web gallery, shows everybody who is in three photos or more; people can be named, joined, hidden and given a cover. Until somebody chooses a cover, it is a clear face that is typical of the person. Nenapu asks "Same person?" when it is not sure. At the top of a person's page, "Change cover" and "Remove wrong photos" show their face from each photo to choose from. A wrong match is corrected there, for several photos at once, or from the details of a photo. All face data can be deleted. On an older server the app hides all of it. **Test report**, below the switch, tests this on the phone: it reads up to 300 photos (or keeps reading them for 15 minutes), measures speed, memory by kind at each step, battery and heat, checks the models against a known portrait, and shows how the faces would be grouped at four levels, as one web page to share, with faces or numbers only. Nothing of it is stored on the server.
+- Trash ([design](plans/2026-12-25-nenapu-trash-design.md)): deleting asks nothing and offers Undo. A deleted photo shows nowhere for 30 days and can be brought back whole from Settings > Trash, where it can also be deleted for good. A backup does not bring it back. Deleting from an app that was not updated goes to the trash too. On an older server the app asks first and has no Trash.
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
 
 **AI package** (`app/packages/nenapu_ai`): model download with hash check, picture preparation, ONNX embedder, SentencePiece tokenizer in Dart, vector encoding, and finding and reading faces with YuNet and SFace.
@@ -45,7 +46,8 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 |---|---|
 | Server | Go tests in CI; built binary driven with curl |
 | Web gallery in the binary | linux/amd64 binary driven in Chrome: sign-in and timeline with outside network blocked; sign-in on a plain-http home-network address |
-| App logic | 517 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
+| Trash, end to end | `scripts/e2e_trash.py` against a real binary: 12 checks, and the clean-up at the start after moving dates back in the database. Deleting, Undo and the Trash page in Chrome, wide and phone-sized. An independent review of the whole change found nine things, all put right with a test each |
+| App logic | 595 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | People, end to end | `scripts/ai/e2e_people.py` against a real binary with the real models. Strictness: 479 faces from Santosh's family photos, children included, checked by him (`scripts/ai/try_faces.py`). Screens in Chrome with real faces, wide and phone-sized, outside network blocked |
 | Grouping people on a phone | Two test reports from Santosh's Pixel 10, 2026-12-25; the second unplugged: 300 photos, 1,105 faces, all photos read, the known portrait matches 0.999. 0.5 s a photo, 48 mAh (about 3.5% of the battery for 1,000 photos), 25 to 29 °C and not slowed down by heat. Memory 357 MB before, 715 MB at most (884 and 1,132 MB before the models were freed). At 0.60: 60 groups, no clear mix-up seen in the pictures; 4 questions, 3 of them likely the same person |
@@ -57,6 +59,8 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Removing an account with thousands of photos: how long it takes on a Raspberry Pi.
 - The new colours and font on a phone: checked in Chrome, light and dark, with outside network blocked.
 - The faster navigation on a phone: checked in tests and in Chrome only. Whether taps lagged during backup before files were checksummed off the main thread is not known.
+- The trash on a phone, and that a backup from the phone leaves a deleted photo in the trash: checked in tests and with made-up uploads only.
+- Emptying a trash with thousands of photos on a Raspberry Pi.
 - Search quality on a real library, and whether the order of results is good.
 - Indexing speed on a phone, and battery and heat while it runs.
 - Background backup actually being started by Android while the app is closed (issue #51).
@@ -109,6 +113,7 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 - If the session ends while the editor is open, the app goes to sign-in and unsaved edits are lost.
 - On Android, a backup scan at the exact moment an edited photo is written to the gallery could read half a file. Not seen, only possible in theory.
 - If an upload fails and the photo is edited further before saving again, the phone gets a second copy.
+- A server whose clock jumps weeks ahead by mistake empties the trash early.
 - Shared spaces have a data model but no screens.
 
 ## Working pattern
@@ -117,4 +122,4 @@ Every change: GitHub issue, then a branch, then a pull request that closes the i
 
 ## Next
 
-Candidates without a plan: a search score cut-off set from real scores; memories and highlights; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).
+Memories and highlights ([design](plans/2026-12-25-nenapu-memories-design.md), [plan](plans/2026-12-25-nenapu-memories.md)), approved. Candidates without a plan: a search score cut-off set from real scores; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).

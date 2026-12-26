@@ -1,6 +1,9 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu/src/app.dart';
+import 'package:nenapu/src/auth/auth_controller.dart';
+import 'package:nenapu/src/favorites/favorites_controller.dart';
 import 'package:nenapu/src/library/timeline_controller.dart';
 import 'package:nenapu/src/router.dart';
 import 'package:nenapu/src/trash/trash.dart';
@@ -304,6 +307,68 @@ void main() {
     expect(await moved!.undo(), isTrue);
     await c.read(timelineControllerProvider.notifier).refresh();
     expect(_timeline(c), ['a0', 'a1', 'a2', 'a3']);
+  });
+
+  testWidgets('all that was loaded: the rest follows', (t) async {
+    final server = _library(450);
+    final c = signedInContainer(server);
+    await t.pumpWidget(
+      UncontrolledProviderScope(container: c, child: const NenapuApp()),
+    );
+    Future<void> wait() async {
+      for (var i = 0; i < 10; i++) {
+        await t.pump(const Duration(milliseconds: 100));
+      }
+    }
+
+    await wait();
+    final loaded = c.read(timelineControllerProvider).requireValue.assets;
+    expect(loaded, hasLength(200));
+    server.hold = (r) => r.url.path.endsWith('/assets/records');
+    await c.read(trashProvider.notifier).move(loaded);
+    await wait();
+    expect(find.text('No photos yet'), findsNothing);
+    server.release();
+    await wait();
+    expect(_shown(t).first, 'a200');
+    expect(find.text('No photos yet'), findsNothing);
+  });
+
+  testWidgets('Undo says nothing to somebody else', (t) async {
+    final server = _library(4);
+    final c = await pumpSignedInApp(t, server);
+    final a1 = c.read(timelineControllerProvider).requireValue.assets[1];
+    final moved = await c.read(trashProvider.notifier).move([a1]);
+    (c.read(authControllerProvider.notifier) as SignedInAuth).switchAccount();
+    await t.pumpAndSettle();
+    expect(await moved!.undo(), isNull);
+    expect(server.trash, hasLength(1));
+  });
+
+  testWidgets('Favorites do not take a deleted photo from an old answer', (
+    t,
+  ) async {
+    final server = _library(4);
+    for (final a in server.assets) {
+      a['favorite'] = true;
+    }
+    final c = await pumpSignedInApp(t, server);
+    final before = await c.read(favoritesControllerProvider.future);
+    final old = [...server.assets];
+    server.hold = (r) => '${r.url}'.contains('favorite');
+    final refreshed = c.read(favoritesControllerProvider.notifier).refresh();
+    await t.pump();
+    await c.read(trashProvider.notifier).move([before[1]]);
+    server.assets
+      ..clear()
+      ..addAll(old);
+    server.release();
+    await refreshed;
+    expect(c.read(favoritesControllerProvider).requireValue.map((a) => a.id), [
+      'a0',
+      'a2',
+      'a3',
+    ]);
   });
 
   group('without a trash', () {

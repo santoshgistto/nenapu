@@ -11,6 +11,7 @@ class TrashSummary {
     required this.total,
     required this.bytes,
     required this.days,
+    required this.until,
   });
 
   final int total;
@@ -20,6 +21,10 @@ class TrashSummary {
 
   /// How long something stays before it is deleted for good.
   final int days;
+
+  /// Names what this counted, so that emptying spares what is deleted
+  /// later.
+  final String until;
 }
 
 /// Part of what is in the trash, last deleted first.
@@ -61,6 +66,7 @@ class TrashRepository {
     total: body['total'] as int,
     bytes: body['bytes'] as int,
     days: body['days'] as int,
+    until: body['until'] as String,
   );
 
   /// Null when the server is too old to have a trash.
@@ -96,13 +102,21 @@ class TrashRepository {
 
   Future<void> restore(List<String> ids) => _post('/restore', {'assets': ids});
 
-  Future<void> delete(List<String> ids) => _post('/delete', {'assets': ids});
+  /// Deletes photos in the trash for good.
+  Future<void> delete(List<String> ids) => _delete({'assets': ids});
 
-  /// Deletes for good for as long as the server allows one request to
-  /// take. Returns whether there is more, and some progress was made.
-  Future<bool> empty() async {
-    final answer = await _post('/delete', {'all': true});
-    return answer['more'] == true && answer['deleted'] != 0;
+  /// Deletes everything that [counted] did for good.
+  Future<void> empty(TrashSummary counted) =>
+      _delete({'all': true, 'until': counted.until});
+
+  /// The server does what it can in a limited time, so that no request
+  /// takes minutes, and says when there is more.
+  Future<void> _delete(Map<String, dynamic> body) async {
+    while (true) {
+      final answer = await _post('/delete', body);
+      if (answer['more'] != true) return;
+      if (answer['deleted'] == 0) throw StateError('Nothing was deleted.');
+    }
   }
 }
 

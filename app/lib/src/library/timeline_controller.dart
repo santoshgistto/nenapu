@@ -141,6 +141,8 @@ class TimelineController extends AsyncNotifier<TimelineState> {
       ),
     );
     _stepBack();
+    // Scrolling asks for more, but there may be nothing left to scroll.
+    if (state.requireValue.assets.length < _perPage ~/ 2) loadMore().ignore();
   }
 
   /// Reads everything loaded so far again, so that nothing the user has

@@ -164,6 +164,33 @@ void main() {
     expect(find.byTooltip('Trash options'), findsNothing);
   });
 
+  testWidgets('emptying spares what is deleted meanwhile', (t) async {
+    final server = _server(3);
+    await _open(t, server);
+    await _tap(t, find.byTooltip('Trash options'));
+    await _tap(t, find.text('Empty trash'));
+    server.trash.insert(0, {
+      ...server.assets.removeAt(0),
+      'trashed_at': _now.add(const Duration(minutes: 1)).toIso8601String(),
+    });
+    await _tap(t, find.widgetWithText(FilledButton, 'Delete forever'));
+    expect(_shown(), ['a0']);
+  });
+
+  testWidgets('deleting many goes on when the server stops for breath', (
+    t,
+  ) async {
+    final server = _server(5)..deletesAtOnce = 2;
+    await _open(t, server);
+    for (final id in ['t0', 't1', 't2', 't3']) {
+      await _tap(t, _tile(id));
+    }
+    await _tap(t, find.byTooltip('Delete forever'));
+    await _tap(t, find.widgetWithText(FilledButton, 'Delete forever'));
+    expect(server.trash.single['id'], 't4');
+    expect(_shown(), ['t4']);
+  });
+
   testWidgets('a failure says so and keeps them', (t) async {
     final server = _server(3)..trashFailsAfter = 0;
     await _open(t, server);
