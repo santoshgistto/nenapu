@@ -10,6 +10,7 @@ import (
 	"nenapu/server/internal/accounts"
 	"nenapu/server/internal/assets"
 	"nenapu/server/internal/embeddings"
+	"nenapu/server/internal/memories"
 	"nenapu/server/internal/people"
 	"nenapu/server/internal/search"
 	"nenapu/server/internal/spaces"
@@ -45,5 +46,6 @@ func Register(app core.App, opts *accounts.Options) {
 	people.Register(app)
 	search.Register(app)
 	trash.Register(app)
+	memories.Register(app)
 	web.Register(app)
 }
