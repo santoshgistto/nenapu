@@ -74,6 +74,35 @@ void main() {
       expect(people.byId('p1')!.assets, ['a2']);
     });
 
+    testWidgets('from the page that shows the faces', (t) async {
+      await open(t, Routes.person('p1'));
+      await tap(t, find.text('Remove wrong photos'));
+      expect(find.textContaining('that is not Amma'), findsOneWidget);
+      final remove = find.byType(FilledButton);
+      expect(t.widget<FilledButton>(remove).onPressed, isNull);
+
+      Finder choice(String id) => find.byKey(ValueKey('choose-$id'));
+      await tap(t, choice('a0'));
+      await tap(t, choice('a1'));
+      await tap(t, choice('a2'));
+      // Not that one after all.
+      await tap(t, choice('a0'));
+      await tap(t, find.text('Remove 2 photos'));
+
+      expect(people.byId('p1')!.assets, ['a0']);
+      expect(tile('a0'), findsOneWidget);
+      expect(tile('a1'), findsNothing);
+      expect(find.text('1 photo'), findsOneWidget);
+    });
+
+    testWidgets('leaving that page changes nothing', (t) async {
+      await open(t, Routes.person('p1'));
+      await tap(t, find.text('Remove wrong photos'));
+      await tap(t, find.byKey(const ValueKey('choose-a0')));
+      await tap(t, find.byType(CloseButton));
+      expect(people.byId('p1')!.assets, hasLength(3));
+    });
+
     testWidgets('come back when it cannot be saved', (t) async {
       people.refuses = true;
       await open(t, Routes.person('p1'));

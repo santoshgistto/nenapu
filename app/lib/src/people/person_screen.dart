@@ -8,11 +8,12 @@ import '../albums/add_to_album.dart';
 import '../auth/auth_controller.dart';
 import '../favorites/favorite_button.dart';
 import '../library/asset.dart';
-import '../library/asset_picture.dart';
 import '../library/asset_tile.dart';
 import '../library/selection.dart';
 import '../library/tile_size.dart';
 import '../router.dart';
+import 'face_chooser.dart';
+import 'face_picture.dart';
 import 'people.dart';
 import 'people_repository.dart';
 import 'person.dart';
@@ -28,11 +29,11 @@ class PersonScreen extends ConsumerStatefulWidget {
   ConsumerState<PersonScreen> createState() => _PersonScreenState();
 }
 
-enum _Action { rename, join, cover, hide }
+enum _Action { rename, join, hide }
 
 class _PersonScreenState extends ConsumerState<PersonScreen> {
   Person? _person;
-  List<Asset>? _assets;
+  PersonPhotos? _photos;
   bool _failed = false;
   final _selection = Selection();
 
@@ -62,17 +63,17 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
       );
       await Future.wait([reading.$1, reading.$2]);
       final person = await reading.$1;
-      final assets = await reading.$2;
+      final photos = await reading.$2;
       if (!mounted) return;
       setState(() {
         _person = person;
-        _assets = assets;
+        _photos = photos;
         _failed = false;
       });
     } on Object catch (error) {
       if (!mounted) return;
       if (error is ClientException && error.statusCode == 404) return _gone();
-      if (_assets != null) {
+      if (_photos != null) {
         showNotice(context, "Couldn't refresh the photos.");
       } else {
         setState(() => _failed = true);
@@ -105,8 +106,6 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
         }
       case _Action.join:
         await _join(person);
-      case _Action.cover:
-        await _changeCover(person);
       case _Action.hide:
         await _change(() => _repo.setHidden(person.id, !person.hidden));
     }
@@ -149,39 +148,48 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     }
   }
 
-  /// Takes them out of the chosen photos, on screen at once.
+  /// Takes them out of the ticked photos.
   Future<void> _notHere() async {
-    final before = _assets ?? const <Asset>[];
-    final wrong = _selection.idsIn(before).toSet();
+    final wrong = _selection.idsIn(_photos?.assets ?? const <Asset>[]).toSet();
     _selection.clear();
-    setState(
-      () => _assets = [
-        for (final asset in before)
-          if (!wrong.contains(asset.id)) asset,
-      ],
-    );
+    await _takeOut(wrong);
+  }
+
+  Future<void> _removeWrong(Person person) async {
+    final photos = _photos;
+    if (photos == null) return;
+    final wrong = await chooseWrong(context, person, photos);
+    if (wrong != null && mounted) await _takeOut(wrong);
+  }
+
+  /// Says that they are not in these photos, on screen at once.
+  Future<void> _takeOut(Set<String> wrong) async {
+    final before = _photos;
+    if (before == null) return;
+    setState(() => _photos = before.without(wrong));
     try {
       await _repo.notIn(widget.personId, [...wrong]);
       ref.read(peopleChangesProvider.notifier).changed();
     } on Object {
       if (!mounted) return;
-      setState(() => _assets = before);
+      setState(() => _photos = before);
       showNotice(context, "Couldn't save that. Try again.");
     }
   }
 
   Future<void> _changeCover(Person person) async {
-    final asset = await Navigator.of(context).push<Asset>(
-      MaterialPageRoute(
-        fullscreenDialog: true,
-        builder: (context) => _CoverPicker(assets: _assets ?? const []),
-      ),
-    );
+    final photos = _photos;
+    if (photos == null) return;
+    final asset = await chooseCover(context, photos);
     if (asset == null) return;
     await _change(() async {
-      final faces = await _repo.faces(asset.id);
-      final theirs = faces.firstWhere((f) => f.personId == person.id);
-      return _repo.setCover(person.id, theirs.id);
+      // An older server does not send the face along.
+      final face =
+          photos.faces[asset.id]?.id ??
+          (await _repo.faces(asset.id))
+              .firstWhere((f) => f.personId == person.id)
+              .id;
+      return _repo.setCover(person.id, face);
     });
   }
 
@@ -197,7 +205,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
 
   Widget _screen(BuildContext context) {
     final person = _person;
-    final assets = _assets;
+    final assets = _photos?.assets;
     final client = ref.watch(nenapuClientProvider);
     final small = ref.watch(smallTilesProvider).value ?? false;
     _selection.keepOnly(assets ?? const []);
@@ -247,11 +255,6 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
                         value: _Action.join,
                         child: Text('Join with…'),
                       ),
-                      if (assets != null)
-                        const PopupMenuItem(
-                          value: _Action.cover,
-                          child: Text('Change cover'),
-                        ),
                       PopupMenuItem(
                         value: _Action.hide,
                         child: Text(person.hidden ? 'Stop hiding' : 'Hide'),
@@ -274,47 +277,96 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
             )
           : assets == null || client == null
           ? const NapiLoading()
-          : GridView.builder(
-              padding: photoPadding(context),
-              gridDelegate: photoGrid(context, small: small),
-              itemCount: assets.length,
-              itemBuilder: (context, index) => AssetTile(
-                asset: assets[index],
-                client: client,
-                source: AssetSource(
-                  name: 'person ${widget.personId}',
-                  assets: assets,
+          : CustomScrollView(
+              slivers: [
+                if (person != null)
+                  SliverToBoxAdapter(
+                    child: _Header(
+                      person: person,
+                      // While photos are ticked, their bar has the actions.
+                      enabled: !_selection.isActive,
+                      onCover: () => _changeCover(person),
+                      onWrong: () => _removeWrong(person),
+                    ),
+                  ),
+                SliverPadding(
+                  padding: photoPadding(context) ?? EdgeInsets.zero,
+                  sliver: SliverGrid.builder(
+                    gridDelegate: photoGrid(context, small: small),
+                    itemCount: assets.length,
+                    itemBuilder: (context, index) => AssetTile(
+                      asset: assets[index],
+                      client: client,
+                      source: AssetSource(
+                        name: 'person ${widget.personId}',
+                        assets: assets,
+                      ),
+                      selection: _selection,
+                    ),
+                  ),
                 ),
-                selection: _selection,
-              ),
+              ],
             ),
     );
   }
 }
 
-/// Lets the user tap the photo whose face stands for the person.
-class _CoverPicker extends ConsumerWidget {
-  const _CoverPicker({required this.assets});
+/// Who it is, and what can be put right.
+class _Header extends StatelessWidget {
+  const _Header({
+    required this.person,
+    required this.enabled,
+    required this.onCover,
+    required this.onWrong,
+  });
 
-  final List<Asset> assets;
+  final Person person;
+  final bool enabled;
+  final VoidCallback onCover;
+  final VoidCallback onWrong;
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
-    final client = ref.watch(nenapuClientProvider);
-    return Scaffold(
-      appBar: AppBar(title: const Text('Choose a cover')),
-      body: client == null
-          ? null
-          : GridView.builder(
-              padding: photoPadding(context),
-              gridDelegate: photoGrid(context, small: false),
-              itemCount: assets.length,
-              itemBuilder: (context, index) => PhotoTile(
-                key: ValueKey('cover-${assets[index].id}'),
-                picture: AssetPicture(client: client, asset: assets[index]),
-                onTap: () => Navigator.of(context).pop(assets[index]),
+  Widget build(BuildContext context) {
+    final theme = Theme.of(context);
+    return Padding(
+      padding: const EdgeInsets.fromLTRB(16, 4, 16, 16),
+      child: Row(
+        children: [
+          ClipOval(
+            child: SizedBox.square(
+              dimension: 96,
+              child: FacePicture(
+                asset: person.cover?.asset,
+                box: person.cover?.box,
               ),
             ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(person.detail, style: theme.textTheme.bodyLarge),
+                const SizedBox(height: 4),
+                Wrap(
+                  spacing: 8,
+                  runSpacing: 8,
+                  children: [
+                    OutlinedButton(
+                      onPressed: enabled ? onCover : null,
+                      child: const Text('Change cover'),
+                    ),
+                    OutlinedButton(
+                      onPressed: enabled ? onWrong : null,
+                      child: const Text('Remove wrong photos'),
+                    ),
+                  ],
+                ),
+              ],
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
