@@ -133,4 +133,4 @@ Every change: GitHub issue, then a branch, then a pull request that closes the i
 
 ## Next
 
-Santosh completes his backup on the phone. Then a whole check of memories on his photos ([plan](plans/2026-12-25-nenapu-memories.md)). Trips and the Highlights page wait for about 200 photos with a place; there are 39. Candidates without a plan: a search score cut-off set from real scores; near-duplicate cleanup; background indexing; offline timeline and albums (issue #54).
+The first beta, [planned](plans/2026-12-26-nenapu-beta.md) in issue #266 and waiting for Santosh's approval. Its issues are in the milestone **Beta 1**; everything else that is wanted, the known gaps above included, is in **After the beta**. Trips and the Highlights page wait for about 200 photos with a place; there are 39.
