@@ -101,7 +101,7 @@ func run(photos [][]Face, join float32) Level {
 		place[p] = i
 		l.People = append(l.People, faces[p])
 	}
-	for _, q := range g.Questions(nil, nil, 60) {
+	for _, q := range g.Questions(nil, nil, nil, 60) {
 		l.Questions = append(l.Questions, Question{place[q.Person], place[q.Other], q.Likeness})
 	}
 	return l

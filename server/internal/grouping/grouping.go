@@ -384,8 +384,9 @@ func (g *Groups) place(f *Face) []*Face {
 
 // Questions lists what is worth asking, most alike first: whether a
 // waiting face is somebody named, and whether two people are the same.
-// Hidden people are left out.
-func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question {
+// Hidden people are left out, and so are waiting faces in the assets to
+// skip.
+func (g *Groups) Questions(named, hidden, skip map[string]bool, limit int) []Question {
 	type sampled struct {
 		id     string
 		size   int
@@ -451,7 +452,7 @@ func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question 
 
 	var waiting []*Face
 	for _, f := range g.list {
-		if f.Person == "" && f.Usable {
+		if f.Person == "" && f.Usable && !skip[f.Asset] {
 			waiting = append(waiting, f)
 		}
 	}
@@ -480,6 +481,9 @@ func (g *Groups) Questions(named, hidden map[string]bool, limit int) []Question 
 	return questions[:min(len(questions), limit)]
 }
 
+// People returns everybody's id, in no order.
+func (g *Groups) People() []string { return slices.Collect(maps.Keys(g.people)) }
+
 func meet(a, b map[string]bool) bool {
 	if len(a) > len(b) {
 		a, b = b, a
@@ -492,13 +496,14 @@ func meet(a, b map[string]bool) bool {
 	return false
 }
 
-// Cover returns the face that shows a person best, empty for nobody.
+// Cover returns the face that shows a person best, among those that are
+// not in the assets to skip. Empty when there is none.
 //
 // The largest face is often blurred or seen from the side. Such a face is
 // found with a lower score, and is less like the person's other faces, so
 // both count. The weights were compared on 60 people from Santosh's
 // photos: the score alone took a side view, the likeness alone dark faces.
-func (g *Groups) Cover(person string) string {
+func (g *Groups) Cover(person string, skip map[string]bool) string {
 	faces := g.people[person]
 	var sum [Dim]float32
 	for _, f := range faces {
@@ -509,6 +514,9 @@ func (g *Groups) Cover(person string) string {
 	var best *Face
 	var top float64
 	for _, f := range faces {
+		if skip[f.Asset] {
+			continue
+		}
 		value := 4 * f.Score
 		if len(faces) > 1 {
 			// The average likeness to the others.

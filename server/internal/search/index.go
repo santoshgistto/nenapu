@@ -4,6 +4,8 @@
 package search
 
 import (
+	"database/sql"
+	"errors"
 	"sync"
 
 	"ganigeorgiev.com/pocketbase/dbx"
@@ -54,7 +56,7 @@ func (ix *index) loaded(app core.App, owner string) (*library, error) {
 	err := app.DB().
 		NewQuery(`SELECT e.asset AS asset, e.vector AS vector
 			FROM embeddings e INNER JOIN assets a ON a.id = e.asset
-			WHERE a.owner = {:owner} AND e.model_id = {:model}`).
+			WHERE a.owner = {:owner} AND a.trashed_at = '' AND e.model_id = {:model}`).
 		Bind(dbx.Params{"owner": owner, "model": embeddings.CurrentModel}).
 		All(&rows)
 	if err != nil {
@@ -95,4 +97,29 @@ func (ix *index) deleted(asset string) {
 		ix.owners[owner].remove(asset)
 		delete(ix.ownerOf, asset)
 	}
+}
+
+// lacks tells whether owner's library is in memory without asset.
+func (ix *index) lacks(owner, asset string) bool {
+	ix.mu.Lock()
+	defer ix.mu.Unlock()
+	_, loaded := ix.owners[owner]
+	_, there := ix.ownerOf[asset]
+	return loaded && !there
+}
+
+// restore adds asset's stored vector again, if it has one.
+func (ix *index) restore(app core.App, owner, asset string) error {
+	record, err := app.FindFirstRecordByFilter("embeddings", "asset = {:asset} && model_id = {:model}",
+		dbx.Params{"asset": asset, "model": embeddings.CurrentModel})
+	if errors.Is(err, sql.ErrNoRows) {
+		return nil
+	}
+	if err != nil {
+		return err
+	}
+	if v, err := vectors.Decode(record.GetString("vector")); err == nil {
+		ix.stored(owner, asset, v)
+	}
+	return nil
 }
