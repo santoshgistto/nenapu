@@ -299,6 +299,55 @@ void main() {
       expect(uploader.uploaded, ['a']);
     });
 
+    group('places', () {
+      final hidden = find.text('Locations are not backed up');
+
+      testWidgets('nothing is said when they are allowed or unknown', (
+        t,
+      ) async {
+        for (final location in [true, null]) {
+          library.location = location;
+          await open(t, settings: on);
+          expect(hidden, findsNothing);
+        }
+        expect(library.locationRequests, 0);
+      });
+
+      testWidgets('kept back: says so, and asks on request', (t) async {
+        library
+          ..location = false
+          ..thinksFor = const Duration(seconds: 2);
+        await open(t, settings: on);
+        expect(hidden, findsOneWidget);
+        expect(library.locationRequests, 0);
+
+        final allow = find.widgetWithText(OutlinedButton, 'Allow');
+        await t.ensureVisible(allow);
+        await t.tap(allow);
+        await t.pump(library.thinksFor);
+        await settle(t);
+        expect(library.locationRequests, 1);
+        expect(library.settingsOpened, 0);
+        expect(hidden, findsNothing);
+      });
+
+      testWidgets('when Android does not ask any more, opens Settings', (
+        t,
+      ) async {
+        library
+          ..location = false
+          ..allowsLocation = false;
+        await open(t, settings: on);
+        final allow = find.widgetWithText(OutlinedButton, 'Allow');
+        await t.ensureVisible(allow);
+        await t.tap(allow);
+        await t.pump(library.thinksFor);
+        await settle(t);
+        expect(library.settingsOpened, 1);
+        expect(hidden, findsOneWidget);
+      });
+    });
+
     testWidgets('progress uses thousands separators', (t) async {
       await store.addPending([for (var i = 0; i < 5310; i++) 'old$i']);
       for (var i = 0; i < 1204; i++) {

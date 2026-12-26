@@ -39,7 +39,7 @@
 - `GET exists` also finds a photo by `earlier_sha256`; an upload with one is refused as a duplicate.
 - `exists` answers `"preview": bool`; `PATCH` of an asset may set `preview` only while it has none.
 
-- [ ] Tests: a JPEG and an MP4 with blanked places are replaced, the file on disk is the new one, the old one is gone, `bytes`, albums, faces, vectors and favorite unchanged; one other byte differs, a different length, and an original that is *less* complete are refused with the stored file untouched; a request cut off; sending it twice; a trashed photo; both fingerprints are found afterwards; clients cannot set `earlier_sha256`; memories leave out `file` and `added`.
+- [x] Tests: a JPEG and an MP4 with blanked places are replaced, the file on disk is the new one, the old one is gone, `bytes`, albums, faces, vectors and favorite unchanged; one other byte differs, a different length, and an original that is *less* complete are refused with the stored file untouched; a request cut off; sending it twice; a trashed photo; both fingerprints are found afterwards; clients cannot set `earlier_sha256`; memories leave out `file` and `added`.
 
 ### Task 2: App: whole files and right dates for new photos
 **Files:** create `app/packages/nenapu_media/lib/src/gallery/taken.dart`; modify `photo_manager_library.dart`, `local_library.dart`, `backup_engine.dart`, `http_uploader.dart`, the viewer's details.
@@ -48,7 +48,7 @@
 
 Which photos have no date of their own is asked of Android's index in one query (`datetaken` empty), through the plugin's own filter.
 
-- [ ] Tests: names of the Pixel, Samsung, WhatsApp, Signal, screenshots and videos, and names that only look like a date; the order of section 3; refusing the location does not count as refusing photos; the background task never asks; details show where a date is from.
+- [x] Tests: names of the Pixel, Samsung, WhatsApp, Signal, screenshots and videos, and names that only look like a date; the order of section 3; refusing the location does not count as refusing photos; the background task never asks; details show where a date is from.
 
 ### Task 3: App: the repair
 **Files:** create `app/lib/src/backup/{repair,repair_card}.dart`; modify `backup_store.dart`, `sqlite_backup_store.dart` (a column for what has been looked at), `backup_controller.dart`, `background_backup.dart`, `backup_screen.dart`.

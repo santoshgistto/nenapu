@@ -1,4 +1,4 @@
-import 'package:nenapu_media/nenapu_media.dart' show AssetKind;
+import 'package:nenapu_media/nenapu_media.dart' show AssetKind, TakenFrom;
 import 'package:pocketbase/pocketbase.dart';
 
 export 'package:nenapu_media/nenapu_media.dart' show AssetKind;
@@ -20,6 +20,7 @@ class Asset {
     this.sha256 = '',
     this.favorite,
     this.trashedAt,
+    this.takenFrom,
     DateTime? updated,
   }) : updated = updated ?? created;
 
@@ -46,6 +47,8 @@ class Asset {
       favorite: record.data.containsKey('favorite')
           ? record.getBoolValue('favorite')
           : null,
+      takenFrom: TakenFrom.values
+          .asNameMap()[record.getStringValue('taken_from')],
       trashedAt: _date(record.getStringValue('trashed_at')),
       updated: _date(record.getStringValue('updated')),
     );
@@ -56,6 +59,10 @@ class Asset {
 
   /// When the photo was taken, if the uploader knew.
   final DateTime? takenAt;
+
+  /// Where [takenAt] comes from; null when nobody has looked, or on an
+  /// older server.
+  final TakenFrom? takenFrom;
 
   /// When it reached the server.
   final DateTime created;

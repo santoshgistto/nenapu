@@ -116,6 +116,7 @@ class EditSaver {
           kind: AssetKind.photo,
           // Keeps the copy beside its original in the timeline.
           takenAt: asset.sortDate,
+          takenFrom: asset.takenFrom,
           width: preview.width,
           height: preview.height,
           duration: Duration.zero,

@@ -1,5 +1,6 @@
 import 'package:flutter_test/flutter_test.dart';
 import 'package:nenapu/src/library/asset.dart';
+import 'package:nenapu_media/nenapu_media.dart' show TakenFrom;
 import 'package:pocketbase/pocketbase.dart';
 
 import '../fake_server.dart';
@@ -16,6 +17,7 @@ void main() {
           duration: 12.5,
           lat: 12.97,
           lon: 77.59,
+          takenFrom: 'name',
         ),
       ),
     );
@@ -23,6 +25,7 @@ void main() {
     expect(asset.id, 'a1');
     expect(asset.kind, AssetKind.video);
     expect(asset.takenAt, DateTime.utc(2026, 12, 20, 10, 30));
+    expect(asset.takenFrom, TakenFrom.name);
     expect(asset.created, DateTime.utc(2026, 12, 21, 8));
     expect(asset.width, 1920);
     expect(asset.height, 1080);
@@ -32,6 +35,15 @@ void main() {
     expect(asset.hasLocation, isTrue);
     expect(asset.originalFile, 'original_a1.jpg');
     expect(asset.previewFile, 'preview_abc.jpg');
+  });
+
+  test('where the date comes from is null when the server does not say', () {
+    for (final from in ['', 'moon']) {
+      final record = RecordModel.fromJson(
+        FakeServer.assetJson('a1', takenFrom: from),
+      );
+      expect(Asset.fromRecord(record).takenFrom, isNull);
+    }
   });
 
   test('an empty taken_at becomes null and sortDate falls back to created', () {

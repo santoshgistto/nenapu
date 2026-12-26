@@ -1,11 +1,13 @@
 import 'dart:io';
-import 'dart:typed_data';
 
+import 'package:flutter/foundation.dart';
+import 'package:flutter/services.dart';
 import 'package:photo_manager/photo_manager.dart';
 
 import '../asset_kind.dart';
 import '../preview_size.dart';
 import 'local_library.dart';
+import 'taken.dart';
 
 /// What the app may see, from the gallery plugin's answer.
 LocalPermission permissionFromState(PermissionState state) => switch (state) {
@@ -15,14 +17,32 @@ LocalPermission permissionFromState(PermissionState state) => switch (state) {
 };
 
 /// A gallery entity as the backup sees it. [location] replaces the
-/// entity's own, for when it had to be fetched separately.
-LocalItem localItemFromEntity(AssetEntity entity, {LatLng? location}) {
+/// entity's own, for when it had to be fetched separately. [undated] says
+/// that the file has no date of its own; then the entity's is when it
+/// reached the phone. Null when that is not known.
+LocalItem localItemFromEntity(
+  AssetEntity entity, {
+  LatLng? location,
+  bool? undated,
+  String? name,
+}) {
+  final date = entity.createDateSecond == null ? null : entity.createDateTime;
+  final taken = date == null || undated == null
+      ? null
+      : takenOf(
+          camera: undated ? null : date,
+          name: name ?? entity.title ?? '',
+          modified: entity.modifiedDateTime,
+          added: date,
+          now: DateTime.now(),
+        );
   final lat = location?.latitude ?? entity.latitude ?? 0;
   final lon = location?.longitude ?? entity.longitude ?? 0;
   return LocalItem(
     localId: entity.id,
     kind: entity.type == AssetType.video ? AssetKind.video : AssetKind.photo,
-    takenAt: entity.createDateSecond == null ? null : entity.createDateTime,
+    takenAt: taken?.at ?? date,
+    takenFrom: taken?.from,
     width: entity.width,
     height: entity.height,
     duration: entity.type == AssetType.video
@@ -40,9 +60,95 @@ class PhotoManagerLibrary implements LocalLibrary {
 
   static const _pageSize = 200;
 
+  static bool get _android => defaultTargetPlatform == TargetPlatform.android;
+
+  /// The app's own code on Android; not there in background work.
+  static const _phone = MethodChannel('nenapu/phone');
+
+  /// The gallery plugin's names for its copies: `pm_ID_NAME`, or
+  /// `pm_ID_o_NAME` when Android gave it the file with nothing blanked.
+  static final _copy = RegExp(r'^pm_\d+_');
+  static final _wholeCopy = RegExp(r'^pm_\d+_o_');
+
+  static const _withLocation = PermissionRequestOption(
+    androidPermission: AndroidPermission(
+      type: RequestType.common,
+      mediaLocation: true,
+    ),
+  );
+
   @override
-  Future<LocalPermission> permission() async =>
-      permissionFromState(await PhotoManager.requestPermissionExtend());
+  Future<LocalPermission> permission() async {
+    if (!_android) {
+      return permissionFromState(await PhotoManager.requestPermissionExtend());
+    }
+    // Asked for together the first time. Afterwards the place has a
+    // question of its own, so that nobody is asked for it unprepared.
+    if (await currentPermission() == LocalPermission.denied) {
+      await PhotoManager.requestPermissionExtend(requestOption: _withLocation);
+    }
+    // Refusing only the place must not count as refusing the photos.
+    return currentPermission();
+  }
+
+  @override
+  Future<bool?> locationAllowed() async {
+    if (!_android) return true;
+    try {
+      return await _phone.invokeMethod<bool>('locationAllowed');
+    } on MissingPluginException {
+      return null;
+    }
+  }
+
+  @override
+  Future<bool?> askForLocation() async {
+    if (_android) {
+      await PhotoManager.requestPermissionExtend(requestOption: _withLocation);
+    }
+    return locationAllowed();
+  }
+
+  @override
+  bool isWhole(File original) =>
+      !_android ||
+      _wholeCopy.hasMatch(_nameOf(original)) ||
+      // Before Android 10 it is the photo itself, and nothing is blanked.
+      !_copy.hasMatch(_nameOf(original));
+
+  @override
+  Future<void> release(File original) async {
+    if (!_android || !_copy.hasMatch(_nameOf(original))) return;
+    try {
+      await original.delete();
+    } on FileSystemException {
+      // Android clears the folder itself when it needs the room.
+    }
+  }
+
+  @override
+  Future<void> releaseAll() async {
+    if (_android) await PhotoManager.clearFileCache();
+  }
+
+  static String _nameOf(File file) => file.uri.pathSegments.last;
+
+  /// Whether Android found no date in the file. The plugin does not say,
+  /// but passes a question on to Android's index.
+  static Future<bool?> _undated(String localId) async {
+    if (!_android) return false;
+    if (int.tryParse(localId) == null) return null;
+    try {
+      final found = await PhotoManager.getAssetCount(
+        filterOption: CustomFilter.sql(
+          where: '_id = $localId AND (datetaken IS NULL OR datetaken <= 0)',
+        ),
+      );
+      return found > 0;
+    } on Object {
+      return null;
+    }
+  }
 
   @override
   Future<LocalPermission> currentPermission() async => permissionFromState(
@@ -101,7 +207,13 @@ class PhotoManagerLibrary implements LocalLibrary {
     } on Object {
       location = null;
     }
-    return localItemFromEntity(entity, location: location);
+    final undated = await _undated(localId);
+    return localItemFromEntity(
+      entity,
+      location: location,
+      undated: undated,
+      name: undated ?? false ? await entity.titleAsync : null,
+    );
   }
 
   @override

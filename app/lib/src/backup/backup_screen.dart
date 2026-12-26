@@ -92,6 +92,8 @@ class BackupScreen extends ConsumerWidget {
                     child: Napi(NapiPose.saved),
                   ),
                 _Progress(status: status),
+                if (status.locationAllowed == false)
+                  _LocationHidden(onAllow: controller.allowLocation),
               ],
             ),
           },
@@ -188,6 +190,33 @@ class _Progress extends StatelessWidget {
       ],
     );
   }
+}
+
+/// The phone keeps back where photos were taken.
+class _LocationHidden extends StatelessWidget {
+  const _LocationHidden({required this.onAllow});
+
+  final VoidCallback onAllow;
+
+  @override
+  Widget build(BuildContext context) => StatusCard(
+    children: [
+      Text(
+        'Locations are not backed up',
+        style: Theme.of(context).textTheme.titleMedium,
+      ),
+      const SizedBox(height: 8),
+      const Text(
+        'Android removes the place from each photo it gives to Nenapu. '
+        'Allow access to keep your photos as the camera made them.',
+      ),
+      const SizedBox(height: 12),
+      Align(
+        alignment: AlignmentDirectional.centerStart,
+        child: OutlinedButton(onPressed: onAllow, child: const Text('Allow')),
+      ),
+    ],
+  );
 }
 
 class _Failed extends StatelessWidget {

@@ -2,6 +2,7 @@ import 'dart:io';
 import 'dart:typed_data';
 
 import '../asset_kind.dart';
+import 'taken.dart';
 
 /// What the phone lets the app see of its photo gallery.
 enum LocalPermission {
@@ -27,11 +28,16 @@ class LocalItem {
     required this.lat,
     required this.lon,
     required this.modifiedAt,
+    this.takenFrom,
   });
 
   final String localId;
   final AssetKind kind;
   final DateTime? takenAt;
+
+  /// Where [takenAt] comes from. Only [LocalLibrary.item] finds out; null
+  /// when that is not known.
+  final TakenFrom? takenFrom;
   final int width;
   final int height;
 
@@ -75,6 +81,14 @@ abstract class LocalLibrary {
   /// work, which must not put a prompt on the screen.
   Future<LocalPermission> currentPermission();
 
+  /// Whether the phone lets the app see where photos were taken. While it
+  /// does not, it blanks the place in every file it hands out. Null when
+  /// that cannot be found out, as in background work.
+  Future<bool?> locationAllowed();
+
+  /// Asks for it, and reports the same.
+  Future<bool?> askForLocation();
+
   /// Opens the phone's settings page for this app, where photo access
   /// can be changed.
   Future<void> openSettings();
@@ -90,10 +104,21 @@ abstract class LocalLibrary {
   /// deleted, access withdrawn, or kept only in iCloud while offline.
   Future<Uint8List?> rendition(String localId, {int longEdge = 448});
 
-  /// The file exactly as the camera wrote it.
+  /// The file exactly as the camera wrote it, or with the place blanked:
+  /// see [isWhole]. Hand it to [release] when done with it.
   ///
   /// Throws [OriginalUnavailable] if it cannot be read.
   Future<File> original(String localId);
+
+  /// Whether a file from [original] has everything in it.
+  bool isWhole(File original);
+
+  /// Deletes a file from [original] when it is only a copy made for the
+  /// app. The photo itself is never touched.
+  Future<void> release(File original);
+
+  /// Deletes all such copies that were left behind.
+  Future<void> releaseAll();
 
   /// A JPEG preview of the item.
   Future<List<int>> preview(

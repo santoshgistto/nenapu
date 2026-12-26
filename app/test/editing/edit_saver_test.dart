@@ -10,6 +10,7 @@ import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/backup/uploader.dart';
 import 'package:nenapu/src/editing/edit_saver.dart';
 import 'package:nenapu/src/library/asset.dart';
+import 'package:nenapu_media/nenapu_media.dart' show TakenFrom;
 import 'package:pocketbase/pocketbase.dart';
 
 import '../backup/backup_fakes.dart';
@@ -32,6 +33,7 @@ void main() {
           FakeServer.assetJson(
             'a1',
             takenAt: takenAt,
+            takenFrom: 'name',
             created: '2024-05-05 09:00:00.000Z',
             lat: 12.9716,
             lon: 77.5946,
@@ -77,6 +79,7 @@ void main() {
     expect(job.ownerId, 'user1');
     expect(job.kind, AssetKind.photo);
     expect(job.takenAt, DateTime.utc(2024, 3, 3, 10));
+    expect(job.takenFrom, TakenFrom.name);
     expect((job.lat, job.lon), (12.9716, 77.5946));
     expect((job.width, job.height), (300, 200));
     expect(job.sha256, sha256.convert(file).toString());

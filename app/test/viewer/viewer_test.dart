@@ -138,6 +138,32 @@ void main() {
     expect(find.text('12.97160, 77.59460'), findsOneWidget);
   });
 
+  testWidgets('details say when the date is not the camera\'s', (t) async {
+    for (final (from, note) in [
+      ('', null),
+      ('camera', null),
+      ('name', 'Date from the file name'),
+      ('file', 'Date not certain'),
+      ('added', 'Date not certain'),
+    ]) {
+      final server = _library();
+      for (final asset in server.assets) {
+        asset['taken_from'] = from;
+      }
+      await _open(t, server, 'a1');
+      await t.tap(find.byTooltip('Details'));
+      await t.pumpAndSettle();
+      for (final text in ['Date from the file name', 'Date not certain']) {
+        expect(
+          find.textContaining(text),
+          text == note ? findsOneWidget : findsNothing,
+          reason: from,
+        );
+      }
+      await t.pumpWidget(const SizedBox());
+    }
+  });
+
   testWidgets('details leave out coordinates and length when there are none', (
     t,
   ) async {

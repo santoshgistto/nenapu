@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:flutter/widgets.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -103,6 +104,7 @@ class BackupStatus {
   const BackupStatus({
     required this.phase,
     this.permission,
+    this.locationAllowed,
     this.total = 0,
     this.done = 0,
     this.failed = const [],
@@ -112,6 +114,10 @@ class BackupStatus {
 
   /// What the phone lets the app see, once it has been asked.
   final LocalPermission? permission;
+
+  /// Whether it lets the app see where photos were taken; null until that
+  /// is known.
+  final bool? locationAllowed;
 
   final int total;
   final int done;
@@ -131,6 +137,7 @@ class BackupStatus {
   BackupStatus copyWith({
     BackupPhase? phase,
     LocalPermission? permission,
+    bool? locationAllowed,
     int? total,
     int? done,
     List<BackupItem>? failed,
@@ -138,6 +145,7 @@ class BackupStatus {
     return BackupStatus(
       phase: phase ?? this.phase,
       permission: permission ?? this.permission,
+      locationAllowed: locationAllowed ?? this.locationAllowed,
       total: total ?? this.total,
       done: done ?? this.done,
       failed: failed ?? this.failed,
@@ -207,6 +215,19 @@ class BackupController extends Notifier<BackupStatus> {
     await evaluate();
   }
 
+  /// Asks to see where photos were taken. Android stops asking after two
+  /// refusals; then only its settings help.
+  Future<void> allowLocation() async {
+    final library = ref.read(localLibraryProvider);
+    final asked = clock.stopwatch()..start();
+    final allowed = await library.askForLocation();
+    // Nobody answers this fast: Android did not ask.
+    if (allowed == false && asked.elapsedMilliseconds < 400) {
+      await library.openSettings();
+    }
+    await evaluate();
+  }
+
   /// Opens the phone's settings so photo access can be granted.
   Future<void> openSettings() => ref.read(localLibraryProvider).openSettings();
 
@@ -246,6 +267,10 @@ class BackupController extends Notifier<BackupStatus> {
       );
       return;
     }
+
+    final location = await ref.read(localLibraryProvider).locationAllowed();
+    if (!ref.mounted) return;
+    state = state.copyWith(locationAllowed: location);
 
     // Looking at the gallery needs no network, so it happens first:
     // new photos are counted as waiting even when they cannot be sent.
