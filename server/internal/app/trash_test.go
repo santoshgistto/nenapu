@@ -118,6 +118,8 @@ func (l *library) everywhere(amma string) map[string]string {
 		"search":           get2(l, "POST", "nenapu/search", map[string]any{"model_id": embeddings.CurrentModel, "vector": vectors.Encode(axis(vectors.Dim, 1))}),
 		"people":           get("nenapu/people"),
 		"photos of Amma":   get("nenapu/people/" + amma + "/assets"),
+		"spaces":           get("collections/spaces/records?expand=space_assets_via_space.asset"),
+		"placed":           get("collections/space_assets/records?perPage=200&expand=asset"),
 		"questions":        get("nenapu/people/questions"),
 		"waiting to index": ids(l.Must(l.owner, "GET", filter(`index_state != "done"`), nil)),
 		"waiting for faces": ids(l.Must(l.owner, "GET",
@@ -166,7 +168,7 @@ func TestAMarkedPhotoIsNowhere(t *testing.T) {
 			}
 		}
 		t.Logf("%s is in %d places", x.Id, seen)
-		if x == p && seen != 9 || x == unsure && seen != 4 || x == waiting && seen != 4 {
+		if x == p && seen != 11 || x == unsure && seen != 6 || x == waiting && seen != 6 {
 			t.Errorf("%s is in %d places before", x.Id, seen)
 		}
 		l.mark(x, true)
@@ -329,5 +331,30 @@ func TestALateSaveKeepsTheMark(t *testing.T) {
 	}
 	if reload(t, l.app, p).GetDateTime("trashed_at").IsZero() {
 		t.Fatal("the mark is gone")
+	}
+}
+
+// Search follows what is stored, not what a late save remembers.
+func TestSearchAfterALateSave(t *testing.T) {
+	l := newLibrary(t)
+	p := l.photo("2024-01-01 10:00:00.000Z")
+	l.vector(p, 1)
+	found := func() float64 {
+		return l.Must(l.owner, "POST", "nenapu/search", map[string]any{
+			"model_id": embeddings.CurrentModel, "vector": vectors.Encode(axis(vectors.Dim, 1))})["indexed"].(float64)
+	}
+	if found() != 1 {
+		t.Fatal("not indexed")
+	}
+	for _, trashed := range []bool{true, false} {
+		stale := reload(t, l.app, p)
+		l.mark(p, trashed)
+		stale.Set("favorite", trashed)
+		if err := l.app.Save(stale); err != nil {
+			t.Fatal(err)
+		}
+		if got := found(); (got == 0) != trashed {
+			t.Fatalf("in the trash: %v, but %v found", trashed, got)
+		}
 	}
 }

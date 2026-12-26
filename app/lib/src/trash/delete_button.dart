@@ -25,7 +25,7 @@ Future<bool> moveToTrash(
 
   Future<void> undo() async {
     final done = await moved.undo();
-    if (!screen.mounted) return;
+    if (!screen.mounted || done == null) return;
     if (done) {
       showNotice(screen, 'Restored');
     } else {

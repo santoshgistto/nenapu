@@ -245,12 +245,20 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     }
     final Uint8List ready = photo;
 
+    final assets = ref.read(assetRepositoryProvider);
+    final trash = ref.read(trashProvider.notifier);
     final saver = EditSaver(
       uploader: ref.read(editUploaderFactoryProvider)(client),
       ownerId: auth.userId,
       library: library,
       store: store,
       exists: client.exists,
+      restore: (id) async {
+        final photo = await assets.get(id);
+        if (await trash.restore([photo]) == 0) {
+          throw StateError('Not restored.');
+        }
+      },
       workDir: Directory.systemTemp,
     );
     EditSaved? saved;

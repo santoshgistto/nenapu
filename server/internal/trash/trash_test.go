@@ -75,6 +75,12 @@ func (s *server) since(id string, days float64) {
 
 func assets(ids ...string) map[string]any { return map[string]any{"assets": ids} }
 
+// everything asks to empty the trash as it is now.
+func (s *server) everything(as *core.Record) map[string]any {
+	s.t.Helper()
+	return map[string]any{"all": true, "until": s.Must(as, "GET", "nenapu/trash?summary=1", nil)["until"]}
+}
+
 func list(answer map[string]any) []string {
 	ids := []string{}
 	for _, item := range answer["items"].([]any) {
@@ -188,7 +194,7 @@ func TestDeletingForGood(t *testing.T) {
 		time.Sleep(20 * time.Millisecond)
 	}
 
-	for _, body := range []map[string]any{{}, {"assets": []string{stays}, "all": true}} {
+	for _, body := range []map[string]any{{}, {"all": true}, {"assets": []string{stays}, "all": true, "until": "2099-01-01 00:00:00.000Z"}} {
 		if code, _ := s.Call(a, "POST", "nenapu/trash/delete", body); code != 400 {
 			t.Errorf("%v: %d", body, code)
 		}
@@ -212,7 +218,7 @@ func TestEmptyingAFullTrash(t *testing.T) {
 	if len(list(one)) != 200 || one["more"] != true || len(list(two)) != 50 || two["more"] != false || one["total"] != 250.0 {
 		t.Fatal(len(list(one)), len(list(two)))
 	}
-	if got := s.Must(a, "POST", "nenapu/trash/delete", map[string]any{"all": true}); got["deleted"] != 250.0 {
+	if got := s.Must(a, "POST", "nenapu/trash/delete", s.everything(a)); got["deleted"] != 250.0 {
 		t.Fatal(got)
 	}
 	if s.trashedAt(kept) != "" || s.trashedAt(theirs) == "gone" {
@@ -226,12 +232,12 @@ func TestEmptyingInParts(t *testing.T) {
 	a := testutil.CreateUser(t, s.app, "a@example.com")
 	s.Must(a, "POST", "nenapu/trash", assets(s.photo(a), s.photo(a)))
 	restore := trash.SetMaxDeleting(-time.Second)
-	got := s.Must(a, "POST", "nenapu/trash/delete", map[string]any{"all": true})
+	got := s.Must(a, "POST", "nenapu/trash/delete", s.everything(a))
 	restore()
 	if got["deleted"] != 0.0 || got["more"] != true {
 		t.Fatal(got)
 	}
-	got = s.Must(a, "POST", "nenapu/trash/delete", map[string]any{"all": true})
+	got = s.Must(a, "POST", "nenapu/trash/delete", s.everything(a))
 	if got["deleted"] != 2.0 || got["more"] != false {
 		t.Fatal(got)
 	}
@@ -292,5 +298,52 @@ func TestRestoringDuringTheCleanup(t *testing.T) {
 		if at := s.trashedAt(id); said && (at != "" || links != 1) || !said && at != "gone" {
 			t.Errorf("said %v, is %q with %d links", said, at, links)
 		}
+	}
+}
+
+// What is deleted while somebody is asked whether to empty the trash was
+// not part of the question.
+func TestEmptyingSparesWhatCameLater(t *testing.T) {
+	s := start(t)
+	a := testutil.CreateUser(t, s.app, "a@example.com")
+	one, later := s.photo(a), s.photo(a)
+	s.Must(a, "POST", "nenapu/trash", assets(one))
+	asked := s.everything(a)
+	time.Sleep(5 * time.Millisecond)
+	s.Must(a, "POST", "nenapu/trash", assets(later))
+	if got := s.Must(a, "POST", "nenapu/trash/delete", asked); got["deleted"] != 1.0 || got["more"] != false {
+		t.Fatal(got)
+	}
+	if s.trashedAt(one) != "gone" || s.trashedAt(later) == "gone" {
+		t.Fatal("the wrong one")
+	}
+}
+
+// A machine without a clock of its own started 40 days in the past.
+func TestAClockThatIsPutRight(t *testing.T) {
+	s := start(t)
+	a := testutil.CreateUser(t, s.app, "a@example.com")
+	old, fresh, before := s.photo(a), s.photo(a), s.photo(a)
+	s.Must(a, "POST", "nenapu/trash", assets(old, fresh, before))
+	s.since(old, 45)
+	s.since(fresh, 40)
+	s.since(before, 3)
+	kept := s.trashedAt(before)
+
+	now := time.Now()
+	started := now.Add(-40*24*time.Hour - 10*time.Minute)
+	if err := trash.SetRight(s.app, started, 20*time.Minute, now); err != nil {
+		t.Fatal(err)
+	}
+	if n, err := trash.Cleanup(s.app, now); n != 1 || err != nil {
+		t.Fatal(n, err)
+	}
+	if s.trashedAt(old) != "gone" || s.trashedAt(fresh) == "gone" || s.trashedAt(before) != kept {
+		t.Fatal(s.trashedAt(old), s.trashedAt(fresh), s.trashedAt(before))
+	}
+	// Without a jump nothing moves.
+	at := s.trashedAt(fresh)
+	if err := trash.SetRight(s.app, now.Add(-time.Hour), time.Hour, now); err != nil || s.trashedAt(fresh) != at {
+		t.Fatal(err)
 	}
 }

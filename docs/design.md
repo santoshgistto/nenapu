@@ -94,6 +94,8 @@ Santosh is the first user. It is built as a general product from day one, so it 
 
 **Dedup.** The client asks `GET /api/nenapu/assets/exists?sha256=…` before uploading; if the same account already has the file, the upload is skipped. A unique index on (owner, sha256) rejects any duplicate that slips past the check.
 
+**Trash.** Deleting a photo, from any client, sets `trashed_at` and nothing else. Rules on the collections and Nenapu's own queries leave such photos out everywhere but in the trash. After 30 days the server deletes them for good; it looks when it starts and every six hours. A photo in the trash counts as already backed up. Whatever reads photos in future has to leave these out too; `server/internal/app/trash_test.go` is where to add it. See [the trash design](plans/2026-12-25-nenapu-trash-design.md).
+
 **Accounts.** Public sign-up is closed. The first account is made with a setup code from the server's terminal and is an admin. Admins add, turn off and remove accounts in Settings. PocketBase's dashboard is closed unless the server is started with `--dashboard`. See [the first-run design](plans/2026-12-24-nenapu-first-run-design.md).
 
 **App code.** Three parts of the app are Flutter packages of their own, in `app/packages/`: `nenapu_ai` (on-device AI, section 6), `nenapu_media` (the phone's gallery, previews, video playback and the photo editor) and `nenapu_ui` (colours, font, themes and shared widgets). None of them knows anything about the server, accounts or backup.
@@ -104,7 +106,7 @@ Built:
 - `users`: PocketBase auth collection.
 - `spaces`: `name`, `kind` (personal | shared), `owner`. A personal space is created automatically with each user.
 - `space_members`: `space`, `user`, `role` (owner | member).
-- `assets`: `owner`, `sha256`, `kind` (photo | video), `taken_at`, `width`, `height`, `duration`, `lat`, `lon`, `original`, `preview`, `index_state`.
+- `assets`: `owner`, `sha256`, `kind` (photo | video), `taken_at`, `width`, `height`, `duration`, `lat`, `lon`, `original`, `preview`, `index_state`, `favorite`, `trashed_at`.
 - `space_assets`: `space`, `asset`, `added_by`. This link places a photo in a space, so sharing never copies files.
 - `albums`, `album_assets`: albums belong to a space.
 - `embeddings`: `asset`, `model_id`, `vector`. One per asset and model; cannot be changed after creation; deleted with its asset. The vector is 768 numbers, scaled to length 1, stored as base64 of little-endian float32 (4,096 characters). Storing one with the current model marks the asset as indexed.

@@ -127,6 +127,11 @@ class FakeServer {
         'total': trash.length,
         'bytes': trash.length * 4000000,
         'days': 30,
+        'until': trash.isEmpty
+            ? ''
+            : trash
+                  .map((a) => a['trashed_at'] as String)
+                  .reduce((a, b) => a.compareTo(b) > 0 ? a : b),
       });
     }
     if (trashFailsAfter case final left?) {
@@ -136,8 +141,9 @@ class FakeServer {
     final body = jsonDecode(request.body) as Map<String, dynamic>;
     final ids = (body['assets'] as List? ?? const []).cast<String>();
     if (ids.length > 500) return _json(400, {'status': 400, 'message': ''});
-    bool named(Map<String, dynamic> a) =>
-        body['all'] == true || ids.contains(a['id']);
+    bool named(Map<String, dynamic> a) => body['all'] == true
+        ? (a['trashed_at'] as String).compareTo(body['until'] as String) <= 0
+        : ids.contains(a['id']);
     final from = path == base ? assets : trash;
     final chosen = from.where(named).take(deletesAtOnce).toList();
     from.removeWhere(chosen.contains);
@@ -602,6 +608,16 @@ class FakeServer {
       });
     }
     if (path == '/api/nenapu/assets/exists') {
+      final sha = request.url.queryParameters['sha256'];
+      for (final (photos, trashed) in [(assets, false), (trash, true)]) {
+        for (final a in photos.where((a) => a['sha256'] == sha)) {
+          return _json(200, {
+            'exists': true,
+            'id': a['id'],
+            'trashed': trashed,
+          });
+        }
+      }
       return _json(200, {'exists': false, 'id': ''});
     }
     final collectionResponse = _collections(request);
@@ -786,6 +802,10 @@ class FakeServer {
     if (path.startsWith(recordPrefix)) {
       final id = path.substring(recordPrefix.length);
       final index = assets.indexWhere((a) => a['id'] == id);
+      final trashed = trash.where((a) => a['id'] == id).firstOrNull;
+      if (index < 0 && trashed != null && request.method == 'GET') {
+        return _json(200, trashed);
+      }
       if (index < 0) {
         return _json(404, {'status': 404, 'message': 'Not found.'});
       }

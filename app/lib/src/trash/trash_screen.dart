@@ -194,11 +194,11 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
     // How many there are now, not when the app was opened.
     await trash.refresh();
     if (!mounted) return;
-    final total = ref.read(trashProvider).value?.total ?? _items?.length ?? 0;
-    if (total == 0) return _load();
-    if (!await _sure(total)) return;
+    final counted = ref.read(trashProvider).value;
+    if (counted == null || counted.total == 0) return _load();
+    if (!await _sure(counted.total)) return;
     setState(() => _busy = true);
-    final done = await trash.empty();
+    final done = await trash.empty(counted);
     if (!mounted) return;
     setState(() => _busy = false);
     await _load();

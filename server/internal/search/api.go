@@ -59,12 +59,8 @@ func Register(app core.App) {
 
 	// What is in the trash is not found; restored, it is again.
 	app.OnRecordAfterUpdateSuccess("assets").BindFunc(func(e *core.RecordEvent) error {
-		if assets.InTrash(e.Record) {
-			ix.deleted(e.Record.Id)
-		} else if owner := e.Record.GetString("owner"); ix.lacks(owner, e.Record.Id) {
-			if err := ix.restore(e.App, owner, e.Record.Id); err != nil {
-				return err
-			}
+		if err := ix.follow(e.App, e.Record.Id); err != nil {
+			return err
 		}
 		return e.Next()
 	})

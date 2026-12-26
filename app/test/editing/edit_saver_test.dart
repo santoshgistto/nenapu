@@ -50,6 +50,7 @@ void main() {
       ownerId: 'user1',
       library: library,
       store: phoneStore,
+      restore: (id) async {},
       exists: (sha) async => const ExistsResult(exists: true, id: 'known1'),
       workDir: workDir,
       now: () => DateTime(2026, 12, 23, 9, 5, 7),
@@ -222,4 +223,29 @@ void main() {
       expect(item.remoteId, 'new1');
     },
   );
+
+  group('the same edit is in the trash', () {
+    EditSaver saverThat(Future<void> Function(String id) restore) => EditSaver(
+      uploader: uploader..answer = (_) => const UploadDuplicate(),
+      ownerId: 'user1',
+      library: library,
+      store: phoneStore,
+      restore: restore,
+      exists: (sha) async =>
+          const ExistsResult(exists: true, id: 'known1', trashed: true),
+      workDir: workDir,
+    );
+
+    test('it is brought back', () async {
+      final restored = <String>[];
+      saver = saverThat((id) async => restored.add(id));
+      expect((await save() as EditSaved).remoteId, 'known1');
+      expect(restored, ['known1']);
+    });
+
+    test('it does not claim to be saved when that fails', () async {
+      saver = saverThat((id) async => throw StateError('no'));
+      expect(await save(), isA<EditNotSaved>());
+    });
+  });
 }

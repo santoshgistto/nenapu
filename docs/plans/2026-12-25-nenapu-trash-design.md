@@ -83,7 +83,7 @@ Faces in trashed photos still help to recognize people, since the match itself w
 
 - **A place that forgets to leave it out.** The test in section 5, and rules on the collections rather than in the app, are the answer.
 - **A full disk** is not freed by Delete any more. The Trash page says how much it holds, and Empty trash frees it.
-- **A wrong clock.** If a server's clock jumps ahead by weeks, the trash is emptied early. A Raspberry Pi without a clock starts in the past, which does no harm.
+- **A wrong clock.** If a server's clock jumps ahead by weeks, the trash is emptied early. A Raspberry Pi without a clock can start weeks in the past, so that a photo deleted then would seem to be weeks old. The server looks every minute whether its clock has been put right, and corrects those dates. (Changed after the review; this said that it does no harm.)
 
 ## 7. Calls made by Claude, to check while reading
 

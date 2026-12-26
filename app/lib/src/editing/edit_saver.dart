@@ -42,6 +42,7 @@ class EditSaver {
     required this.library,
     required this.store,
     required this.exists,
+    required this.restore,
     required this.workDir,
     DateTime Function()? now,
   }) : _now = now ?? DateTime.now;
@@ -55,6 +56,9 @@ class EditSaver {
 
   /// Asks the server for a file the account may already hold.
   final Future<ExistsResult> Function(String sha256) exists;
+
+  /// Takes a photo out of the trash. Throws when that fails.
+  final Future<void> Function(String id) restore;
 
   /// Where the file is kept while it is being sent.
   final Directory workDir;
@@ -128,9 +132,8 @@ class EditSaver {
           localId: localId,
           toPhone: toPhone,
         ),
-        UploadDuplicate() => await _stored(
+        UploadDuplicate() => await _known(
           sha,
-          await _idOf(sha),
           localId: localId,
           toPhone: toPhone,
         ),
@@ -138,15 +141,31 @@ class EditSaver {
           'Your session has ended. Sign in again to save to Nenapu.',
         ),
         UploadRejected(:final reason) => EditNotSaved(reason),
-        UploadRetryable() => EditNotSaved(
-          localId != null
-              ? 'Saved to this phone, but not to Nenapu. Try again.'
-              : "Couldn't save to Nenapu. Your edits are still here. Try again.",
-        ),
+        UploadRetryable() => _failed(localId),
       };
     } finally {
       await dir.delete(recursive: true);
     }
+  }
+
+  static EditNotSaved _failed(String? localId) => EditNotSaved(
+    localId != null
+        ? 'Saved to this phone, but not to Nenapu. Try again.'
+        : "Couldn't save to Nenapu. Your edits are still here. Try again.",
+  );
+
+  Future<EditOutcome> _known(
+    String sha, {
+    required String? localId,
+    required bool toPhone,
+  }) async {
+    final String? id;
+    try {
+      id = await _idOf(sha);
+    } on Object {
+      return _failed(localId);
+    }
+    return _stored(sha, id, localId: localId, toPhone: toPhone);
   }
 
   /// Marks the phone's copy as backed up. Otherwise backup would take
@@ -179,13 +198,19 @@ class EditSaver {
     );
   }
 
+  /// The server already had this very file. Returns its id, or null when
+  /// it could not be found out. When it is in the trash, somebody who
+  /// saves it again wants it back.
   Future<String?> _idOf(String sha) async {
+    final ExistsResult known;
     try {
-      final known = await exists(sha).timeout(const Duration(seconds: 15));
-      return known.exists ? known.id : null;
+      known = await exists(sha).timeout(const Duration(seconds: 15));
     } on Object {
       return null;
     }
+    if (!known.exists) return null;
+    if (known.trashed) await restore(known.id);
+    return known.id;
   }
 }
 

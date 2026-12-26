@@ -78,6 +78,14 @@ Turn on **Group people** in the phone app's Settings. The phone then looks for f
 - Nenapu would rather ask "Same person?" than guess, so one person, a child above all, can start as several groups.
 - `uv run scripts/ai/try_faces.py FOLDER` shows on your own computer how a folder of photos would be grouped. On the phone, Settings > Test report does the same with its own photos.
 
+## Trash
+
+A deleted photo goes to **Settings > Trash** for 30 days and can be brought back as it was, with its albums, people and favorite. After that it is deleted for good.
+
+- Copies on your phone are never touched.
+- The next backup does not bring a photo back that is in the trash.
+- Deleting does not free space on the server straight away. **Empty trash** does.
+
 ## Accounts
 
 Nobody can register themselves. An admin adds people in **Settings > Accounts**, in the app or the web gallery, and gives each a temporary password. Nenapu asks them to choose their own when they sign in. Everyone's photos are private: admins see names, emails and storage, never photos. Whoever runs the machine can still read the files on its disk.

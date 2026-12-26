@@ -50,6 +50,7 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
   }
 
   Future<void> _load() async {
+    final before = ref.read(deletedPhotosProvider);
     try {
       final reading = (_repo.get(widget.albumId), _repo.assets(widget.albumId));
       await Future.wait([reading.$1, reading.$2]);
@@ -57,7 +58,12 @@ class _AlbumScreenState extends ConsumerState<AlbumScreen> {
       final assets = await reading.$2;
       if (!mounted) return;
       setState(() => _album = album);
-      _show(assets);
+      // Deleted while the album was being read.
+      final gone = ref.read(deletedPhotosProvider).difference(before);
+      _show([
+        for (final asset in assets)
+          if (!gone.contains(asset.id)) asset,
+      ]);
     } on Object catch (error) {
       if (!mounted) return;
       final gone = error is ClientException && error.statusCode == 404;
