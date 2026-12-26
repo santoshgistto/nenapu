@@ -179,11 +179,12 @@ class FakeServer {
     List<String> ids, {
     String? to,
     String? cover,
+    ({String id, String name})? person,
   }) => memories.add({
     'kind': kind,
     'from': from,
     'to': to ?? from,
-    'person': null,
+    'person': person == null ? null : {'id': person.id, 'name': person.name},
     'total': ids.length,
     'cover': cover ?? ids.first,
     'ids': ids,
@@ -197,7 +198,9 @@ class FakeServer {
       return _json(200, {
         'items': [
           for (final memory in memories)
-            if (!hiddenMemories.containsValue(memory['from']))
+            if (!hiddenMemories.containsValue(
+              (memory['person'] as Map?)?['id'] ?? memory['from'],
+            ))
               {
                 ...memory,
                 'assets': [
@@ -213,7 +216,8 @@ class FakeServer {
       return http.Response('', 204);
     }
     final id = 'hidden${_nextId++}';
-    hiddenMemories[id] = (jsonDecode(request.body) as Map)['from'] as String;
+    final sent = jsonDecode(request.body) as Map;
+    hiddenMemories[id] = (sent['person'] ?? sent['from']) as String;
     return _json(200, {'id': id});
   }
 

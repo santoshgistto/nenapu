@@ -371,6 +371,8 @@ func joinPeople(tx core.App, g *grouping.Groups, owner, from, into string) ([]gr
 		`UPDATE OR IGNORE people_answers SET person = {:into} WHERE person = {:from}`,
 		`UPDATE OR IGNORE people_answers SET other = {:into} WHERE other = {:from}`,
 		`DELETE FROM people_answers WHERE person = other`,
+		// Who was sent away from memories stays away.
+		`UPDATE OR IGNORE hidden_memories SET person = {:into} WHERE person = {:from}`,
 	} {
 		if _, err := tx.DB().NewQuery(query).Bind(dbx.Params{"from": from, "into": into}).Execute(); err != nil {
 			return nil, err

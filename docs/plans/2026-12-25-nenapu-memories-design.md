@@ -49,7 +49,7 @@ Today                         25 December
 - **Order:** on this day, newest year first; then a trip; then a person. At most 8.
 - **Tapping** opens the photos in the existing viewer, oldest first. Swiping stays within the card.
 - **A long press, or the card's menu,** offers "Don't show this again".
-- **Highlights** is a page with every trip and person card there is, not only today's. It is in the side bar on wide windows and behind "See all" beside the row on phones, whose bottom bar is full with four items. It arrives with trips; until then there would be nothing on it.
+- **Highlights** (not built yet) is a page with every trip and person card there is, not only today's. It is in the side bar on wide windows and behind "See all" beside the row on phones, whose bottom bar is full with four items. It arrives with trips; until then there would be nothing on it.
 - Every card is a button with a label such as "2 years ago, 25 December 2024, 9 photos".
 
 ## 4. The kinds
@@ -58,7 +58,7 @@ Today                         25 December
 
 **Trips.** *Home* is the area (about 10 km) with photos on the most different days within six months before or after. A *trip* is two days or more in a row with photos over 50 km from home, where one day without photos does not end it, with at least 10 photos. Photos without a location in between belong to it. With fewer than 20 days of located photos nothing is guessed. Titles: "Weekend trip, March 2024" for up to three days that include a Saturday and a Sunday, otherwise "Trip, 3–9 March 2024". The row shows a trip in the week it began, in later years.
 
-**A person through the years.** Named people only, with photos in at least 3 different years: the two best of each year. The row shows one person a day, taking turns.
+**A person through the years.** Named people only, with photos in at least 3 different years, this one included: the two best of each year. With more than six years there is one of each, and a second of the years that have the best to show, up to the 12 of a card; with more than twelve, twelve years from the first to the last. The row shows one person a day, taking turns, in its last place. Which photo is better goes by how clear this person's face is. Sent away, a person stays away when joined with another one.
 
 Only photos with a date of their own count. A photo without one would come back on the anniversary of its upload.
 
@@ -104,6 +104,8 @@ The trial also showed that none of the photos has a location, and that photos wi
 - **Small or young libraries** see few cards. That is right; nothing is invented to fill the row.
 - **Locations.** The app sends them, but nobody has checked how many of Santosh's photos have one. If few do, trips are postponed.
 - **Speed on a Raspberry Pi** is not known. The target is an answer within 300 ms for 100,000 photos on the build machine; above that, trips are kept in memory until photos change.
+
+- **Measured,** 100,000 photos on the build machine: 5 ms for the days, 0.6 s with half of the photos showing 20 named people. That is over the target, for a library far larger than Santosh's; the timeline does not wait for it.
 
 ## 9. Calls made by Claude, to check while reading
 

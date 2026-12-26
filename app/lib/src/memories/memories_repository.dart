@@ -38,13 +38,20 @@ class MemoriesRepository {
     }
   }
 
-  /// Sends the days of [memory] away, from every later memory too.
+  /// Sends the days of [memory] away, from every later memory too, or the
+  /// person it is about.
   /// Returns what [show] needs to bring them back.
   Future<String> hide(Memory memory) => _client.guard(() async {
     final body = await _client.pb.send<Map<String, dynamic>>(
       '$_path/hidden',
       method: 'POST',
-      body: {'from': dayParameter(memory.from), 'to': dayParameter(memory.to)},
+      body: switch (memory.person) {
+        final person? => {'person': person.id},
+        null => {
+          'from': dayParameter(memory.from),
+          'to': dayParameter(memory.to),
+        },
+      },
     );
     return body['id'] as String;
   });

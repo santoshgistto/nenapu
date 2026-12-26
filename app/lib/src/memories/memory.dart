@@ -9,6 +9,9 @@ enum MemoryKind {
 
   /// The days around it, when the day itself has few photos.
   week,
+
+  /// Somebody through the years.
+  person,
 }
 
 /// A few photos from an earlier time, chosen by the server.
@@ -20,18 +23,24 @@ class Memory {
     required this.total,
     required this.coverId,
     required this.assets,
+    this.person,
   });
 
   /// Null for a kind that this version does not know.
   static Memory? fromJson(Map<String, dynamic> json) {
     final kind = MemoryKind.values.asNameMap()[json['kind']];
     if (kind == null) return null;
+    final person = json['person'] as Map<String, dynamic>?;
+    if (kind == MemoryKind.person && person == null) return null;
     return Memory(
       kind: kind,
       from: DateTime.parse('${json['from']}T00:00:00Z'),
       to: DateTime.parse('${json['to']}T00:00:00Z'),
       total: json['total'] as int,
       coverId: json['cover'] as String,
+      person: person == null
+          ? null
+          : (id: person['id'] as String, name: person['name'] as String),
       assets: [
         for (final item in json['assets'] as List)
           Asset.fromRecord(RecordModel.fromJson(item as Map<String, dynamic>)),
@@ -49,11 +58,18 @@ class Memory {
   final int total;
   final String coverId;
 
+  /// Who it is about, for [MemoryKind.person] only.
+  final ({String id, String name})? person;
+
   /// Oldest first.
   final List<Asset> assets;
 
   /// Tells one memory from another.
-  String get key => '${kind.name} ${_day(from)} ${_day(to)}';
+  String get key => switch (person) {
+    // The dates change as photos are added.
+    final person? => '${kind.name} ${person.id}',
+    null => '${kind.name} ${_day(from)} ${_day(to)}',
+  };
 
   /// The photo to show for all of them. Another when it was deleted, a
   /// video only when there is nothing else.
@@ -73,6 +89,7 @@ class Memory {
     to: to,
     total: total,
     coverId: coverId,
+    person: person,
     assets: [
       for (final asset in assets)
         if (!ids.contains(asset.id)) asset,
@@ -88,21 +105,26 @@ String _day(DateTime day) =>
     '${day.month.toString().padLeft(2, '0')}-'
     '${day.day.toString().padLeft(2, '0')}';
 
-/// Such as "2 years ago", seen from [today].
+/// Such as "2 years ago", seen from [today], or "Amma through the years".
 String memoryTitle(Memory memory, DateTime today) {
+  if (memory.person case final person?) {
+    return '${person.name} through the years';
+  }
   // A week over New Year belongs to the year of the day in its middle.
   final middle = memory.from.add(memory.to.difference(memory.from) ~/ 2);
   final years = today.year - middle.year;
   final ago = years == 1 ? '1 year ago' : '$years years ago';
   return switch (memory.kind) {
-    MemoryKind.day => ago,
+    MemoryKind.day || MemoryKind.person => ago,
     MemoryKind.week => 'This week, $ago',
   };
 }
 
-/// Such as "25 December 2024" or "22–28 December 2024".
+/// Such as "25 December 2024" or "22–28 December 2024", and for a person
+/// "2014–2026".
 String memoryDates(Memory memory) {
   final Memory(:from, :to) = memory;
+  if (memory.person != null) return '${from.year}–${to.year}';
   final end = '${to.day} ${monthName(to.month)} ${to.year}';
   if (from == to) return end;
   if (from.year != to.year) {
