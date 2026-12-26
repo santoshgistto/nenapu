@@ -138,7 +138,20 @@ func TestPhotosOfAPerson(t *testing.T) {
 	if !slices.Equal(ids, []string{photos[2].Id, photos[1].Id, photos[0].Id, old.Id}) || got["more"] != false {
 		t.Fatal(ids, got["more"])
 	}
-	if got := s.must(a, "GET", "nenapu/people/"+amma+"/assets?page=2", nil); len(got["items"].([]any)) != 0 {
+	// Where they are, without anybody else in the same photos.
+	both := s.seen(a, at(0, 1), at(1, 1))
+	places := map[string]string{}
+	for _, item := range s.must(a, "GET", "nenapu/people/"+amma+"/assets", nil)["faces"].([]any) {
+		f := item.(map[string]any)
+		if len(f["box"].([]any)) != 4 || f["vector"] != nil {
+			t.Fatal(f)
+		}
+		places[f["asset"].(string)] += f["id"].(string)
+	}
+	if len(places) != 5 || len(places[both.Id]) != 15 || places[old.Id] != s.faceIn(old) {
+		t.Fatal(places)
+	}
+	if got := s.must(a, "GET", "nenapu/people/"+amma+"/assets?page=2", nil); len(got["items"].([]any)) != 0 || len(got["faces"].([]any)) != 0 {
 		t.Fatal(got)
 	}
 	if code, _ := s.call(a, "GET", "nenapu/people/"+amma+"/assets?page=0", nil); code != 400 {

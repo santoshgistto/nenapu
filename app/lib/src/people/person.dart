@@ -66,6 +66,24 @@ class Person {
       photos == 1 ? '1 photo' : '${withThousands(photos)} photos';
 }
 
+/// A box around everything, for a photo whose face is not known.
+const Rect4 wholePhoto = (left: 0, top: 0, width: 1, height: 1);
+
+/// The photos somebody is in, newest first, and where in them they are.
+class PersonPhotos {
+  const PersonPhotos(this.assets, this.faces);
+
+  final List<Asset> assets;
+
+  /// By photo. Empty on an older server.
+  final Map<String, ({String id, Rect4 box})> faces;
+
+  PersonPhotos without(Set<String> wrong) => PersonPhotos([
+    for (final asset in assets)
+      if (!wrong.contains(asset.id)) asset,
+  ], faces);
+}
+
 /// A face in one photo, and who it is if that is known.
 class PhotoFace {
   const PhotoFace({

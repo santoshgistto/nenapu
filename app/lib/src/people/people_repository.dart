@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:nenapu_ai/nenapu_ai.dart' show Rect4;
 import 'package:pocketbase/pocketbase.dart';
 
 import '../api/nenapu_client.dart';
@@ -54,8 +55,9 @@ class PeopleRepository {
       Person.fromJson(await _send('people/$id'));
 
   /// All photos somebody is in, newest first.
-  Future<List<Asset>> photos(String id) async {
+  Future<PersonPhotos> photos(String id) async {
     final all = <Asset>[];
+    final faces = <String, ({String id, Rect4 box})>{};
     for (var page = 1; ; page++) {
       final body = await _client.guard(
         () => _client.pb.send<Map<String, dynamic>>(
@@ -67,7 +69,17 @@ class PeopleRepository {
         for (final item in body['items'] as List)
           Asset.fromRecord(RecordModel.fromJson(item as Map<String, dynamic>)),
       ]);
-      if (body['more'] != true) return all;
+      for (final face
+          in (body['faces'] as List? ?? const [])
+              .cast<Map<String, dynamic>>()) {
+        // The largest comes first, should they be in a photo twice.
+        faces.putIfAbsent(
+          face['asset'] as String,
+          () =>
+              (id: face['id'] as String, box: boxFromJson(face['box'] as List)),
+        );
+      }
+      if (body['more'] != true) return PersonPhotos(all, faces);
     }
   }
 

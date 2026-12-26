@@ -30,6 +30,13 @@ type face struct {
 	Asset *core.Record  `json:"asset"`
 }
 
+// place is where in a photo a person is.
+type place struct {
+	ID    string        `json:"id" db:"id"`
+	Asset string        `json:"asset" db:"asset"`
+	Box   types.JSONRaw `json:"box" db:"box"`
+}
+
 type cover struct {
 	Face  string        `json:"face"`
 	Box   types.JSONRaw `json:"box"`
@@ -204,7 +211,8 @@ func ownFace(app core.App, owner, id string) (*core.Record, error) {
 	return record, nil
 }
 
-// listAssets sends a person's photos, newest first as in the timeline.
+// listAssets sends a person's photos, newest first as in the timeline,
+// and beside them where in each photo the person is.
 func listAssets(e *core.RequestEvent) error {
 	page := 1
 	if raw := e.Request.URL.Query().Get("page"); raw != "" {
@@ -239,7 +247,18 @@ func listAssets(e *core.RequestEvent) error {
 			items = append(items, photo)
 		}
 	}
-	return e.JSON(http.StatusOK, map[string]any{"items": items, "more": more})
+	places := []*place{}
+	among := make([]any, len(ids))
+	for i, id := range ids {
+		among[i] = id
+	}
+	err = e.App.DB().Select("id", "asset", "box").From("faces").
+		Where(dbx.HashExp{"person": p.Id, "asset": among}).
+		OrderBy("pixels DESC", "id").All(&places)
+	if err != nil {
+		return failed(e, err)
+	}
+	return e.JSON(http.StatusOK, map[string]any{"items": items, "faces": places, "more": more})
 }
 
 func (s *store) edit(e *core.RequestEvent) error {
