@@ -188,13 +188,7 @@ class _PersonScreenState extends ConsumerState<PersonScreen> {
     final asset = await chooseCover(context, photos);
     if (asset == null) return;
     await _change(() async {
-      // An older server does not send the face along.
-      final face =
-          photos.faces[asset.id]?.id ??
-          (await _repo.faces(asset.id))
-              .firstWhere((f) => f.personId == person.id)
-              .id;
-      return _repo.setCover(person.id, face);
+      return _repo.setCover(person.id, photos.faces[asset.id]!.id);
     });
   }
 

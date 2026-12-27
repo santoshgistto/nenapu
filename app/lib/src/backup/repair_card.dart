@@ -24,7 +24,7 @@ class RepairCard extends StatelessWidget {
 
   /// Whether the card waits for the user to start.
   static bool offers(BackupStatus status, BackupSettings settings) =>
-      status.repair.toCheck > 0 && status.canComplete && !settings.completing;
+      status.repair.toCheck > 0 && !settings.completing;
 
   @override
   Widget build(BuildContext context) {
@@ -45,7 +45,6 @@ class RepairCard extends StatelessWidget {
         ],
       );
     }
-    if (!status.canComplete) return const SizedBox.shrink();
 
     if (offers(status, settings)) {
       return StatusCard(

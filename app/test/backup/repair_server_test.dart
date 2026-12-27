@@ -66,12 +66,6 @@ void main() {
     expect(found.takenAt, DateTime.utc(2022, 3, 19, 6, 30));
     expect(found.takenFrom, TakenFrom.name);
     expect((found.lat, found.lon), (12.5, 77.0));
-    expect(found.knowsDetails, isTrue);
-
-    final older = await server(
-      () => json(200, {'exists': true, 'id': 'r1', 'trashed': false}),
-    ).look('a' * 64);
-    expect(older.knowsDetails, isFalse);
   });
 
   test('corrects only what is given', () async {

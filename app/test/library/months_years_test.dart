@@ -133,12 +133,6 @@ void main() {
     expect(find.widgetWithText(AlbumCard, '2021'), findsOneWidget);
   });
 
-  testWidgets('an older server offers no Years', (t) async {
-    await pumpSignedInApp(t, _library()..knowsFavorites = false);
-    expect(find.text('Months'), findsOneWidget);
-    expect(find.text('Years'), findsNothing);
-  });
-
   for (final width in [320.0, 390.0, 1360.0]) {
     testWidgets('fits $width wide with large text', (t) async {
       t.platformDispatcher.textScaleFactorTestValue = 2;

@@ -58,11 +58,11 @@ class _FavoriteButtonState extends ConsumerState<FavoriteButton> {
       for (final asset in widget.assets)
         if (widget.selection.contains(asset.id)) asset,
     ];
-    if (chosen.isEmpty || chosen.any((asset) => marks.of(asset) == null)) {
+    if (chosen.isEmpty) {
       return const SizedBox.shrink();
     }
     // Saving changes the marks one by one; the button stays as it was.
-    final all = !_saving && chosen.every((asset) => marks.of(asset)!);
+    final all = !_saving && chosen.every((asset) => marks.of(asset));
     return IconButton(
       tooltip: all ? 'Remove from favorites' : 'Add to favorites',
       icon: Icon(all ? Icons.favorite : Icons.favorite_border),

@@ -36,7 +36,6 @@ class ExistsResult {
     this.takenFrom,
     this.lat = 0,
     this.lon = 0,
-    this.knowsDetails = false,
   });
 
   final bool exists;
@@ -58,10 +57,6 @@ class ExistsResult {
   final TakenFrom? takenFrom;
   final double lat;
   final double lon;
-
-  /// Whether the server says all this. An older one does not, and cannot
-  /// complete a backup either.
-  final bool knowsDetails;
 }
 
 /// What a server says about itself.
@@ -229,7 +224,6 @@ class NenapuClient {
       takenFrom: TakenFrom.values.asNameMap()[body['taken_from']],
       lat: (body['lat'] as num?)?.toDouble() ?? 0,
       lon: (body['lon'] as num?)?.toDouble() ?? 0,
-      knowsDetails: body.containsKey('taken_from'),
     );
   });
 

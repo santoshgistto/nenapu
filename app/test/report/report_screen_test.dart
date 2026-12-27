@@ -164,18 +164,6 @@ void main() {
     expect(server.triedFaces, hasLength(4));
   });
 
-  testWidgets('an older server: measurements without groups', (t) async {
-    server.knowsTrying = false;
-    await open(t);
-    await t.tap(find.text('Start test'));
-    await settle(t);
-    expect(find.text('4 photos, 4 faces'), findsOneWidget);
-    expect(
-      find.text('No groups: The server has to be updated for this.'),
-      findsOneWidget,
-    );
-  });
-
   testWidgets('says why it cannot start', (t) async {
     models.onDevice = false;
     await open(t);

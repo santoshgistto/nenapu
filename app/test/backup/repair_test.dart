@@ -55,7 +55,6 @@ ExistsResult _known(
   lon: lat,
   preview: preview,
   trashed: trashed,
-  knowsDetails: true,
 );
 
 void main() {
@@ -95,8 +94,7 @@ void main() {
     store: store,
     library: library,
     uploader: uploader,
-    exists: (sha) async =>
-        const ExistsResult(exists: false, id: '', knowsDetails: true),
+    exists: (sha) async => const ExistsResult(exists: false, id: ''),
     ownerId: 'user1',
     now: () => now,
     repair: Repair(
@@ -265,14 +263,6 @@ void main() {
       expect(server.previews, isEmpty);
       expect((await store.get('a'))!.sha256, sha);
     });
-  });
-
-  test('an older server is left alone', () async {
-    server.knowsDetails = false;
-    await backedUp('a');
-    await engine().run();
-    expect(server.corrections, isEmpty);
-    expect((await counts()).toCheck, 1);
   });
 
   test('new photos go first', () async {

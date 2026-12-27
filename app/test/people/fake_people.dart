@@ -33,9 +33,6 @@ class FakePeople {
   final questions = <(String, {String? other, String? face})>[];
   final answers = <Map<String, dynamic>>[];
 
-  /// Whether this server says where in their photos somebody is.
-  bool sendsFaces = true;
-
   /// When set, every change is answered with a server error.
   bool refuses = false;
 
@@ -163,15 +160,14 @@ class FakePeople {
         if (person == null) return gone;
         return ok({
           'items': [for (final a in _live(person)) _asset(a)],
-          if (sendsFaces)
-            'faces': [
-              for (final a in _live(person))
-                {
-                  'id': '$a-$id',
-                  'asset': a,
-                  'box': [0.1, 0.1, 0.2, 0.2],
-                },
-            ],
+          'faces': [
+            for (final a in _live(person))
+              {
+                'id': '$a-$id',
+                'asset': a,
+                'box': [0.1, 0.1, 0.2, 0.2],
+              },
+          ],
           'more': false,
         });
       case ('PATCH', ['people', final id]):

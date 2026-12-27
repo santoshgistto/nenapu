@@ -162,18 +162,6 @@ void main() {
     expect(_stored(server, 'a1'), isFalse);
   });
 
-  testWidgets('an older server shows nothing of it', (t) async {
-    await pumpSignedInApp(t, _library(2)..knowsFavorites = false);
-    expect(_section, findsNothing);
-    await t.longPress(_tile('a0'));
-    await t.pumpAndSettle();
-    expect(find.byTooltip('Add to album'), findsOneWidget);
-    expect(find.byTooltip('Add to favorites'), findsNothing);
-    await _tap(t, find.byTooltip('Stop selecting'));
-    await _tap(t, _tile('a0'));
-    expect(find.byTooltip('Favorite'), findsNothing);
-  });
-
   testWidgets('its address opens it', (t) async {
     final c = await pumpSignedInApp(t, _library(2, favorites: {1}));
     c.read(routerProvider).go(Routes.favorites);

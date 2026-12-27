@@ -295,21 +295,16 @@ void main() {
     }
 
     test('what is sent now is', () async {
-      const none = ExistsResult(exists: false, id: '', knowsDetails: true);
+      const none = ExistsResult(exists: false, id: '');
       expect(await looked(known: none), Looked.all);
     });
 
     test('without the place, only until it is allowed', () async {
-      const none = ExistsResult(exists: false, id: '', knowsDetails: true);
+      const none = ExistsResult(exists: false, id: '');
       expect(
         await looked(known: none, whole: false),
         Looked.all | Looked.placeHidden,
       );
-    });
-
-    test('an older server did not keep all of it', () async {
-      const none = ExistsResult(exists: false, id: '');
-      expect(await looked(known: none), 0);
     });
 
     test('what was there already is looked at, unless it has been', () async {
@@ -319,7 +314,6 @@ void main() {
         sha256: _sha('x'),
         preview: true,
         takenFrom: from,
-        knowsDetails: true,
       );
       expect(await looked(known: there(null)), 0);
       store = MemoryBackupStore();

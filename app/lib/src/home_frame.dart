@@ -5,8 +5,6 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 
 import 'backup/backup_controller.dart';
 import 'backup/backup_screen.dart' show withThousands;
-import 'favorites/favorite_marks.dart';
-import 'favorites/favorites_screen.dart';
 import 'indexing/index_controller.dart';
 import 'people/people.dart';
 import 'people/people_screen.dart';
@@ -64,14 +62,11 @@ class HomeFrame extends ConsumerWidget {
           icon: Icons.collections_bookmark_outlined,
           selectedIcon: Icons.collections_bookmark,
         ),
-        if (ref.watch(favoritesOfferedProvider) ||
-            selected == FavoritesScreen.tab ||
-            selected == PeopleScreen.tab)
-          const FrameItem(
-            label: 'Favorites',
-            icon: Icons.favorite_border,
-            selectedIcon: Icons.favorite,
-          ),
+        const FrameItem(
+          label: 'Favorites',
+          icon: Icons.favorite_border,
+          selectedIcon: Icons.favorite,
+        ),
         if (ref.watch(peopleOfferedProvider) || selected == PeopleScreen.tab)
           const FrameItem(
             label: 'People',

@@ -38,7 +38,6 @@ void main() {
         id: 'r-$id',
         sha256: sha,
         preview: true,
-        knowsDetails: true,
       );
       await store.update(
         (await store.get(id))!.copyWith(state: BackupState.done, sha256: sha),
@@ -161,18 +160,11 @@ void main() {
     expect(find.text('Waiting for Wi-Fi'), findsOneWidget);
   });
 
-  testWidgets('no card with nothing to do, or on an older server', (t) async {
+  testWidgets('no card with nothing to do', (t) async {
     await open(t);
     expect(find.byType(RepairCard), findsOneWidget);
     expect(find.text('Complete your backup'), findsNothing);
     expect(find.text('Your backup is complete'), findsNothing);
-  });
-
-  testWidgets('no card on an older server', (t) async {
-    server.knowsDetails = false;
-    await backedUp(['a']);
-    await open(t);
-    expect(find.text('Complete your backup'), findsNothing);
   });
 
   for (final window in const [Size(390, 844), Size(1360, 900)]) {

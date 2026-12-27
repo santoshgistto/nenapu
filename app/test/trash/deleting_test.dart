@@ -370,28 +370,4 @@ void main() {
       'a3',
     ]);
   });
-
-  group('without a trash', () {
-    testWidgets('it asks, and says that it is for good', (t) async {
-      final server = _library(3)..knowsTrash = false;
-      await pumpSignedInApp(t, server);
-      await _tap(t, _tile('a1'));
-      await _tap(t, find.byTooltip('Delete'));
-      expect(find.textContaining('This cannot be undone.'), findsOneWidget);
-      await _tap(t, find.widgetWithText(FilledButton, 'Delete'));
-      expect(_shown(t), ['a0', 'a2']);
-      expect(find.text('Undo'), findsNothing);
-    });
-
-    testWidgets('it asks while that is not known', (t) async {
-      final server = _library(3)
-        ..hold = (r) => r.url.path == '/api/nenapu/trash';
-      await pumpSignedInApp(t, server);
-      await _tap(t, _tile('a1'));
-      await _tap(t, find.byTooltip('Delete'));
-      expect(find.textContaining('This cannot be undone.'), findsOneWidget);
-      server.release();
-      await t.pumpAndSettle();
-    });
-  });
 }

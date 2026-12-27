@@ -6,7 +6,6 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 import '../home_frame.dart';
 import '../indexing/index_controller.dart';
 import '../router.dart';
-import '../trash/trash.dart';
 import 'account.dart';
 
 /// The pages of Settings, as listed beside them in a wide window.
@@ -58,7 +57,6 @@ class SettingsFrame extends ConsumerWidget {
       );
     }
     final admin = ref.watch(accountProvider).admin;
-    final trash = ref.watch(trashOfferedProvider);
     final searches = ref.watch(indexSupportedProvider);
     return HomeFrame(
       onSelected: (index) => context.go(HomeFrame.sections[index]),
@@ -72,7 +70,6 @@ class SettingsFrame extends ConsumerWidget {
                 if (switch (section) {
                   SettingsSection.accounts => admin,
                   SettingsSection.search => searches,
-                  SettingsSection.trash => trash,
                   _ => true,
                 })
                   section,

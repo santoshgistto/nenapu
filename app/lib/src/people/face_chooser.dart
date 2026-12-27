@@ -5,8 +5,7 @@ import '../library/asset.dart';
 import 'face_picture.dart';
 import 'person.dart';
 
-/// Shows somebody's face in each of their photos. An older server does
-/// not say where that is; the whole photo is shown then.
+/// Shows somebody's face in each of their photos.
 class _FaceGrid extends StatelessWidget {
   const _FaceGrid({required this.photos, required this.onTap, this.chosen});
 
@@ -25,10 +24,7 @@ class _FaceGrid extends StatelessWidget {
       final asset = photos.assets[index];
       return PhotoTile(
         key: ValueKey('choose-${asset.id}'),
-        picture: FacePicture(
-          asset: asset,
-          box: photos.faces[asset.id]?.box ?? wholePhoto,
-        ),
+        picture: FacePicture(asset: asset, box: photos.faces[asset.id]!.box),
         chosen: chosen?.contains(asset.id),
         onTap: () => onTap(asset),
       );

@@ -157,12 +157,9 @@ void main() {
     expect(_day, findsOneWidget);
   });
 
-  testWidgets('no row without cards, on an older server or an error', (
-    t,
-  ) async {
+  testWidgets('no row without cards, or on an error', (t) async {
     for (final server in [
       _server()..memories.clear(),
-      _server()..knowsMemories = false,
       _server()..hold = (r) => r.url.path.endsWith('/memories'),
     ]) {
       await _open(t, server);

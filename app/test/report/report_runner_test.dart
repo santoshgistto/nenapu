@@ -61,7 +61,7 @@ void main() {
       phone = FakePhone();
     });
 
-    ReportRunner runner({Future<List<TriedLevel>?> Function()? group}) =>
+    ReportRunner runner({Future<List<TriedLevel>> Function()? group}) =>
         ReportRunner(
           library: library,
           load: () async => reader,

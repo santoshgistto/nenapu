@@ -73,13 +73,12 @@ class _TimelineScreenState extends ConsumerState<TimelineScreen> {
     final assets = timeline.value?.assets ?? const [];
     _selection.keepOnly(assets);
 
-    final yearsOffered = ref.watch(yearsOfferedProvider);
-    final view = _view == _View.years && !yearsOffered ? _View.days : _view;
+    final view = _view;
     final viewSwitch = ViewSwitch(
       options: {
         _View.days: 'Days',
         _View.months: 'Months',
-        if (yearsOffered) _View.years: 'Years',
+        _View.years: 'Years',
       },
       selected: view,
       onSelected: _show,

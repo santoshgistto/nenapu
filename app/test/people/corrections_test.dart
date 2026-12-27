@@ -288,12 +288,5 @@ void main() {
       expect(find.text('Date'), findsOneWidget);
       expect(find.text('People').hitTestable(), findsNothing);
     });
-
-    testWidgets('nothing on an older server', (t) async {
-      server.knowsPeople = false;
-      await details(t, 'a0');
-      expect(find.text('Date'), findsOneWidget);
-      expect(face('a0-p1'), findsNothing);
-    });
   });
 }

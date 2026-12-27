@@ -148,16 +148,6 @@ void main() {
       expect(_path(c), Routes.signIn);
     });
 
-    testWidgets('an older server opens on sign-in', (t) async {
-      final c = await _open(
-        t,
-        FakeServer()..knowsSetup = false,
-        gallery: gallery,
-      );
-      expect(_path(c), Routes.signIn);
-      expect(find.text('Sign in to Nenapu'), findsOneWidget);
-    });
-
     testWidgets('the phone app asks for the address and the code', (t) async {
       final server = FakeServer()..needsSetup = true;
       final c = await _open(t, server);

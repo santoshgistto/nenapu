@@ -77,9 +77,8 @@ class ReportRunner {
   final Phone phone;
   final Future<ReferencePortrait> Function() portrait;
 
-  /// Asks the server how it would group the faces of each photo. Null
-  /// when it is too old to answer.
-  final Future<List<TriedLevel>?> Function(List<List<FoundFace>> photos) group;
+  /// Asks the server how it would group the faces of each photo.
+  final Future<List<TriedLevel>> Function(List<List<FoundFace>> photos) group;
 
   /// Small pictures of the faces in a photo.
   final Future<List<Uint8List>> Function(Uint8List encoded, List<Rect4> boxes)
@@ -205,7 +204,6 @@ class ReportRunner {
     String? problem;
     try {
       levels = await group(faces);
-      if (levels == null) problem = 'The server has to be updated for this.';
     } on ClientException catch (e) {
       problem = e.statusCode == 0
           ? 'The server could not be reached.'

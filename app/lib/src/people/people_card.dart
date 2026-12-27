@@ -38,7 +38,6 @@ class PeopleCard extends ConsumerWidget {
         status.total == 0 ? 'Waiting for Wi-Fi' : '$counts · Waiting for Wi-Fi',
       IndexPhase.waitingForTurn => '$counts · Waiting for the search index',
       IndexPhase.sessionEnded => 'Sign in again to continue',
-      IndexPhase.serverTooOld => 'Update your server to use this',
       IndexPhase.failed => status.error ?? 'Stopped looking for people.',
       IndexPhase.upToDate => counts,
       _ => _purpose,

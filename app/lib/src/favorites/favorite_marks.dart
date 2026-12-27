@@ -1,10 +1,8 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_controller.dart';
 import '../library/asset.dart';
 import '../library/asset_repository.dart';
-import '../library/timeline_controller.dart';
 import 'favorites_controller.dart';
 
 /// Whether a photo is a favorite, and as of when.
@@ -15,11 +13,10 @@ typedef FavoriteMark = ({bool favorite, DateTime updated});
 /// The same photo can be in several lists at once, each loaded at its
 /// own time. This says what holds for all of them.
 extension FavoriteMarkOf on Map<String, FavoriteMark> {
-  /// Null when the server is too old to have favorites.
-  bool? of(Asset asset) {
+  bool of(Asset asset) {
     final loaded = asset.favorite;
     final mark = this[asset.id];
-    if (loaded == null || mark == null) return loaded;
+    if (mark == null) return loaded;
     // Loaded after the change, so it may know of a later one.
     return asset.updated.isAfter(mark.updated) ? loaded : mark.favorite;
   }
@@ -71,16 +68,3 @@ class FavoriteMarks extends Notifier<Map<String, FavoriteMark>> {
     }
   }
 }
-
-/// Whether to offer favorites. An older server does not have them, which
-/// shows in the first photo it sends.
-final favoritesOfferedProvider = Provider<bool>((ref) {
-  // The gallery in a browser comes with its server.
-  if (kIsWeb) return true;
-  final first = ref.watch(
-    timelineControllerProvider.select(
-      (timeline) => timeline.value?.assets.firstOrNull,
-    ),
-  );
-  return first == null || first.favorite != null;
-});

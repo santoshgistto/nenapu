@@ -4,7 +4,6 @@ import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../api/nenapu_client.dart';
 import '../backup/backup_screen.dart' show withThousands;
-import '../favorites/favorite_marks.dart';
 import 'asset.dart';
 import 'asset_picture.dart';
 import 'asset_repository.dart';
@@ -49,10 +48,6 @@ final photoYearsProvider = FutureProvider.autoDispose<List<PhotoYear>>(
   (ref) async => byYear(await ref.watch(assetRepositoryProvider).months()),
   retry: (_, _) => null,
 );
-
-/// Whether the server can count by year. It learned to together with
-/// favorites, and those show in every photo it sends.
-final yearsOfferedProvider = favoritesOfferedProvider;
 
 /// Every year as a card.
 class YearsGrid extends ConsumerWidget {

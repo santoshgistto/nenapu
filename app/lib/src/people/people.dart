@@ -2,24 +2,22 @@ import 'package:flutter/widgets.dart' show AppLifecycleListener;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../auth/auth_controller.dart';
-import '../favorites/favorite_marks.dart';
 import '../indexing/index_controller.dart';
 import 'people_controller.dart';
 import 'people_repository.dart';
 import 'person.dart';
 
-/// Everybody in the photos, hidden ones included; null on a server that
-/// does not know about people.
-final peopleProvider = AsyncNotifierProvider<People, List<Person>?>(
+/// Everybody in the photos, hidden ones included.
+final peopleProvider = AsyncNotifierProvider<People, List<Person>>(
   People.new,
   retry: (_, _) => null,
 );
 
-class People extends AsyncNotifier<List<Person>?> {
+class People extends AsyncNotifier<List<Person>> {
   @override
-  Future<List<Person>?> build() async {
+  Future<List<Person>> build() async {
     // Signed out, there is nobody.
-    if (ref.watch(nenapuClientProvider) == null) return null;
+    if (ref.watch(nenapuClientProvider) == null) return const [];
     final lifecycle = AppLifecycleListener(onResume: refresh);
     ref
       ..onDispose(lifecycle.dispose)
@@ -62,14 +60,11 @@ class PeopleChanges extends Notifier<int> {
 
 /// Whether to offer People: there is somebody, or this phone is looking.
 final peopleOfferedProvider = Provider<bool>((ref) {
-  // The sections before it keep their places.
-  if (!ref.watch(favoritesOfferedProvider)) return false;
   final looking =
       ref.watch(indexSupportedProvider) &&
       ref.watch(peopleEnabledProvider).value == true;
   final people = ref.watch(peopleProvider);
   if (people.hasError) return looking;
-  // Nothing yet, or a server that is too old.
   final known = people.value;
   return known != null && (looking || known.isNotEmpty);
 });

@@ -60,9 +60,6 @@ enum IndexPhase {
   /// Something else is using the phone's processor first.
   waitingForTurn,
 
-  /// The server does not know about this yet.
-  serverTooOld,
-
   /// Fetching the model.
   downloading,
 
@@ -281,14 +278,7 @@ abstract class ScanController<Model extends Object>
       return;
     }
 
-    try {
-      await _count(client, auth.userId);
-    } on ClientException catch (e) {
-      // It does not understand the question.
-      if (e.statusCode != 400) rethrow;
-      if (ref.mounted) state = state.copyWith(phase: IndexPhase.serverTooOld);
-      return;
-    }
+    await _count(client, auth.userId);
     if (!ref.mounted) return;
     if (state.indexed >= state.total) {
       state = state.copyWith(phase: IndexPhase.upToDate);

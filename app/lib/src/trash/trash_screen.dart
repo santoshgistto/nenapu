@@ -233,8 +233,6 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
   Widget _screen(BuildContext context) {
     final items = _items;
     _selection.keepOnly(items ?? const []);
-    final summary = ref.watch(trashProvider);
-    final tooOld = summary.hasValue && summary.value == null;
     return SettingsFrame(
       section: SettingsSection.trash,
       actions: [
@@ -264,15 +262,7 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
               ],
             )
           : null,
-      body: tooOld
-          ? const MessagePage(
-              message: Message(
-                icon: Icons.delete_outline,
-                title: 'Your server has no trash yet',
-                body: 'Update the server to get one.',
-              ),
-            )
-          : _failed
+      body: _failed
           ? MessagePage(
               message: Message(
                 icon: Icons.cloud_off_outlined,
@@ -296,10 +286,10 @@ class _TrashScreenState extends ConsumerState<TrashScreen> {
                 title: 'Trash is empty',
                 body:
                     'Photos you delete stay here for '
-                    '${summary.value?.days ?? 30} days.',
+                    '${ref.watch(trashProvider).value?.days ?? 30} days.',
               ),
             )
-          : _grid(context, items, summary.value),
+          : _grid(context, items, ref.watch(trashProvider).value),
     );
   }
 
