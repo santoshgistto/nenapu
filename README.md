@@ -6,59 +6,28 @@
 </h1>
 
 > [!WARNING]
-> Nenapu is under development. Features are missing and things may change or break between versions. Do not keep your only copy of any photo or video in it. See [what works today](docs/status.md).
+> Nenapu is in beta. Use it with real photos, but **do not let it hold the only copy of anything**: [copy the server to another disk](docs/install.md#4-copy-it-to-another-disk). See [what works today](docs/status.md).
 
 Nenapu (ನೆನಪು, "memory") is a self-hosted photo and video library. The server is a single program with one database and one data folder, built to run on a Raspberry Pi or a small home PC.
 
 This repository contains the server (accounts, a private space per account, photo and video upload with duplicate rejection, albums) and the Flutter app for Android, iOS and the web. The web gallery is built into the server binary, so there is nothing else to host.
 
-## Download
+## Start
 
-Binaries are built on request, to keep GitHub Actions usage low. To get them without installing Go:
+You need a machine that stays on, such as a Raspberry Pi 4 or 5, a mini PC or a Mac, and a phone with Android 10 or newer.
 
-1. Open the repository's **Actions** tab and choose the **Server** workflow.
-2. Click **Run workflow** on `main` and wait for the green tick.
-3. Open that run and, under **Artifacts**, download `nenapu-binaries` and unzip it.
+1. Download the server for your machine and the Android app from **Releases**.
+2. Follow [docs/install.md](docs/install.md): it takes you from the download to a finished first backup, a server that starts by itself, a nightly copy, and using it away from home.
+3. Testing the beta? [docs/beta.md](docs/beta.md) says what to look at and how to tell us.
 
-The Android app works the same way: run the **App** workflow by hand and download `nenapu-android`.
-
-Tagged versions are also published under **Releases**, where each binary downloads directly.
-
-| File | Machine |
-|---|---|
-| `nenapu-linux-arm64` | Raspberry Pi 4/5 (64-bit OS) |
-| `nenapu-linux-amd64` | Intel/AMD mini PC running Linux |
-| `nenapu-darwin-arm64` | Apple Silicon Mac |
-
-After downloading, make the file runnable. On a Mac, also clear the download quarantine, because the binary is not signed by Apple:
+To only try it, make the file runnable and start it:
 
 ```sh
-chmod +x nenapu-darwin-arm64
-xattr -d com.apple.quarantine nenapu-darwin-arm64   # macOS only
-```
-
-## Run
-
-With the binary for your machine (renamed to `nenapu` here):
-
-```sh
-./nenapu serve --http 0.0.0.0:8090
+chmod +x nenapu-linux-arm64
+./nenapu-linux-arm64 serve --http 0.0.0.0:8090
 ```
 
 The terminal shows a link. Open it in a browser, give your server a name and create your account. You are the admin.
-
-```
-Nenapu is running. Set it up here:
-http://192.168.1.20:8090/#/setup?code=K7M4-QX2P
-
-Setting up from the phone app? The code is K7M4-QX2P
-```
-
-The code is made afresh at every start and works only until the server is set up. The gallery is served by the binary itself and needs no internet connection.
-
-Without `--http 0.0.0.0:8090` only the machine itself can reach the server.
-
-**Updating a server you already use:** make a copy first (see [Data and backup](#data-and-backup)), then replace the binary and start it. Until the first stable version, update the server and the apps together: they say so when they do not fit. An older server does not start on the data of a newer one, so the way back is the copy.
 
 ## Search by description
 
@@ -111,29 +80,7 @@ Nenapu is built on PocketBase, whose own dashboard you should not need. It is cl
 
 ## Data and backup
 
-Everything Nenapu stores lives in the `pb_data/` folder next to the binary: the database and every uploaded file. Use an SSD or hard drive for it, not a Raspberry Pi's SD card.
-
-**Copy it to another disk, every night if you can.** A phone that backs up to Nenapu is one copy, and Nenapu is the second; a photo deleted from the phone is then only here. This works while the server runs:
-
-```sh
-./nenapu backup /media/usb/nenapu
-```
-
-- The first time it copies everything, after that only what is new, and compares each file after writing it. `--check-all` also reads everything that was copied before.
-- It never deletes from the copy, so what somebody deletes by mistake is still there. The databases of the last 14 copies are kept in `earlier/`.
-- It ends with an error when something is missing or damaged on the server itself.
-
-For every night at 3:15 on Linux, run `crontab -e` and add a line with the full paths. The folder with `pb_data` has to be named, because cron starts somewhere else:
-
-```
-15 3 * * * /home/pi/nenapu/nenapu backup /media/usb/nenapu --dir /home/pi/nenapu/pb_data
-```
-
-**To restore,** stop the server, move the damaged `pb_data` away, and copy the folder to its place. Copy it, do not start the server on the copy itself:
-
-```sh
-cp -a /media/usb/nenapu pb_data
-```
+Everything Nenapu stores lives in one folder, `pb_data/` next to the binary unless you choose another with `--dir`. `nenapu backup FOLDER` copies it to another disk while the server runs, and checks the copy: see [docs/install.md](docs/install.md#4-copy-it-to-another-disk).
 
 The server leaves 500 MB of the disk free. Before that is reached, phones say that the server is full and wait; nothing already stored is lost.
 
@@ -165,14 +112,14 @@ scripts/     build scripts; scripts/ai holds checks for the AI models
 app/         Flutter app for Android, iOS and web (macOS later)
 app/packages/nenapu_ai/   on-device AI: turns pictures and text into vectors
 app/packages/nenapu_media/   gallery access, previews, video playback and the photo editor
-docs/        design.md (what Nenapu is and why) and status.md (what works today)
+docs/        install.md, beta.md, design.md (what Nenapu is and why) and status.md (what works today)
 docs/plans/  the step-by-step build plans, finished and upcoming
 docs/logo/   the logo, for light and dark backgrounds
 ```
 
 ## Built on
 
-[PocketBase](https://pocketbase.io) v0.43.3, MIT licensed.
+[PocketBase](https://pocketbase.io) v0.43.3, MIT licensed. The licences of everything in the server come with each release (`THIRD_PARTY_LICENCES.txt`), and those of the app are in the app under Settings > Licences.
 
 ## License
 

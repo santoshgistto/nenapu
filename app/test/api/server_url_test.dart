@@ -29,6 +29,8 @@ void main() {
     for (final address in [
       'http://192.168.1.20:8090',
       'http://10.0.0.5:8090',
+      'http://100.101.102.103:8090',
+      'http://raspberrypi.tail1234.ts.net:8090',
       'http://172.16.4.4:8090',
       'http://172.31.255.1',
       'http://localhost:8090',
@@ -51,6 +53,9 @@ void main() {
       'http://192.169.1.1',
       'http://[2001:db8::1]:8090',
       'http://10.0.0.5.example.com',
+      'http://100.63.0.1',
+      'http://100.128.0.1',
+      'http://ts.net.example.com',
       'http://256.1.1.1',
       'http://local',
     ]) {

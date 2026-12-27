@@ -11,7 +11,7 @@ flutter test
 flutter run            # on a connected phone, emulator or simulator
 ```
 
-Identifier: `com.santosh.nenapu`. Minimum Android 10 (API 29), iOS 15.
+Identifier: `com.santosh.nenapu`. Minimum Android 10 (API 29), iOS 16. The app has not been run on an iPhone yet.
 
 ## Install on an Android phone without building
 
