@@ -119,6 +119,7 @@ class SettingsScreen extends ConsumerWidget {
             ),
           const Divider(height: 32),
           const VersionTile(),
+          const ProblemTile(),
           const LicencesTile(),
         ],
         if (wide) const Divider(height: 32),

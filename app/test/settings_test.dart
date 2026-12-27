@@ -151,6 +151,11 @@ void main() {
     await open(t);
     await t.tap(find.byTooltip('Settings'));
     await settle(t);
+    await t.scrollUntilVisible(
+      find.text('Licences'),
+      200,
+      scrollable: find.byType(Scrollable).last,
+    );
     await t.tap(find.text('Licences'));
     await t.pump();
     await t.pump(const Duration(seconds: 1));

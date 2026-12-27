@@ -10,6 +10,7 @@ import 'package:workmanager/workmanager.dart';
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session_store.dart';
+import '../problem/problem_log.dart';
 import 'backup_engine.dart';
 import 'backup_health.dart';
 import 'backup_platform.dart' as platform;
@@ -197,7 +198,8 @@ void backgroundBackupDispatcher() {
     try {
       settings = await loadBackupSettings(reload: true);
       if (task != watchBackupTask) await BackgroundBackup.onDevice().run();
-    } on Object {
+    } on Object catch (error, stack) {
+      await noteProblem(error, stack);
       // A failed pass is simply tried again at the next opportunity.
     }
     if (settings != null) {

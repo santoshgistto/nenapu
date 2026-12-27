@@ -18,6 +18,7 @@ import (
 	"nenapu/server/internal/gate"
 	"nenapu/server/internal/memories"
 	"nenapu/server/internal/people"
+	"nenapu/server/internal/report"
 	"nenapu/server/internal/search"
 	"nenapu/server/internal/spaces"
 	"nenapu/server/internal/trash"
@@ -50,6 +51,7 @@ func New() *pocketbase.PocketBase {
 	pb.RootCmd.AddCommand(memories.Commands(pb)...)
 	pb.RootCmd.AddCommand(assets.Commands(pb)...)
 	pb.RootCmd.AddCommand(backup.Commands(pb)...)
+	pb.RootCmd.AddCommand(report.Commands(pb)...)
 
 	Register(pb, opts)
 	disk.ArriveInDataFolder(pb)
