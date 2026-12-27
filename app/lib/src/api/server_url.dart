@@ -60,13 +60,15 @@ List<String> serverUrlCandidates(String input) {
 }
 
 /// Whether [host] is on the home network: this machine, a `.local`
-/// name, or a private or link-local address.
+/// name, or a private or link-local address. Also in a Tailscale network,
+/// which encrypts everything by itself.
 ///
 /// Parsed by hand so it also runs in a browser, where `dart:io` does
 /// not exist.
 bool _isHomeNetwork(String host) {
   final name = host.toLowerCase();
   if (name == 'localhost' || name.endsWith('.local')) return true;
+  if (name.endsWith('.ts.net')) return true;
 
   final v4 = _parseIPv4(name);
   if (v4 != null) {
@@ -74,6 +76,7 @@ bool _isHomeNetwork(String host) {
         v4[0] == 10 ||
         (v4[0] == 172 && v4[1] >= 16 && v4[1] <= 31) ||
         (v4[0] == 192 && v4[1] == 168) ||
+        (v4[0] == 100 && v4[1] >= 64 && v4[1] <= 127) ||
         (v4[0] == 169 && v4[1] == 254);
   }
 

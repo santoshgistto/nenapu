@@ -1,0 +1,25 @@
+# Starts Nenapu with the machine. See docs/install.md.
+[Unit]
+Description=Nenapu photo library
+Wants=network-online.target
+After=network-online.target
+# Waits for the disk that the photos are on.
+RequiresMountsFor=/srv/nenapu
+
+[Service]
+User=nenapu
+ExecStart=/opt/nenapu/nenapu serve --http 0.0.0.0:8090 --dir /srv/nenapu
+Restart=on-failure
+RestartSec=5
+# Files that are arriving and connections of phones.
+LimitNOFILE=8192
+
+# It needs nothing else on this machine.
+NoNewPrivileges=true
+ProtectSystem=strict
+ProtectHome=true
+PrivateTmp=true
+ReadWritePaths=/srv/nenapu
+
+[Install]
+WantedBy=multi-user.target

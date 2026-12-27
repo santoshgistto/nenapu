@@ -1,0 +1,135 @@
+name: Release
+
+# Publishes a version: push a tag such as v0.1.0-beta.1 whose notes are in
+# docs/releases/. A tag with a dash is marked as a pre-release.
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: read
+
+env:
+  FLUTTER: 3.50.4
+
+jobs:
+  server:
+    name: Server
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+      - name: Notes
+        run: test -s "docs/releases/$GITHUB_REF_NAME.md"
+      - uses: actions/setup-go@v5
+        with:
+          go-version-file: server/go.mod
+          cache-dependency-path: server/go.sum
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER }}
+          cache: true
+      - name: Test
+        working-directory: server
+        run: go vet ./... && go test -count=1 ./...
+      - name: Build
+        env:
+          NENAPU_VERSION: ${{ github.ref_name }}
+        run: |
+          scripts/build.sh
+          test -f server/internal/web/dist/main.dart.js
+          scripts/licences.sh > dist/THIRD_PARTY_LICENCES.txt
+      # As somebody would use it, and with a library of the version before.
+      - name: Try it
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          before="$(gh release list --exclude-drafts --limit 1 --json tagName --jq '.[0].tagName // empty')"
+          if [ -n "$before" ]; then
+            gh release download "$before" --pattern nenapu-linux-amd64 --dir "$RUNNER_TEMP/before"
+            chmod +x "$RUNNER_TEMP/before/nenapu-linux-amd64"
+          fi
+          python3 scripts/e2e_backup.py dist/nenapu-linux-amd64 ${before:+"$RUNNER_TEMP/before/nenapu-linux-amd64"}
+          python3 scripts/e2e_gate.py dist/nenapu-linux-amd64
+      - uses: actions/upload-artifact@v4
+        with:
+          name: server
+          path: dist/
+          if-no-files-found: error
+          retention-days: 7
+
+  app:
+    name: Android app
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: app
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          # The number of commits is the build number.
+          fetch-depth: 0
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+      - uses: subosito/flutter-action@v2
+        with:
+          channel: stable
+          flutter-version: ${{ env.FLUTTER }}
+          cache: true
+      - name: Signing key
+        env:
+          KEYSTORE: ${{ secrets.ANDROID_KEYSTORE }}
+          KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE" ] || [ -z "$KEYSTORE_PASSWORD" ]; then
+            echo "::error::The secrets ANDROID_KEYSTORE and ANDROID_KEYSTORE_PASSWORD are missing. See app/README.md."
+            exit 1
+          fi
+          echo "$KEYSTORE" | base64 --decode > "$RUNNER_TEMP/nenapu.jks"
+          echo "NENAPU_KEYSTORE=$RUNNER_TEMP/nenapu.jks" >> "$GITHUB_ENV"
+      - run: flutter pub get
+      - run: flutter test
+      - name: Build
+        env:
+          NENAPU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+        run: |
+          version="${GITHUB_REF_NAME#v}"
+          flutter build apk --release \
+            --build-name="$version" \
+            --build-number="$(git rev-list --count HEAD)" \
+            --dart-define="NENAPU_VERSION=$version"
+          mv build/app/outputs/flutter-apk/app-release.apk nenapu-android.apk
+      - uses: actions/upload-artifact@v4
+        with:
+          name: app
+          path: app/nenapu-android.apk
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    name: Publish
+    needs: [server, app]
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/download-artifact@v4
+        with:
+          path: files
+          merge-multiple: true
+      - name: Publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          cd files
+          sha256sum -- * > ../SHA256SUMS && mv ../SHA256SUMS .
+          case "$GITHUB_REF_NAME" in *-*) kind=--prerelease ;; *) kind=--latest ;; esac
+          gh release create "$GITHUB_REF_NAME" "$kind" \
+            --title "Nenapu ${GITHUB_REF_NAME#v}" \
+            --notes-file "../docs/releases/$GITHUB_REF_NAME.md" \
+            ./*

@@ -5,11 +5,13 @@ import 'src/app.dart';
 import 'src/auth/auth_controller.dart';
 import 'src/backup/backup_platform.dart';
 import 'src/library/tile_size.dart';
+import 'src/settings/model_licences.dart';
 import 'src/problem/problem_log.dart';
 
 Future<void> main() async {
   WidgetsFlutterBinding.ensureInitialized();
   watchForProblems();
+  addModelLicences();
   try {
     await initBackgroundBackup();
   } on Object {
