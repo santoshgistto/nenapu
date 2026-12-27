@@ -1,6 +1,6 @@
 # Nenapu: the first beta
 
-Date: 2026-12-26 · Status: waits for Santosh's approval · Tracking issue #266, milestone **Beta 1**
+Date: 2026-12-26 · Status: steps 2 and 3 built on 2026-12-26; step 1 and section 5 wait for Santosh · Tracking issue #266, milestone **Beta 1**
 
 ## 1. What it is for
 
@@ -40,6 +40,8 @@ Steps 2 and 3 can start now. Step 1 needs Santosh's phone, and step 4 needs othe
 The issues of each step are listed in #266. A problem found on the way joins the milestone only if it can lose photos, show them to others, or stop somebody from installing or backing up.
 
 ## 4. Found while planning
+
+All put right, but for the size of the history.
 
 - **Background backup ends after a week** in which the app was not opened, without a word (#244). This is the most serious one.
 - **Nothing slows down guessing passwords** (#238).

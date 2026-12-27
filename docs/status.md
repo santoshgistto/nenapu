@@ -1,6 +1,6 @@
 # Nenapu: status
 
-As of 2026-12-26, after the repair (issues #213 and #214). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
+As of 2026-12-26, after the work for the first beta (issue #266). The approved design for the new look is in [plans/2026-12-24-nenapu-ui-design.md](plans/2026-12-24-nenapu-ui-design.md); all of it is built; the check on Santosh's phone is left. First-run setup and accounts ([design](plans/2026-12-24-nenapu-first-run-design.md)) are built; their check on the phone is left too. The design is in [design.md](design.md).
 
 The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (foundation, mobile app, AI indexing, media package and photo editor) and kept as history; where they differ from this page, this page and the code are right. The media editor still needs its check on a phone.
 
@@ -9,30 +9,35 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 **Server** (one Go binary, PocketBase v0.43.3)
 - Setup with a code from the terminal; the first account is an admin. On a server from before this, the oldest account becomes one.
 - Accounts with closed sign-up; a personal space is created with each account. Admins add, turn off, reset and remove them; commands `reset-password` and `make-admin` for when no admin can sign in.
-- Photo and video upload (original up to 20 GB, preview up to 20 MB), duplicate rejection per account, albums.
+- Photo and video upload (original up to 20 GB, preview up to 20 MB), duplicate rejection per account, albums. Each file that arrives is compared with its fingerprint. It arrives in the data folder, not in the system's temporary one, and 500 MB of the disk always stay free.
+- `nenapu backup FOLDER` copies the library to another disk while the server runs, only what is new, and compares each file. It never deletes from the copy. `nenapu report` prints how the server is doing, with nothing private in it.
+- Refuses the data of a newer version instead of changing it.
+- Limits what strangers and members can do: what they send and for how long, and how often they may guess a password. See [SECURITY.md](../SECURITY.md).
 - Vector storage (`embeddings`) and search by vector (`POST /api/nenapu/search`), with no ML runtime on the server.
 - Web gallery compiled into the binary and served at `/`. PocketBase's dashboard at `/_/` only with `--dashboard`.
-- Binaries for linux/arm64, linux/amd64 and darwin/arm64 are built by the **Server** workflow when it is run by hand or for a `v*` tag (artifact `nenapu-binaries`).
+- Binaries for linux/arm64, linux/amd64 and darwin/arm64 are built by the **Server** workflow when it is run by hand (artifact `nenapu-binaries`). A `v*` tag publishes a version, with the Android app, through the **Release** workflow.
 
 **App** (Flutter 3.50.4, `com.santosh.nenapu`, Android 10+, iOS 16+)
 - Setting up a new server in two steps, in the gallery and the phone app, ending with what to do next. In wide windows, signing in and setting up have pictures beside the form. Accounts in Settings for admins; own name and password for everyone.
-- A temporary password has to be replaced before anything opens. Sessions are renewed when the app starts.
+- A temporary password has to be replaced before anything opens. Sessions last 90 days from when they were last used, and are renewed by background backup too.
 - Sign-in by server address, with https-then-http fallback for home-network addresses.
 - Timeline, viewer (photos and videos), albums.
 - Moving around (issue #110): a photo opens with the picture already on screen and grows from its tile; the ones on either side are fetched ahead; swiping follows the grid it was opened from. Albums open with their name and last known photos. Back leads to Photos before leaving the app. A refresh keeps the place in the timeline. In the web gallery each photo and album has its own address.
 - Photo editor (Edit in the viewer, not on web): crop and rotate, light and colour, filters, draw, text. Saves a new full-size JPEG to Nenapu, and to the phone's gallery when the original is on the phone.
 - Backup of the phone gallery: SHA-256 check, preview creation, upload, retry with backoff, Wi-Fi only option, count of items waiting (shown on the Backup screen and on the backup button).
-- Background backup on Android through WorkManager.
+- Background backup on Android through WorkManager. When nothing was backed up for three days, a notification says so and why; the Backup page shows the last backup. A server that is away or full is waited for, however long it takes.
+- App and server say their versions in Settings, and which one to update when they do not fit together. Until the stable release there is no code for older versions.
+- Report a problem (Settings): a text of versions, numbers and errors to read, share or copy. Nothing is sent by itself.
 - Side bar on wide windows, narrow side bar on medium ones, bottom bar on phones. Search, backup status and the account button at the top; where search does not run, such as the web gallery, a wide window has the account button at the bottom of the side bar instead. Settings and Backup are screens of their own on a phone; in wider windows the side bar stays, and Your account, Accounts, Backup, Trash and About (and Search and people, where they run) are listed beside the chosen page.
 - Photos side by side by window width (3 on a phone, 6 or more on a desktop), or small ones with more side by side. In wide windows, days (or months) with few photos share a row. Several photos can be ticked and added to an album, taken out of one, or deleted.
 - Viewer: date at the top and actions at the bottom, hidden or shown by a tap. On wide windows the actions are at the top right, details open beside the photo, and there are next and previous buttons, arrow keys and Escape.
-- Favorites: a heart in the viewer, on tiles and for several photos at once, and a Favorites section. Needs a server with the `favorite` field; on an older one the app hides all of it.
-- Photos by day, month or year. A year opens its months straight away, with a way back to the newest. Years needs the same newer server.
+- Favorites: a heart in the viewer, on tiles and for several photos at once, and a Favorites section.
+- Photos by day, month or year. A year opens its months straight away, with a way back to the newest.
 - Search index (a switch in Settings, off by default): indexes photos on the phone with SigLIP 2 while the app is open.
-- Search by description (search bar at the top; not on web).
-- People ([design](plans/2026-12-24-nenapu-people-design.md)): "Group people" in Settings, off by default, looks for faces on the phone while the app is open, after the search index. The People section, on phones and in the web gallery, shows everybody who is in three photos or more; people can be named, joined, hidden and given a cover. Until somebody chooses a cover, it is a clear face that is typical of the person. Nenapu asks "Same person?" when it is not sure. At the top of a person's page, "Change cover" and "Remove wrong photos" show their face from each photo to choose from. A wrong match is corrected there, for several photos at once, or from the details of a photo. All face data can be deleted. On an older server the app hides all of it. **Test report**, below the switch, tests this on the phone: it reads up to 300 photos (or keeps reading them for 15 minutes), measures speed, memory by kind at each step, battery and heat, checks the models against a known portrait, and shows how the faces would be grouped at four levels, as one web page to share, with faces or numbers only. Nothing of it is stored on the server.
-- Trash ([design](plans/2026-12-25-nenapu-trash-design.md)): deleting asks nothing and offers Undo. A deleted photo shows nowhere for 30 days and can be brought back whole from Settings > Trash, where it can also be deleted for good. A backup does not bring it back. Deleting from an app that was not updated goes to the trash too. On an older server the app asks first and has no Trash.
-- Memories, first part ([design](plans/2026-12-25-nenapu-memories-design.md)): a row of cards above Photos with this day in earlier years, chosen by the server without people having to do anything; a card opens like an album and can be sent away. Somebody with a name and photos from three years or more gets a card too, "Amma through the years", one person a day. Photos that look alike, that are no real photos, that have no preview, or whose date is only a guess are left out. `nenapu try-memories page.html` shows a page of what would be chosen, and prints how many photos have a place.
+- Search by description (search bar at the top; not on web). What probably does not match is behind "Show weaker matches", with a number on each photo to choose the limit from.
+- People ([design](plans/2026-12-24-nenapu-people-design.md)): "Group people" in Settings, off by default, looks for faces on the phone while the app is open, after the search index. The People section, on phones and in the web gallery, shows everybody who is in three photos or more; people can be named, joined, hidden and given a cover. Until somebody chooses a cover, it is a clear face that is typical of the person. Nenapu asks "Same person?" when it is not sure. At the top of a person's page, "Change cover" and "Remove wrong photos" show their face from each photo to choose from. A wrong match is corrected there, for several photos at once, or from the details of a photo. All face data can be deleted. **Test report**, below the switch, tests this on the phone: it reads up to 300 photos (or keeps reading them for 15 minutes), measures speed, memory by kind at each step, battery and heat, checks the models against a known portrait, and shows how the faces would be grouped at four levels, as one web page to share, with faces or numbers only. Nothing of it is stored on the server.
+- Trash ([design](plans/2026-12-25-nenapu-trash-design.md)): deleting asks nothing and offers Undo. A deleted photo shows nowhere for 30 days and can be brought back whole from Settings > Trash, where it can also be deleted for good. A backup does not bring it back. Deleting from any app goes to the trash.
+- Memories, first part ([design](plans/2026-12-25-nenapu-memories-design.md)): a row of cards above Photos with this day in earlier years, chosen by the server without people having to do anything; a card opens like an album and can be sent away, and Settings brings back what was. Somebody with a name and photos from three years or more gets a card too, "Amma through the years", one person a day. Photos that look alike, that are no real photos, that have no preview, or whose date is only a guess are left out. `nenapu try-memories page.html` shows a page of what would be chosen, and prints how many photos have a place.
 - Whole originals and right dates ([design](plans/2026-12-26-nenapu-repair-design.md)): the app asks Android for the place of photos, without which Android blanks it in every file; backup goes on without it and says so. A photo without a date of its own takes it from its name, then from the file, and the details say so. "Complete your backup" on the Backup page corrects what was backed up before that: dates and places first, then the files themselves, and missing previews. The server replaces a file only by one that differs in nothing but what was blanked. A whole file that is uploaded as new completes its blanked copy too, so a phone that has lost its list makes no second photos.
 - `nenapu join-copies` counts photos that are there twice, blanked and whole; with `--yes`, and the server stopped, it makes one of each two (issue #226). On 2026-12-26 it brought Santosh's library back from 1,231 to 848, after the app had to be uninstalled because every APK had another signature.
 - Android APK built by the **App** workflow when it is run by hand (artifact `nenapu-android`).
@@ -52,6 +57,10 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 | Trash, end to end | `scripts/e2e_trash.py` against a real binary: 12 checks, and the clean-up at the start after moving dates back in the database. Deleting, Undo and the Trash page in Chrome, wide and phone-sized. An independent review of the whole change found nine things, all put right with a test each |
 | Memories, end to end | `scripts/e2e_memories.py` against a real binary: 9 checks with made-up photos of two people. In Chrome, wide and phone-sized, outside network blocked: the row, opening a card and moving through it, sending a person away and Undo |
 | Completing a backup, end to end | `app/test_server/repair_test.dart`: the app's own backup and repair against a real binary, with made-up photos and a video blanked the way Android's source does it, compared byte for byte afterwards; also an edited, a deleted and a trashed one, and backing up once more with the phone's list lost. An upload that took 5½ minutes arrived whole. An independent review found eight things, one of them critical (the app could not tell a blanked file from a whole one on Android 11 and later); all put right, with tests |
+| Strangers and members who mean harm | An independent review attacked a running server and found eleven things, five of them serious; put right with a test each, but for what SECURITY.md names. `scripts/e2e_gate.py`: 8 checks from outside, and a slow upload of six and a half minutes |
+| A full disk | `scripts/e2e_full_disk.py`: a real small disk filled to the last byte, 12 checks |
+| Copying, restoring, updating | `scripts/e2e_backup.py`: copied while photos arrived and were deleted, a server started on the copy, every file compared; updated from the server of before this work. Also with the ARM binary, emulated |
+| A large library | `scripts/measure_large.py` with 20,000 photos and 50,000 faces on two x86 cores: photos 0.05 s, people 0.4 to 0.8 s, search 0.03 s after the first, memories 0.7 s, 500 photos deleted for good 0.7 s, 295 MB of memory |
 | App logic | 672 Flutter tests in the app, and the packages' own, in CI; one-off runs against a real server for sign-in, albums, backup, indexing requests, search, saving an edit and sending faces |
 | Indexing and search, end to end | `scripts/ai/e2e_search.py` against a real binary with the real model files: 27 sample pictures, 12 searches, 10 right at the top (see PR #84) |
 | People, end to end | `scripts/ai/e2e_people.py` against a real binary with the real models. Strictness: 479 faces from Santosh's family photos, children included, checked by him (`scripts/ai/try_faces.py`). Screens in Chrome with real faces, wide and phone-sized, outside network blocked |
@@ -76,8 +85,9 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 - Grouping people on a phone: heat over a long run (only 3 minutes measured), and correcting people by hand.
 - Placing faces on a Raspberry Pi (one among 100,000 took 26 ms on two x86 cores).
 - Anything on iOS.
-- The arm64 and macOS binaries with the web gallery inside (they build; nobody has run them).
-- The release-on-tag workflow.
+- The macOS binary, and the ARM one on a real machine. Starting with the machine as docs/install.md says.
+- The Release workflow: it needs the signing key and a tag.
+- The notification that backup stands still, and the APK since that came in (it brings `flutter_local_notifications`).
 - Viewer zoom, details, delete and video playback in a browser.
 - Search speed on a Raspberry Pi (100,000 vectors took about 135 ms on two x86 cores).
 
@@ -94,7 +104,7 @@ The build plans are in [plans/](plans/). The four up to 2026-12-23 are built (fo
 | `package:flutter/material.dart` | `package:material_ui` | Deprecated in Flutter 3.50 |
 | Sign-up open (PocketBase default) | Closed | Santosh's choice |
 | Web shell placeholder | Full web gallery in the binary | Build order step 3 |
-| CI builds the APK and binaries on every change | Tests on pull requests only; APK and binaries by hand or on a tag | The repository is private; saves Actions minutes |
+| CI builds the APK and binaries on every change | Tests on pull requests only; APK and binaries by hand, or published by a tag | The repository is private; saves Actions minutes |
 | Vector uploads wait for Wi-Fi | Off Wi-Fi, photos on the phone are still indexed and their 4 KB vectors uploaded; model and picture downloads wait | Avoids a local queue of vectors |
 | Phone test picks the image model file | Half precision used without the measurements | Indexing and search ran on the phone; full precision gives the same vectors if a switch is ever needed |
 | Web session in secure storage | Browser local storage on web | Secure storage fails on a plain http address |
@@ -104,8 +114,8 @@ Other choices made while building: Riverpod 3 and go_router for app structure; u
 
 ## Known gaps
 
-- A session lasts a week from when the app was last opened. Background backup alone does not renew it.
-- Search has no score cut-off: it returns the closest 60 photos however weak the match, so a small library shows everything, in ranked order.
+- The app does not check that it talks to its own server when it is on another Wi-Fi without HTTPS.
+- The limit for a search match comes from sample pictures, not from a real library.
 - Indexing runs only while the app is open and has no battery or heat throttle.
 - A photo that cannot be read for indexing is retried only after the app restarts.
 - Kannada search gave wrong results in small tests.
@@ -133,4 +143,4 @@ Every change: GitHub issue, then a branch, then a pull request that closes the i
 
 ## Next
 
-The first beta, [planned](plans/2026-12-26-nenapu-beta.md) in issue #266 and waiting for Santosh's approval. Its issues are in the milestone **Beta 1**; everything else that is wanted, the known gaps above included, is in **After the beta**. Trips and the Highlights page wait for about 200 photos with a place; there are 39.
+The [first beta](plans/2026-12-26-nenapu-beta.md), issue #266. What could be done without a phone, other machines or a decision is done. Left are Santosh's own library, his decisions on testers, the repository, Firebase and the name, and trying it on a Raspberry Pi, a Mac and other phones.
