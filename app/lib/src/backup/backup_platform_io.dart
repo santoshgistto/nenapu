@@ -7,7 +7,9 @@ import 'package:workmanager/workmanager.dart';
 
 import 'background_backup.dart';
 import 'background_scheduler.dart';
+import 'backup_health.dart';
 import 'backup_store.dart';
+import 'phone_notifier.dart';
 import 'workmanager_scheduler.dart';
 import 'sqlite_backup_store.dart';
 
@@ -24,6 +26,10 @@ Future<BackupStore> openBackupStore() async {
 BackgroundScheduler createBackgroundScheduler() => Platform.isAndroid
     ? const WorkmanagerScheduler()
     : const NoBackgroundScheduler();
+
+/// Only Android backs up on its own, so only there can it stop unnoticed.
+BackupNotifier createBackupNotifier() =>
+    Platform.isAndroid ? const PhoneNotifier() : const NoBackupNotifier();
 
 /// Tells Android which function to run for background work. Called once
 /// when the app starts.

@@ -37,6 +37,9 @@ class FakeServer {
   /// When set, every authenticated request is answered with 401.
   bool sessionExpired = false;
 
+  /// The token that renewing a session gives, if another one.
+  String? renewedToken;
+
   final requests = <http.Request>[];
 
   /// Asset records, as the server would return them, newest first.
@@ -626,7 +629,10 @@ class FakeServer {
     if (_trashRoutes(request) case final answer?) return answer;
     if (_memoryRoutes(request) case final answer?) return answer;
     if (path == '/api/collections/users/auth-refresh') {
-      return _json(200, {'token': token, 'record': accountRecord});
+      return _json(200, {
+        'token': renewedToken ?? token,
+        'record': accountRecord,
+      });
     }
     if (path == '/api/collections/users/records/$userId') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;

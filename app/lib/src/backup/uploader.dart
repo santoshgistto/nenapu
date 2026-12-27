@@ -70,6 +70,11 @@ class UploadRetryable extends UploadResult {
   final String reason;
 }
 
+/// The server has no room left for any file.
+class UploadServerFull extends UploadResult {
+  const UploadServerFull();
+}
+
 /// The server will not take this file; trying again will not help.
 class UploadRejected extends UploadResult {
   const UploadRejected(this.reason);

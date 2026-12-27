@@ -1,8 +1,10 @@
+import 'package:clock/clock.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_media/nenapu_media.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
+import '../library/timeline.dart' show dayLabel;
 import '../settings/settings_frame.dart';
 import 'backup_controller.dart';
 import 'backup_settings.dart';
@@ -160,6 +162,14 @@ class _Progress extends StatelessWidget {
         'Some items will be tried again soon',
         Icons.schedule,
       ),
+      BackupPhase.serverAway => (
+        "Your server can't be reached right now",
+        Icons.cloud_off_outlined,
+      ),
+      BackupPhase.serverFull => (
+        'Your server has no room left',
+        Icons.sd_card_alert_outlined,
+      ),
       BackupPhase.sessionEnded => (
         'Sign in again to continue',
         Icons.lock_outline,
@@ -182,6 +192,11 @@ class _Progress extends StatelessWidget {
           backgroundColor: theme.colorScheme.surface,
         ),
         StatusLine(icon: icon, text: label),
+        if (status.lastGood case final lastGood?)
+          StatusLine(
+            icon: Icons.history,
+            text: 'Last backup: ${dayAndTime(context, lastGood)}',
+          ),
         if (status.waiting > 0)
           StatusLine(
             icon: Icons.hourglass_empty,
@@ -195,6 +210,15 @@ class _Progress extends StatelessWidget {
       ],
     );
   }
+}
+
+/// "Today, 14:05", with the time in the phone's own way.
+String dayAndTime(BuildContext context, DateTime at) {
+  final time = MaterialLocalizations.of(context).formatTimeOfDay(
+    TimeOfDay.fromDateTime(at),
+    alwaysUse24HourFormat: MediaQuery.alwaysUse24HourFormatOf(context),
+  );
+  return '${dayLabel(at, today: clock.now())}, $time';
 }
 
 /// The phone keeps back where photos were taken.

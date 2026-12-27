@@ -1,5 +1,6 @@
 import 'dart:async';
 
+import 'package:clock/clock.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:nenapu_media/nenapu_media.dart';
@@ -9,6 +10,7 @@ import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../auth/session_store.dart';
 import 'backup_engine.dart';
+import 'backup_health.dart';
 import 'backup_platform.dart' as platform;
 import 'backup_settings.dart';
 import 'backup_store.dart';
@@ -32,11 +34,31 @@ enum BackgroundOutcome {
   /// Wi-Fi only is on and the phone is on mobile data.
   waitingForWifi,
 
+  /// The server did not answer.
+  serverAway,
+
+  /// The server has no room left.
+  serverFull,
+
+  /// Nothing of what is waiting got through.
+  stuck,
+
   /// The app itself is working through the queue right now.
   busyElsewhere,
 
   /// It worked through what it could.
-  ran,
+  ran;
+
+  /// What stood in the way of a backup, or null if nothing did.
+  BackupTrouble? get trouble => switch (this) {
+    signedOut => BackupTrouble.signedOut,
+    noAccess => BackupTrouble.noAccess,
+    waitingForWifi => BackupTrouble.noWifi,
+    serverAway => BackupTrouble.serverAway,
+    serverFull => BackupTrouble.serverFull,
+    stuck => BackupTrouble.stuck,
+    turnedOff || busyElsewhere || ran => null,
+  };
 }
 
 /// One pass of backup with no app on screen.
@@ -84,7 +106,17 @@ class BackgroundBackup {
   /// starting new items a little before that.
   final Duration budget;
 
+  /// Backs up what it can, and notes how that went for [watchBackup].
   Future<BackgroundOutcome> run() async {
+    final outcome = await _run();
+    if (outcome != BackgroundOutcome.turnedOff &&
+        outcome != BackgroundOutcome.busyElsewhere) {
+      await noteBackup(outcome.trouble, clock.now());
+    }
+    return outcome;
+  }
+
+  Future<BackgroundOutcome> _run() async {
     final settings = await loadSettings();
     if (!settings.enabled) return BackgroundOutcome.turnedOff;
 
@@ -92,7 +124,7 @@ class BackgroundBackup {
     final restored = saved == null
         ? null
         : restoreSession(saved, httpClientFactory: httpClientFactory);
-    if (restored == null) return BackgroundOutcome.signedOut;
+    if (saved == null || restored == null) return BackgroundOutcome.signedOut;
 
     if (await library.currentPermission() == LocalPermission.denied) {
       return BackgroundOutcome.noAccess;
@@ -120,12 +152,25 @@ class BackgroundBackup {
       if (settings.wifiOnly && !await isUnmetered()) {
         return BackgroundOutcome.waitingForWifi;
       }
+      // Also tells whether the server is there at all, which an empty
+      // queue would not.
+      if (!await renewSession(session, saved, restored)) {
+        return BackgroundOutcome.serverAway;
+      }
+      final before = await store.counts();
       await engine.run(budget: budget);
       if (engine.lastRunWasLockedOut) return BackgroundOutcome.busyElsewhere;
       // The engine pauses itself only when the server rejects the session.
-      return engine.isPaused
-          ? BackgroundOutcome.signedOut
-          : BackgroundOutcome.ran;
+      if (engine.isPaused) return BackgroundOutcome.signedOut;
+      return switch (engine.serverTrouble) {
+        ServerTrouble.away => BackgroundOutcome.serverAway,
+        ServerTrouble.full => BackgroundOutcome.serverFull,
+        null when isStuck(before, await store.counts()) =>
+          BackgroundOutcome.stuck,
+        null => BackgroundOutcome.ran,
+      };
+    } on Unauthorized {
+      return BackgroundOutcome.signedOut;
     } finally {
       await engine.dispose();
     }
@@ -140,10 +185,22 @@ void backgroundBackupDispatcher() {
     BackupSettings? settings;
     try {
       settings = await loadBackupSettings(reload: true);
-      await BackgroundBackup.onDevice().run();
+      if (task != watchBackupTask) await BackgroundBackup.onDevice().run();
     } on Object {
       // A failed pass is simply tried again at the next opportunity.
     }
+    if (settings != null) {
+      try {
+        await watchBackup(
+          enabled: settings.enabled,
+          notifier: platform.createBackupNotifier(),
+          now: clock.now(),
+        );
+      } on Object {
+        // Looked at again next time.
+      }
+    }
+    if (task == watchBackupTask) return true;
     // The new-photo trigger fires once; arm it again for next time.
     if (settings != null && settings.enabled) {
       try {

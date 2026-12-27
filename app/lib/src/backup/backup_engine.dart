@@ -4,6 +4,7 @@ import 'dart:io';
 import 'package:crypto/crypto.dart';
 import 'package:flutter/foundation.dart' show compute;
 import 'package:nenapu_media/nenapu_media.dart';
+import 'package:pocketbase/pocketbase.dart' show ClientException;
 
 import '../api/nenapu_client.dart';
 import 'backup_store.dart';
@@ -41,6 +42,9 @@ class BackupProgress {
   int get remaining => total - done - failed;
 }
 
+/// What keeps the server from taking anything at all.
+enum ServerTrouble { away, full }
+
 /// Works through the backup queue: fingerprint each item, skip what the
 /// server already has, upload the rest, and retry what fails.
 class BackupEngine {
@@ -70,6 +74,11 @@ class BackupEngine {
   ];
   static const _laterWait = Duration(hours: 2);
 
+  /// How long to leave the server alone when it did not answer, or had no
+  /// room left.
+  static const _awayWait = Duration(minutes: 5);
+  static const _fullWait = Duration(minutes: 30);
+
   final BackupStore store;
   final LocalLibrary library;
   final Uploader uploader;
@@ -94,6 +103,11 @@ class BackupEngine {
   /// or the background task) was already working through the queue.
   bool get lastRunWasLockedOut => _lockedOut;
   bool _lockedOut = false;
+
+  /// Why the last [run] ended early, if the server was the reason. That is
+  /// not held against the items: they wait for as long as it takes.
+  ServerTrouble? get serverTrouble => _serverTrouble;
+  ServerTrouble? _serverTrouble;
 
   final _progress = StreamController<BackupProgress>.broadcast();
   final _current = <String>{};
@@ -157,6 +171,7 @@ class BackupEngine {
       (_) => keepLock().ignore(),
     );
     _interrupted = false;
+    _serverTrouble = null;
     try {
       final deadline = budget == null ? null : _now().add(budget);
       if (!_tidied) {
@@ -167,7 +182,7 @@ class BackupEngine {
       }
       await store.resetInterrupted();
       bool? repairing;
-      while (!_paused && !lost) {
+      while (!_paused && !lost && _serverTrouble == null) {
         if (deadline != null && !_now().isBefore(deadline)) break;
         final batch = await store.due(_now(), limit: concurrency);
         if (batch.isNotEmpty) {
@@ -266,6 +281,13 @@ class BackupEngine {
     } on Unauthorized {
       await _sessionEnded(item);
       return;
+    } on ClientException catch (e) {
+      if (e.statusCode == 0 || e.statusCode >= 500) {
+        await _serverHasTrouble(item, ServerTrouble.away);
+      } else {
+        await _retryLater(item, 'The server had a problem (${e.statusCode}).');
+      }
+      return;
     } on Object {
       await _retryLater(item, "Couldn't reach the server.");
       return;
@@ -314,6 +336,8 @@ class BackupEngine {
         await _done(item, item.remoteId, looked: 0);
       case UploadUnauthorized():
         await _sessionEnded(item);
+      case UploadServerFull():
+        await _serverHasTrouble(item, ServerTrouble.full);
       case UploadRetryable(:final reason):
         await _retryLater(item, reason);
       case UploadRejected(:final reason):
@@ -342,6 +366,20 @@ class BackupEngine {
   Future<void> _sessionEnded(BackupItem item) {
     _paused = true;
     return store.update(item.copyWith(state: BackupState.pending));
+  }
+
+  /// The server takes nothing right now: stop, and try this one again
+  /// after a while.
+  Future<void> _serverHasTrouble(BackupItem item, ServerTrouble trouble) {
+    _serverTrouble = trouble;
+    return store.update(
+      item.copyWith(
+        state: BackupState.pending,
+        nextAttemptAt: _now().add(
+          trouble == ServerTrouble.away ? _awayWait : _fullWait,
+        ),
+      ),
+    );
   }
 
   Future<void> _retryLater(BackupItem item, String reason) {

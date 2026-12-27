@@ -146,6 +146,9 @@ class EditSaver {
         UploadUnauthorized() => const EditNotSaved(
           'Your session has ended. Sign in again to save to Nenapu.',
         ),
+        UploadServerFull() => const EditNotSaved(
+          'Your server has no room left.',
+        ),
         UploadRejected(:final reason) => EditNotSaved(reason),
         UploadRetryable() => _failed(localId),
       };
