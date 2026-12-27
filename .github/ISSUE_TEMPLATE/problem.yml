@@ -1,0 +1,32 @@
+name: Something does not work
+description: Tell us what went wrong
+labels: [bug]
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please send no photos, names, passwords or addresses. A hole that lets somebody see what they should not: see SECURITY.md instead.
+  - type: textarea
+    id: what
+    attributes:
+      label: What did you do, what happened, and what did you expect?
+    validations:
+      required: true
+  - type: textarea
+    id: report
+    attributes:
+      label: The app's report
+      description: In the app, Settings > Report a problem > Copy. Read it before you paste it.
+      render: text
+  - type: textarea
+    id: server
+    attributes:
+      label: The server's report
+      description: On the server's machine, `./nenapu report`. Only if the server may have to do with it.
+      render: text
+  - type: checkboxes
+    id: lost
+    attributes:
+      label: Is a photo lost, or was one shown to somebody else?
+      options:
+        - label: "Yes. This comes first."

@@ -19,6 +19,7 @@ import 'library/timeline_screen.dart';
 import 'people/people_screen.dart';
 import 'people/person_screen.dart';
 import 'search/search_screen.dart';
+import 'problem/problem_screen.dart';
 import 'report/report_screen.dart';
 import 'settings/about_screen.dart';
 import 'settings/search_settings_screen.dart';
@@ -46,6 +47,7 @@ abstract final class Routes {
   static const searchSettings = '/settings/search';
   static const trash = '/settings/trash';
   static const about = '/settings/about';
+  static const problem = '/settings/problem';
   static const testReport = '/settings/test-report';
 
   static String asset(String id) => '/asset/$id';
@@ -164,6 +166,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                         parentNavigatorKey: root,
                         pageBuilder: (context, state) =>
                             _settingsPage(context, state, const AboutScreen()),
+                      ),
+                      GoRoute(
+                        path: 'problem',
+                        parentNavigatorKey: root,
+                        builder: (context, state) => const ProblemScreen(),
                       ),
                       GoRoute(
                         path: 'test-report',

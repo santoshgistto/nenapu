@@ -1,8 +1,10 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../auth/auth_controller.dart';
+import '../router.dart';
 import '../version/server_version.dart';
 import '../version/version.dart';
 import 'settings_frame.dart';
@@ -23,6 +25,7 @@ class AboutScreen extends ConsumerWidget {
             subtitle: SelectableText(serverUrl),
           ),
         const VersionTile(),
+        const ProblemTile(),
         const LicencesTile(),
       ],
     ),
@@ -44,6 +47,18 @@ class VersionTile extends ConsumerWidget {
       ),
     );
   }
+}
+
+class ProblemTile extends StatelessWidget {
+  const ProblemTile({super.key});
+
+  @override
+  Widget build(BuildContext context) => ListTile(
+    leading: const Icon(Icons.flag_outlined),
+    title: const Text('Report a problem'),
+    trailing: const Icon(Icons.chevron_right),
+    onTap: () => context.push(Routes.problem),
+  );
 }
 
 class LicencesTile extends StatelessWidget {
