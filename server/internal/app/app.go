@@ -11,6 +11,7 @@ import (
 
 	"nenapu/server/internal/accounts"
 	"nenapu/server/internal/assets"
+	"nenapu/server/internal/backup"
 	"nenapu/server/internal/disk"
 	"nenapu/server/internal/embeddings"
 	"nenapu/server/internal/memories"
@@ -38,9 +39,11 @@ func New() *pocketbase.PocketBase {
 	pb.RootCmd.AddCommand(accounts.Commands(pb)...)
 	pb.RootCmd.AddCommand(memories.Commands(pb)...)
 	pb.RootCmd.AddCommand(assets.Commands(pb)...)
+	pb.RootCmd.AddCommand(backup.Commands(pb)...)
 
 	Register(pb, opts)
 	disk.ArriveInDataFolder(pb)
+	version.RefuseNewerData(pb)
 	return pb
 }
 

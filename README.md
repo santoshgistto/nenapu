@@ -58,7 +58,7 @@ The code is made afresh at every start and works only until the server is set up
 
 Without `--http 0.0.0.0:8090` only the machine itself can reach the server.
 
-**Updating a server you already use:** copy its `pb_data/` folder first. At the first start, the oldest account becomes the admin and the terminal says which one.
+**Updating a server you already use:** make a copy first (see [Data and backup](#data-and-backup)), then replace the binary and start it. Until the first stable version, update the server and the apps together: they say so when they do not fit. An older server does not start on the data of a newer one, so the way back is the copy.
 
 ## Search by description
 
@@ -105,9 +105,31 @@ Nenapu is built on PocketBase, whose own dashboard you should not need. It is cl
 
 ## Data and backup
 
-Everything Nenapu stores lives in the `pb_data/` folder next to the binary: the database and every uploaded file. To back up, stop the server and copy that folder. To restore, put it back.
+Everything Nenapu stores lives in the `pb_data/` folder next to the binary: the database and every uploaded file. Use an SSD or hard drive for it, not a Raspberry Pi's SD card.
 
-Use an SSD or hard drive for `pb_data/`, not a Raspberry Pi's SD card.
+**Copy it to another disk, every night if you can.** A phone that backs up to Nenapu is one copy, and Nenapu is the second; a photo deleted from the phone is then only here. This works while the server runs:
+
+```sh
+./nenapu backup /media/usb/nenapu
+```
+
+- The first time it copies everything, after that only what is new, and compares each file after writing it. `--check-all` also reads everything that was copied before.
+- It never deletes from the copy, so what somebody deletes by mistake is still there. The databases of the last 14 copies are kept in `earlier/`.
+- It ends with an error when something is missing or damaged on the server itself.
+
+For every night at 3:15 on Linux, run `crontab -e` and add a line with the full paths. The folder with `pb_data` has to be named, because cron starts somewhere else:
+
+```
+15 3 * * * /home/pi/nenapu/nenapu backup /media/usb/nenapu --dir /home/pi/nenapu/pb_data
+```
+
+**To restore,** stop the server, move the damaged `pb_data` away, and copy the folder to its place. Copy it, do not start the server on the copy itself:
+
+```sh
+cp -a /media/usb/nenapu pb_data
+```
+
+The server leaves 500 MB of the disk free. Before that is reached, phones say that the server is full and wait; nothing already stored is lost.
 
 ## Build from source
 
