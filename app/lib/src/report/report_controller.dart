@@ -6,7 +6,6 @@ import 'package:flutter/services.dart' show rootBundle;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nenapu_ai/nenapu_ai.dart';
 import 'package:nenapu_media/nenapu_media.dart' show LocalPermission;
-import 'package:pocketbase/pocketbase.dart' show ClientException;
 import 'package:share_plus/share_plus.dart';
 
 import '../api/nenapu_client.dart';
