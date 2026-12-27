@@ -19,6 +19,9 @@ enum BackupTrouble {
   /// The server has no room left.
   serverFull,
 
+  /// The app and the server do not fit together.
+  needsUpdate,
+
   /// The server answers, but nothing that is waiting gets through.
   stuck,
 }
@@ -172,6 +175,7 @@ String whatToDo(BackupTrouble? trouble) => switch (trouble) {
   BackupTrouble.noWifi => 'Connect to Wi-Fi, or allow mobile data in Nenapu.',
   BackupTrouble.serverAway => 'Your server could not be reached. Is it on?',
   BackupTrouble.serverFull => 'Your server has no room left.',
+  BackupTrouble.needsUpdate => 'The app or your server needs an update.',
   BackupTrouble.stuck =>
     'Some photos do not get through. Open Nenapu to see '
         'why.',

@@ -80,6 +80,9 @@ jobs:
         working-directory: app
     steps:
       - uses: actions/checkout@v4
+        with:
+          # The number of commits is the build number.
+          fetch-depth: 0
       - uses: actions/setup-java@v4
         with:
           distribution: temurin
@@ -107,7 +110,15 @@ jobs:
       - name: Build
         env:
           NENAPU_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
-        run: flutter build apk --release
+        # Android takes only an APK with the same build number or a higher
+        # one, and the number of commits only grows.
+        run: |
+          version="$(git describe --tags --always)"
+          version="${version#v}"
+          flutter build apk --release \
+            --build-name="$version" \
+            --build-number="$(git rev-list --count HEAD)" \
+            --dart-define="NENAPU_VERSION=$version"
       - name: Upload APK
         uses: actions/upload-artifact@v4
         with:

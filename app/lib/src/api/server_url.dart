@@ -8,6 +8,12 @@ enum ServerCheckFailure implements Exception {
 
   /// Plain http to an address outside the home network.
   insecureNotAllowed,
+
+  /// A Nenapu server, but newer than this app.
+  appIsOld,
+
+  /// A Nenapu server, but older than this app.
+  serverIsOld,
 }
 
 /// Turns what the user typed into the server's base address.

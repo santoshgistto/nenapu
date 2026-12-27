@@ -18,6 +18,12 @@ if [ "$#" -gt 0 ]; then
   targets=("$@")
 fi
 
+# A release says so with NENAPU_VERSION; other builds are named after their
+# commit.
+version="${NENAPU_VERSION:-$(git -C "$root" describe --tags --always --dirty)}"
+version="${version#v}"
+echo "this is Nenapu $version"
+
 # Start from an empty web folder so a stale build is never bundled.
 find "$web_dist" -mindepth 1 ! -name .gitkeep -delete
 
@@ -32,7 +38,8 @@ else
     flutter pub get
     # --no-web-resources-cdn bundles the rendering engine, so the
     # gallery works on a home network with no internet access.
-    flutter build web --release --no-web-resources-cdn
+    flutter build web --release --no-web-resources-cdn \
+      --dart-define="NENAPU_VERSION=$version"
   )
   cp -R "$root/app/build/web/." "$web_dist/"
 fi
@@ -45,5 +52,6 @@ for target in "${targets[@]}"; do
   arch="${target#*/}"
   bin="$out/nenapu-$os-$arch"
   echo "building $bin"
-  CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath -ldflags "-s -w" -o "$bin" .
+  CGO_ENABLED=0 GOOS="$os" GOARCH="$arch" go build -trimpath \
+    -ldflags "-s -w -X nenapu/server/internal/version.Version=$version" -o "$bin" .
 done

@@ -3,6 +3,8 @@ import 'package:material_ui/material_ui.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 
 import '../auth/auth_controller.dart';
+import '../version/server_version.dart';
+import '../version/version.dart';
 import 'settings_frame.dart';
 
 /// Which server this is, and the licences.
@@ -20,10 +22,28 @@ class AboutScreen extends ConsumerWidget {
             title: const Text('Server address'),
             subtitle: SelectableText(serverUrl),
           ),
+        const VersionTile(),
         const LicencesTile(),
       ],
     ),
   );
+}
+
+/// Which app and which server this is.
+class VersionTile extends ConsumerWidget {
+  const VersionTile({super.key});
+
+  @override
+  Widget build(BuildContext context, WidgetRef ref) {
+    final server = ref.watch(serverVersionProvider)?.version ?? '';
+    return ListTile(
+      leading: const Icon(Icons.info_outline),
+      title: const Text('Version'),
+      subtitle: SelectableText(
+        ['App $appVersion', if (server.isNotEmpty) 'Server $server'].join('\n'),
+      ),
+    );
+  }
 }
 
 class LicencesTile extends StatelessWidget {

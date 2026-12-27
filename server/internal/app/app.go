@@ -17,6 +17,7 @@ import (
 	"nenapu/server/internal/search"
 	"nenapu/server/internal/spaces"
 	"nenapu/server/internal/trash"
+	"nenapu/server/internal/version"
 	"nenapu/server/internal/web"
 	_ "nenapu/server/migrations"
 )
@@ -25,6 +26,7 @@ import (
 // commands. Start it with Execute.
 func New() *pocketbase.PocketBase {
 	pb := pocketbase.New()
+	pb.RootCmd.Version = version.Version
 	opts := &accounts.Options{}
 
 	serve := cmd.NewServeCommand(pb, true)
@@ -51,6 +53,7 @@ func Register(app core.App, opts *accounts.Options) {
 	search.Register(app)
 	trash.Register(app)
 	memories.Register(app)
+	version.Register(app)
 	web.Register(app)
 	allowLargeFiles(app)
 }
