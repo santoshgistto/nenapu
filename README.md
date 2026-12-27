@@ -99,6 +99,12 @@ When no admin can sign in, run these on the server's machine. The server can kee
 ./nenapu make-admin you@example.com
 ```
 
+### Who can reach the server
+
+Nenapu speaks plain HTTP. That is fine inside your home. **Do not open its port on your router:** passwords and photos would travel readable for everybody in between. See [SECURITY.md](SECURITY.md) for what the server does against strangers, and for what it does not.
+
+If a proxy such as Caddy runs on another machine than Nenapu, start the server with `--trusted-proxy ADDRESS`. Otherwise it takes everybody for one visitor, and one person's wrong passwords keep the others out for a while.
+
 ### PocketBase's dashboard
 
 Nenapu is built on PocketBase, whose own dashboard you should not need. It is closed: `/_/` is not found and PocketBase's superusers cannot sign in. For maintenance, start the server with `--dashboard`, and create a superuser with `./nenapu superuser upsert EMAIL PASSWORD`. A superuser can read and change everything.

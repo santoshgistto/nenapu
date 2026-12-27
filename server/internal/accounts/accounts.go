@@ -11,6 +11,8 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+
+	"nenapu/server/internal/gate"
 )
 
 // Fields of a user that only the server and its admins change.
@@ -25,8 +27,8 @@ const alphabet = "ABCDEFGHJKMNPQRSTUVWXYZ23456789"
 
 // Options are chosen when the server starts.
 type Options struct {
-	// Dashboard opens PocketBase's own dashboard, for maintenance.
-	Dashboard bool
+	// Gate also says whether PocketBase's own dashboard is open.
+	Gate gate.Options
 
 	// NewCode and Now are replaced in tests.
 	NewCode func() string
@@ -71,7 +73,7 @@ func Register(app core.App, opts *Options) {
 					Address:   homeAddress(),
 					Program:   os.Args[0],
 					Code:      s.code,
-					Dashboard: opts.Dashboard,
+					Dashboard: opts.Gate.Dashboard,
 				})
 			}
 		}

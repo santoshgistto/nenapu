@@ -41,6 +41,9 @@ class FakeServer {
   /// What is left on the server's disk, in bytes.
   int freeRoom = 512300000000;
 
+  /// Whether there were too many wrong passwords.
+  bool refusesGuesses = false;
+
   /// Which apps the server fits; see Fitting.
   int serverFit = fit;
 
@@ -578,6 +581,7 @@ class FakeServer {
       return _json(200, {'fit': serverFit, 'version': '9.8.7'});
     }
     if (path == '/api/collections/users/auth-with-password') {
+      if (refusesGuesses) return _json(429, {'status': 429, 'message': ''});
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (!needsSetup &&
           body['identity'] == email &&

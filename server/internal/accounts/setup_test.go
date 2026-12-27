@@ -178,10 +178,10 @@ func TestDashboard(t *testing.T) {
 	for _, url := range []string{"/_", "/_/", "/_/index.html"} {
 		do(t, app, call{method: "GET", url: url, status: 404})
 	}
-	signInRoot(403)
+	signInRoot(404)
 	do(t, app, call{method: "GET", url: "/", status: 200, want: []string{"<"}})
 
-	opts.Dashboard = true
+	opts.Gate.Dashboard = true
 	signInRoot(200)
 }
 

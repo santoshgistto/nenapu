@@ -3,12 +3,15 @@ package accounts
 import (
 	"crypto/subtle"
 	"net/http"
+	"slices"
 	"strings"
 	"sync"
 	"time"
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+
+	"nenapu/server/internal/gate"
 )
 
 // SetupPath says whether a server still has to be set up, and does it.
@@ -19,6 +22,7 @@ const SetupPath = "/api/nenapu/setup"
 const (
 	maxWrong    = 10
 	wrongPeriod = time.Minute
+	maxClients  = 1000
 )
 
 // NewCode returns a setup code: 8 characters, without a dash.
@@ -31,7 +35,7 @@ type setup struct {
 
 	mu    sync.Mutex
 	code  string
-	wrong []time.Time
+	wrong map[string][]time.Time
 }
 
 // needed reports whether nobody can use this server yet.
@@ -56,23 +60,27 @@ func (s *setup) prepare(app core.App) error {
 
 // check compares a code as typed: any case, with or without the dash. It
 // returns what to refuse it with, if anything.
-func (s *setup) check(typed string) (status int, code string) {
+func (s *setup) check(typed, client string) (status int, code string) {
 	s.mu.Lock()
 	defer s.mu.Unlock()
 	now := s.opts.now()
-	recent := s.wrong[:0]
-	for _, at := range s.wrong {
-		if now.Sub(at) < wrongPeriod {
-			recent = append(recent, at)
+	for who, times := range s.wrong {
+		times = slices.DeleteFunc(times, func(at time.Time) bool { return now.Sub(at) >= wrongPeriod })
+		if s.wrong[who] = times; len(times) == 0 {
+			delete(s.wrong, who)
 		}
 	}
-	s.wrong = recent
-	if len(s.wrong) >= maxWrong {
+	// Each address has its own, so that nobody can keep the owner out. All
+	// together are far too few to guess a code.
+	if len(s.wrong[client]) >= maxWrong || len(s.wrong) >= maxClients {
 		return http.StatusTooManyRequests, "too_many_tries"
 	}
 	typed = strings.ToUpper(strings.NewReplacer("-", "", " ", "").Replace(typed))
 	if s.code == "" || subtle.ConstantTimeCompare([]byte(typed), []byte(s.code)) != 1 {
-		s.wrong = append(s.wrong, now)
+		if s.wrong == nil {
+			s.wrong = map[string][]time.Time{}
+		}
+		s.wrong[client] = append(s.wrong[client], now)
 		return http.StatusForbidden, "wrong_code"
 	}
 	return 0, ""
@@ -113,7 +121,7 @@ func (s *setup) create(e *core.RequestEvent) error {
 	} else if !missing {
 		return refuse(e, http.StatusConflict, "already_set_up")
 	}
-	if status, code := s.check(form.Code); code != "" {
+	if status, code := s.check(form.Code, gate.Client(e.Request, &s.opts.Gate)); code != "" {
 		return refuse(e, status, code)
 	}
 

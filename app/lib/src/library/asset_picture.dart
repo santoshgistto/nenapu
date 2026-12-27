@@ -48,6 +48,18 @@ typedef AssetImageBuilder = ImageProvider Function(
   String token,
 );
 
+/// Deletes the images kept on disk.
+final forgetImagesProvider = Provider<Future<void> Function()>(
+  (ref) => () async {
+    try {
+      PaintingBinding.instance.imageCache.clear();
+      await CachedNetworkImageProvider.defaultCacheManager.emptyCache();
+    } on Object {
+      // There may be none, as in a browser.
+    }
+  },
+);
+
 /// Images are kept on disk by cached_network_image, so they survive an
 /// app restart. Swapped in tests, where there is no disk cache.
 final assetImageBuilderProvider = Provider<AssetImageBuilder>(

@@ -12,7 +12,7 @@ func hideDashboard(app core.App, opts *Options) {
 	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
 		se.Router.BindFunc(func(e *core.RequestEvent) error {
 			path := e.Request.URL.Path
-			if !opts.Dashboard && (path == "/_" || strings.HasPrefix(path, "/_/")) {
+			if !opts.Gate.Dashboard && (path == "/_" || strings.HasPrefix(path, "/_/")) {
 				return e.NotFoundError("", nil)
 			}
 			return e.Next()
@@ -20,7 +20,7 @@ func hideDashboard(app core.App, opts *Options) {
 		return se.Next()
 	})
 	app.OnRecordAuthRequest(core.CollectionNameSuperusers).BindFunc(func(e *core.RecordAuthRequestEvent) error {
-		if !opts.Dashboard {
+		if !opts.Gate.Dashboard {
 			return e.ForbiddenError("Start the server with --dashboard to sign in here.", nil)
 		}
 		return e.Next()

@@ -6,6 +6,7 @@ import 'package:pocketbase/pocketbase.dart';
 
 import '../api/nenapu_client.dart';
 import '../api/server_url.dart';
+import '../library/asset_picture.dart' show forgetImagesProvider;
 import '../setup/setup_api.dart';
 import 'session_store.dart';
 
@@ -62,6 +63,11 @@ class SamePassword implements Exception {
 /// The password in use, or the temporary one, was typed wrong.
 class WrongPassword implements Exception {
   const WrongPassword();
+}
+
+/// So many wrong passwords came from here that the server waits.
+class TooManyTries implements Exception {
+  const TooManyTries();
 }
 
 /// The email or password was not accepted.
@@ -198,6 +204,7 @@ class AuthController extends Notifier<AuthState> {
     } on ClientException catch (e) {
       if (e.statusCode == 0) throw ServerCheckFailure.unreachable;
       if (e.statusCode == 403) throw const AccountTurnedOff();
+      if (e.statusCode == 429) throw const TooManyTries();
       if (e.statusCode == 400 || e.statusCode == 401) {
         // On a server without any account every password is wrong.
         if (await setupNeeded(client)) throw ServerNeedsSetup(url);
@@ -429,6 +436,8 @@ class AuthController extends Notifier<AuthState> {
     _temporary = null;
     state = const SignedOut();
     await ref.read(sessionStoreProvider).clear();
+    // Whoever has the phone next should not find the photos on it.
+    ref.read(forgetImagesProvider)().ignore();
   }
 
   NenapuClient _newClient(String url, AuthStore authStore) => NenapuClient(

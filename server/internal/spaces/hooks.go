@@ -25,7 +25,7 @@ func Register(app core.App) {
 // PersonalSpace returns the personal space of the given user.
 func PersonalSpace(app core.App, userID string) (*core.Record, error) {
 	return app.FindFirstRecordByFilter("spaces",
-		"owner = {:u} && kind = 'personal'", dbx.Params{"u": userID})
+		"owner = {:u} && kind = 'personal' && space_members_via_space.user ?= {:u}", dbx.Params{"u": userID})
 }
 
 func createPersonal(app core.App, userID string) error {

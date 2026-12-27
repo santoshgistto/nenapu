@@ -11,6 +11,7 @@
     <!-- To say so when photos are not being backed up. -->
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <application
+        android:allowBackup="false"
         android:usesCleartextTraffic="true"
         android:label="Nenapu"
         android:name="${applicationName}"

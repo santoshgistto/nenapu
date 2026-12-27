@@ -381,6 +381,10 @@ func joinPeople(tx core.App, g *grouping.Groups, owner, from, into string) ([]gr
 	return g.Join(from, into), nil
 }
 
+// maxWrongPhotos is how many are looked up in one go. Nobody else can
+// change anything meanwhile.
+const maxWrongPhotos = 500
+
 // notInPhotos takes a person out of photos, and remembers it.
 func (s *store) notInPhotos(e *core.RequestEvent) error {
 	var form struct {
@@ -388,6 +392,9 @@ func (s *store) notInPhotos(e *core.RequestEvent) error {
 	}
 	if err := e.BindBody(&form); err != nil {
 		return e.BadRequestError("The request must be JSON with assets.", err)
+	}
+	if len(form.Assets) > maxWrongPhotos {
+		return e.BadRequestError("At most 500 photos at once.", nil)
 	}
 	id := e.Request.PathValue("id")
 	err := s.change(e.App, e.Auth.Id, func(tx core.App, g *grouping.Groups) ([]grouping.Change, error) {

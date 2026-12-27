@@ -1,3 +1,4 @@
+import 'package:collection/collection.dart' show ListExtensions;
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nenapu_ai/nenapu_ai.dart' show Rect4;
 import 'package:pocketbase/pocketbase.dart';
@@ -84,8 +85,16 @@ class PeopleRepository {
       );
 
   /// Takes somebody out of photos they are not in.
-  Future<void> notIn(String id, List<String> assets) =>
-      _send<void>('people/$id/not', method: 'POST', body: {'assets': assets});
+  Future<void> notIn(String id, List<String> assets) async {
+    // The most the server takes at once.
+    for (final part in assets.slices(500)) {
+      await _send<void>(
+        'people/$id/not',
+        method: 'POST',
+        body: {'assets': part},
+      );
+    }
+  }
 
   Future<List<PhotoFace>> faces(String assetId) async => [
     for (final item in await _items('assets/$assetId/faces'))
