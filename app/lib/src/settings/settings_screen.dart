@@ -116,6 +116,7 @@ class SettingsScreen extends ConsumerWidget {
               onTap: () => context.push(Routes.trash),
             ),
           const Divider(height: 32),
+          const VersionTile(),
           const LicencesTile(),
         ],
         if (wide) const Divider(height: 32),

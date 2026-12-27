@@ -4,6 +4,7 @@ import 'dart:io';
 
 import 'package:http/http.dart' as http;
 import 'package:http/testing.dart';
+import 'package:nenapu/src/version/version.dart';
 
 /// A scripted stand-in for a Nenapu server.
 class FakeServer {
@@ -36,6 +37,9 @@ class FakeServer {
 
   /// When set, every authenticated request is answered with 401.
   bool sessionExpired = false;
+
+  /// Which apps the server fits; see Fitting.
+  int serverFit = fit;
 
   /// The token that renewing a session gives, if another one.
   String? renewedToken;
@@ -579,6 +583,9 @@ class FakeServer {
     }
     if (!isNenapu) return _json(404, {'status': 404, 'message': 'Not found.'});
 
+    if (path == '/api/nenapu/version') {
+      return _json(200, {'fit': serverFit, 'version': '9.8.7'});
+    }
     if (path == '/api/collections/users/auth-with-password') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       if (!needsSetup &&

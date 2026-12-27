@@ -170,6 +170,10 @@ class _Progress extends StatelessWidget {
         'Your server has no room left',
         Icons.sd_card_alert_outlined,
       ),
+      BackupPhase.needsUpdate => (
+        'The app or your server needs an update',
+        Icons.system_update_outlined,
+      ),
       BackupPhase.sessionEnded => (
         'Sign in again to continue',
         Icons.lock_outline,

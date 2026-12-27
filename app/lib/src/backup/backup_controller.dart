@@ -10,6 +10,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import '../library/timeline_controller.dart';
+import '../version/server_version.dart';
 import 'background_scheduler.dart';
 import 'backup_engine.dart';
 import 'backup_health.dart';
@@ -116,6 +117,9 @@ enum BackupPhase {
 
   /// The server has no room left.
   serverFull,
+
+  /// The app and the server do not fit together.
+  needsUpdate,
 
   /// The session is over; backup resumes after signing in.
   sessionEnded,
@@ -227,6 +231,7 @@ class BackupController extends Notifier<BackupStatus> {
     ref
       ..listen(backupSettingsProvider, (_, _) => _conditionsChanged())
       ..listen(networkControllerProvider, (_, _) => _conditionsChanged())
+      ..listen(misfitProvider, (_, _) => _conditionsChanged())
       ..listen(authControllerProvider, (_, _) => _conditionsChanged());
 
     // Coming back to the app is when new photos are most likely.
@@ -249,6 +254,7 @@ class BackupController extends Notifier<BackupStatus> {
     if (settings != null &&
         (!settings.enabled ||
             settings.wifiOnly && !ref.read(networkControllerProvider) ||
+            ref.read(misfitProvider) ||
             ref.read(authControllerProvider) is! SignedIn)) {
       _engine?.pause();
     }
@@ -335,6 +341,13 @@ class BackupController extends Notifier<BackupStatus> {
       return;
     }
 
+    if (ref.read(misfitProvider)) {
+      _engine?.pause();
+      state = state.copyWith(phase: BackupPhase.needsUpdate);
+      await _note(BackupTrouble.needsUpdate);
+      return;
+    }
+
     final permission = await ref.read(localLibraryProvider).permission();
     if (!ref.mounted) return;
     if (permission == LocalPermission.denied) {
@@ -415,6 +428,7 @@ class BackupController extends Notifier<BackupStatus> {
         BackupTrouble.signedOut => BackupPhase.sessionEnded,
         BackupTrouble.serverAway => BackupPhase.serverAway,
         BackupTrouble.serverFull => BackupPhase.serverFull,
+        BackupTrouble.needsUpdate => BackupPhase.needsUpdate,
         _ when engine.isPaused => BackupPhase.sessionEnded,
         _ when state.waiting > 0 => BackupPhase.retrying,
         _ => BackupPhase.upToDate,

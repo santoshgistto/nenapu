@@ -23,6 +23,10 @@ String describeServerFailure(ServerCheckFailure failure) => switch (failure) {
   ServerCheckFailure.notNenapu => "That address isn't a Nenapu server.",
   ServerCheckFailure.insecureNotAllowed =>
     'Use https for servers outside your home network.',
+  ServerCheckFailure.appIsOld =>
+    'That server is newer than this app. Update the app first.',
+  ServerCheckFailure.serverIsOld =>
+    'That server is older than this app. Update the server first.',
 };
 
 /// A screen before the app opens: a title, some fields and one button.

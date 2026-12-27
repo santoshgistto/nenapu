@@ -12,6 +12,7 @@ import '../auth/auth_controller.dart';
 import '../backup/backup_controller.dart';
 import '../backup/backup_settings.dart';
 import '../backup/backup_store.dart';
+import '../version/server_version.dart';
 import 'index_controller.dart' show indexSupportedProvider;
 import 'index_source.dart';
 import 'pending_photos.dart';
@@ -204,6 +205,10 @@ abstract class ScanController<Model extends Object>
         if (held) pause();
         evaluate();
       })
+      ..listen(misfitProvider, (_, misfit) {
+        if (misfit) pause();
+        evaluate();
+      })
       ..listen(backupSettingsProvider, (_, _) => evaluate())
       ..listen(networkControllerProvider, (_, _) => evaluate())
       ..listen(authControllerProvider, (_, _) => evaluate())
@@ -268,6 +273,11 @@ abstract class ScanController<Model extends Object>
     final auth = ref.read(authControllerProvider);
     if (client == null || auth is! SignedIn) {
       state = state.copyWith(phase: IndexPhase.sessionEnded);
+      return;
+    }
+
+    if (ref.read(misfitProvider)) {
+      state = state.copyWith(phase: IndexPhase.waitingForTurn);
       return;
     }
 

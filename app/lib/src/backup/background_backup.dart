@@ -4,6 +4,7 @@ import 'package:clock/clock.dart';
 import 'package:connectivity_plus/connectivity_plus.dart';
 import 'package:http/http.dart' as http;
 import 'package:nenapu_media/nenapu_media.dart';
+import 'package:pocketbase/pocketbase.dart' show ClientException;
 import 'package:workmanager/workmanager.dart';
 
 import '../api/nenapu_client.dart';
@@ -40,6 +41,9 @@ enum BackgroundOutcome {
   /// The server has no room left.
   serverFull,
 
+  /// The app and the server do not fit together.
+  needsUpdate,
+
   /// Nothing of what is waiting got through.
   stuck,
 
@@ -56,6 +60,7 @@ enum BackgroundOutcome {
     waitingForWifi => BackupTrouble.noWifi,
     serverAway => BackupTrouble.serverAway,
     serverFull => BackupTrouble.serverFull,
+    needsUpdate => BackupTrouble.needsUpdate,
     stuck => BackupTrouble.stuck,
     turnedOff || busyElsewhere || ran => null,
   };
@@ -151,6 +156,12 @@ class BackgroundBackup {
       await engine.scan();
       if (settings.wifiOnly && !await isUnmetered()) {
         return BackgroundOutcome.waitingForWifi;
+      }
+      try {
+        final version = await restored.client.serverVersion();
+        if (version.isMisfit) return BackgroundOutcome.needsUpdate;
+      } on ClientException {
+        return BackgroundOutcome.serverAway;
       }
       // Also tells whether the server is there at all, which an empty
       // queue would not.

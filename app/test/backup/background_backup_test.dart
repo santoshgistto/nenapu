@@ -10,6 +10,7 @@ import 'package:nenapu/src/backup/backup_health.dart';
 import 'package:nenapu/src/backup/backup_settings.dart';
 import 'package:nenapu/src/backup/backup_store.dart';
 import 'package:nenapu/src/backup/uploader.dart';
+import 'package:nenapu/src/version/version.dart';
 import 'package:nenapu_media/nenapu_media.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 
@@ -205,6 +206,12 @@ void main() {
       final health = await loadBackupHealth();
       expect(health.trouble, BackupTrouble.serverAway);
       expect(health.lastGood, isNull);
+    });
+
+    test('a server that does not fit', () async {
+      server.serverFit = fit + 1;
+      expect(await task().run(), BackgroundOutcome.needsUpdate);
+      expect(uploader.uploaded, isEmpty);
     });
 
     test('an ended session', () async {

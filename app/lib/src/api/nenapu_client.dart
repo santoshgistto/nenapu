@@ -5,6 +5,7 @@ import 'package:nenapu_media/nenapu_media.dart' show TakenFrom;
 import 'package:pocketbase/pocketbase.dart';
 
 import '../library/asset.dart';
+import '../version/version.dart';
 import 'file_token.dart';
 import 'server_url.dart';
 
@@ -61,6 +62,21 @@ class ExistsResult {
   /// Whether the server says all this. An older one does not, and cannot
   /// complete a backup either.
   final bool knowsDetails;
+}
+
+/// What a server says about itself.
+class ServerVersion {
+  const ServerVersion({this.fit, this.version = ''});
+
+  /// See [Fitting]; null when it says none.
+  final int? fit;
+
+  /// Such as "0.1.0-beta.1"; empty when nobody is signed in.
+  final String version;
+
+  Fitting get fitting => Fitting.of(fit);
+
+  bool get isMisfit => fitting != Fitting.fits;
 }
 
 /// Everything the app says to a Nenapu server goes through here.
@@ -156,21 +172,45 @@ class NenapuClient {
           : ServerCheckFailure.notNenapu;
     }
 
-    // Only Nenapu has this route, and it answers 401 to a caller that
-    // is not signed in. Asked without a session on purpose.
-    final probe = PocketBase(baseUrl, httpClientFactory: pb.httpClientFactory);
+    // Only Nenapu has this route. Asked without a session on purpose.
+    final probe = NenapuClient(
+      baseUrl,
+      httpClientFactory: pb.httpClientFactory,
+    );
+    final ServerVersion version;
     try {
-      await probe.send<dynamic>(
-        '/api/nenapu/assets/exists',
-        query: {'sha256': '0' * 64},
-      );
+      version = await probe.serverVersion();
     } on ClientException catch (e) {
-      if (e.statusCode == 401) return;
       throw e.statusCode == 0
           ? ServerCheckFailure.unreachable
           : ServerCheckFailure.notNenapu;
     }
-    throw ServerCheckFailure.notNenapu;
+    // Another kind of server, or a Nenapu from before the first beta.
+    if (version.fit == null) throw ServerCheckFailure.notNenapu;
+    switch (version.fitting) {
+      case Fitting.fits:
+        return;
+      case Fitting.appIsOld:
+        throw ServerCheckFailure.appIsOld;
+      case Fitting.serverIsOld:
+        throw ServerCheckFailure.serverIsOld;
+    }
+  }
+
+  /// Which version the server is, and whether it fits this app.
+  Future<ServerVersion> serverVersion() async {
+    try {
+      final body = await pb.send<dynamic>('/api/nenapu/version');
+      return body is Map<String, dynamic>
+          ? ServerVersion(
+              fit: body['fit'] as int?,
+              version: (body['version'] as String?) ?? '',
+            )
+          : const ServerVersion();
+    } on ClientException catch (e) {
+      if (e.statusCode == 404) return const ServerVersion();
+      rethrow;
+    }
   }
 
   /// Whether this account already holds a file with [sha256].
