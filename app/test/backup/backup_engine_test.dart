@@ -133,6 +133,7 @@ void main() {
   late bool sessionExpired;
   late bool serverAway;
   late int asked;
+  int? largest;
   late DateTime now;
 
   BackupEngine engine({bool includeVideos = true}) => BackupEngine(
@@ -149,6 +150,7 @@ void main() {
       return ExistsResult(
         exists: onServer.contains(sha),
         id: onServer.contains(sha) ? 'remote-known' : '',
+        largest: largest,
       );
     },
   );
@@ -162,6 +164,7 @@ void main() {
     sessionExpired = false;
     serverAway = false;
     asked = 0;
+    largest = null;
     now = DateTime.utc(2026, 12, 22, 12);
   });
   tearDown(() => dir.delete(recursive: true));
@@ -386,6 +389,27 @@ void main() {
       expect((await store.counts()).done, 5);
     },
   );
+
+  test('a video there is no room for is not sent, and photos go on', () async {
+    library
+      ..add('video', content: 'x' * 1000)
+      ..add('p1')
+      ..add('p2')
+      ..add('p3');
+    largest = 500;
+    var e = engine();
+    await e.scan();
+    await e.run();
+    // So little room is as good as none.
+    expect(e.serverTrouble, ServerTrouble.full);
+    expect(uploader.jobs.map((j) => j.localId), isNot(contains('video')));
+
+    now = now.add(const Duration(minutes: 31));
+    largest = 200 << 20;
+    e = engine();
+    await e.run();
+    expect((await store.counts()).done, 4);
+  });
 
   test('a full server stops the pass until there is room', () async {
     for (var i = 0; i < 5; i++) {

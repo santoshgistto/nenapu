@@ -1,6 +1,10 @@
 package assets
 
 import (
+	"crypto/sha256"
+	"encoding/hex"
+	"io"
+
 	validation "ganigeorgiev.com/pocketbase/ozzo-validation/v4"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 
@@ -24,6 +28,13 @@ func Register(app core.App) {
 		e.Record.Set("index_state", IndexPending)
 		e.Record.Set(FieldTrashed, "")
 		e.Record.Set("earlier_sha256", "")
+		if ok, err := matches(e.Record); err != nil {
+			return e.InternalServerError("Could not read the file.", err)
+		} else if !ok {
+			return e.BadRequestError("Failed to create record.", validation.Errors{
+				"sha256": validation.NewError("validation_other_file", "The file is not the one this is the fingerprint of."),
+			})
+		}
 		// The same file, as it was before it was replaced by the whole one.
 		known, err := findBySha(e.App, e.Record.GetString("owner"), e.Record.GetString("sha256"))
 		if err != nil {
@@ -96,6 +107,26 @@ func Register(app core.App) {
 		}
 		return linkToPersonalSpace(e.App, e.Record)
 	})
+}
+
+// matches tells whether the file that arrived is the one that was
+// announced. A photo can be edited on the phone while it is being sent. A
+// missing file or fingerprint is for the rules of the collection to refuse.
+func matches(asset *core.Record) (bool, error) {
+	files := asset.GetUnsavedFiles("original")
+	if len(files) != 1 || !sha256Re.MatchString(asset.GetString("sha256")) {
+		return true, nil
+	}
+	file, err := files[0].Reader.Open()
+	if err != nil {
+		return false, err
+	}
+	defer file.Close()
+	hash := sha256.New()
+	if _, err := io.Copy(hash, file); err != nil {
+		return false, err
+	}
+	return hex.EncodeToString(hash.Sum(nil)) == asset.GetString("sha256"), nil
 }
 
 // countBytes stores the size of an asset's files whenever they change.

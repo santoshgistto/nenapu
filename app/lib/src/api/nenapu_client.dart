@@ -36,6 +36,7 @@ class ExistsResult {
     this.takenFrom,
     this.lat = 0,
     this.lon = 0,
+    this.largest,
   });
 
   final bool exists;
@@ -57,6 +58,9 @@ class ExistsResult {
   final TakenFrom? takenFrom;
   final double lat;
   final double lon;
+
+  /// How many bytes the server has room for, when it does not have it.
+  final int? largest;
 }
 
 /// What a server says about itself.
@@ -224,6 +228,7 @@ class NenapuClient {
       takenFrom: TakenFrom.values.asNameMap()[body['taken_from']],
       lat: (body['lat'] as num?)?.toDouble() ?? 0,
       lon: (body['lon'] as num?)?.toDouble() ?? 0,
+      largest: body['largest'] as int?,
     );
   });
 

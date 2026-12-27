@@ -77,6 +77,9 @@ class BackupEngine {
   /// How long to leave the server alone when it did not answer, or had no
   /// room left.
   static const _awayWait = Duration(minutes: 5);
+
+  /// With less room than this on the server, nothing more is tried.
+  static const _roomToGoOn = 100 << 20;
   static const _fullWait = Duration(minutes: 30);
 
   final BackupStore store;
@@ -104,10 +107,12 @@ class BackupEngine {
   bool get lastRunWasLockedOut => _lockedOut;
   bool _lockedOut = false;
 
-  /// Why the last [run] ended early, if the server was the reason. That is
+  /// What the server could not take in the last [run], which may have ended
+  /// early for it. That is
   /// not held against the items: they wait for as long as it takes.
   ServerTrouble? get serverTrouble => _serverTrouble;
   ServerTrouble? _serverTrouble;
+  bool _stopped = false;
 
   final _progress = StreamController<BackupProgress>.broadcast();
   final _current = <String>{};
@@ -172,6 +177,7 @@ class BackupEngine {
     );
     _interrupted = false;
     _serverTrouble = null;
+    _stopped = false;
     try {
       final deadline = budget == null ? null : _now().add(budget);
       if (!_tidied) {
@@ -182,7 +188,7 @@ class BackupEngine {
       }
       await store.resetInterrupted();
       var repairing = false;
-      while (!_paused && !lost && _serverTrouble == null) {
+      while (!_paused && !lost && !_stopped) {
         if (deadline != null && !_now().isBefore(deadline)) break;
         final batch = await store.due(_now(), limit: concurrency);
         if (batch.isNotEmpty) {
@@ -302,6 +308,17 @@ class BackupEngine {
       return;
     }
 
+    final largest = known.largest;
+    if (largest != null && await original.length() > largest) {
+      // Photos may still fit where a long video does not.
+      await _serverHasTrouble(
+        item,
+        ServerTrouble.full,
+        stop: largest < _roomToGoOn,
+      );
+      return;
+    }
+
     item = item.copyWith(state: BackupState.uploading);
     await store.update(item);
 
@@ -369,10 +386,15 @@ class BackupEngine {
     return store.update(item.copyWith(state: BackupState.pending));
   }
 
-  /// The server takes nothing right now: stop, and try this one again
+  /// The server takes this, or anything, not right now: [stop], and try this one again
   /// after a while.
-  Future<void> _serverHasTrouble(BackupItem item, ServerTrouble trouble) {
+  Future<void> _serverHasTrouble(
+    BackupItem item,
+    ServerTrouble trouble, {
+    bool stop = true,
+  }) {
     _serverTrouble = trouble;
+    _stopped = _stopped || stop;
     return store.update(
       item.copyWith(
         state: BackupState.pending,

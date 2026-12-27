@@ -26,6 +26,13 @@ func shaOf(s string) string {
 	return hex.EncodeToString(sum[:])
 }
 
+// zeros is the fingerprint of what assetForm sends.
+func zeros(size int64) string {
+	hash := sha256.New()
+	_, _ = io.CopyN(hash, zeroReader{}, size)
+	return hex.EncodeToString(hash.Sum(nil))
+}
+
 // assetForm streams a multipart asset upload whose original file is
 // size bytes long, without holding the file in memory.
 func assetForm(owner, sha string, size int64) (io.Reader, string) {
@@ -99,7 +106,7 @@ func TestUploadCreatesAssetInPersonalSpace(t *testing.T) {
 	app := testutil.NewTestApp(t)
 	defer app.Cleanup()
 	a := testutil.CreateUser(t, app, "a@example.com")
-	sha := shaOf("one")
+	sha := zeros(1024)
 
 	upload(t, "A uploads", app, a, a.Id, sha, 1024, 200, []string{`"sha256":"` + sha + `"`, `"index_state":"pending"`})
 
@@ -118,11 +125,22 @@ func TestUploadCreatesAssetInPersonalSpace(t *testing.T) {
 	}
 }
 
+// A photo that was edited while it was sent, or did not arrive as it was.
+func TestAnotherFileThanAnnouncedIsRefused(t *testing.T) {
+	app := testutil.NewTestApp(t)
+	defer app.Cleanup()
+	a := testutil.CreateUser(t, app, "a@example.com")
+	upload(t, "another file", app, a, a.Id, shaOf("announced"), 16, 400, []string{`"validation_other_file"`})
+	if n, _ := app.CountRecords("assets"); n != 0 {
+		t.Fatalf("%d were stored", n)
+	}
+}
+
 func TestClientCannotMarkNewAssetIndexed(t *testing.T) {
 	app := testutil.NewTestApp(t)
 	defer app.Cleanup()
 	a := testutil.CreateUser(t, app, "a@example.com")
-	sha := shaOf("claims-done")
+	sha := shaOf("x")
 
 	pr, pw := io.Pipe()
 	w := multipart.NewWriter(pw)
@@ -161,7 +179,7 @@ func TestUploadLargeFile(t *testing.T) {
 	defer app.Cleanup()
 	a := testutil.CreateUser(t, app, "a@example.com")
 
-	upload(t, "200 MB original", app, a, a.Id, shaOf("big"), 200<<20, 200, []string{`"kind":"photo"`})
+	upload(t, "200 MB original", app, a, a.Id, zeros(200<<20), 200<<20, 200, []string{`"kind":"photo"`})
 }
 
 func TestOtherUserCannotSeeAsset(t *testing.T) {
@@ -292,7 +310,7 @@ func TestDuplicateShaRejected(t *testing.T) {
 	app := testutil.NewTestApp(t)
 	defer app.Cleanup()
 	a := testutil.CreateUser(t, app, "a@example.com")
-	sha := shaOf("dup")
+	sha := zeros(16)
 
 	upload(t, "first", app, a, a.Id, sha, 16, 200, []string{sha})
 	upload(t, "second", app, a, a.Id, sha, 16, 400, []string{`"sha256"`})
@@ -310,7 +328,7 @@ func TestSameShaAllowedForDifferentUsers(t *testing.T) {
 	defer app.Cleanup()
 	a := testutil.CreateUser(t, app, "a@example.com")
 	b := testutil.CreateUser(t, app, "b@example.com")
-	sha := shaOf("shared-file")
+	sha := zeros(16)
 
 	upload(t, "A", app, a, a.Id, sha, 16, 200, []string{sha})
 	upload(t, "B", app, b, b.Id, sha, 16, 200, []string{sha})

@@ -9,6 +9,8 @@ import (
 	"ganigeorgiev.com/pocketbase/dbx"
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+
+	"nenapu/server/internal/disk"
 )
 
 // AdminPath is where admins manage the accounts. Nothing under it ever
@@ -83,7 +85,11 @@ func listAccounts(e *core.RequestEvent) error {
 			}
 		}
 	}
-	return e.JSON(http.StatusOK, map[string]any{"items": items})
+	answer := map[string]any{"items": items}
+	if room, err := disk.Of(e.App.DataDir()); err == nil {
+		answer["free"], answer["size"] = room.Free, room.Total
+	}
+	return e.JSON(http.StatusOK, answer)
 }
 
 func addAccount(e *core.RequestEvent) error {

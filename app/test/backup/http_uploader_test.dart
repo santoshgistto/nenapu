@@ -152,6 +152,23 @@ void main() {
     expect(result, isA<UploadDuplicate>());
   });
 
+  test('a file that changed meanwhile is tried again', () async {
+    final result = await uploader(
+      () async => json(400, {
+        'data': {
+          'sha256': {'code': 'validation_other_file', 'message': 'No.'},
+        },
+      }),
+    ).upload(job());
+    expect(result, isA<UploadRetryable>());
+  });
+
+  test('507 is a full server', () async {
+    final result = await uploader(() async => json(507, {'status': 507}))
+        .upload(job());
+    expect(result, isA<UploadServerFull>());
+  });
+
   test('any other 400 is rejected, with a reason', () async {
     final result = await uploader(
       () async => json(400, {

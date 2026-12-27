@@ -151,6 +151,10 @@ class HttpUploader implements Uploader {
       if (sha is Map && sha['code'] == 'validation_not_unique') {
         return const UploadDuplicate();
       }
+      // Changed on the phone while it was being sent. It is read anew.
+      if (sha is Map && sha['code'] == 'validation_other_file') {
+        return const UploadRetryable('It changed while it was being sent.');
+      }
       final reasons = [
         for (final entry in fields.entries)
           if (entry.value case {'message': final String message})

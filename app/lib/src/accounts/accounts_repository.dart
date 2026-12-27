@@ -5,6 +5,15 @@ import '../api/nenapu_client.dart';
 import '../auth/auth_controller.dart';
 import 'server_account.dart';
 
+/// A server's name and accounts, and how much room its disk has, in bytes;
+/// null when it cannot tell.
+typedef ServerAccounts = ({
+  String serverName,
+  int? free,
+  int? size,
+  List<ServerAccount> accounts,
+});
+
 /// Manages a server's accounts, for its admins. Everything here throws an
 /// [AccountFailure] when the server refuses.
 class AccountsRepository {
@@ -12,13 +21,15 @@ class AccountsRepository {
 
   final NenapuClient _client;
 
-  Future<({String serverName, List<ServerAccount> accounts})> load() async {
+  Future<ServerAccounts> load() async {
     final list = await _send('users');
     final server = await _guarded(
       () => _client.pb.send<Map<String, dynamic>>('/api/nenapu/setup'),
     );
     return (
       serverName: server['name'] as String,
+      free: list['free'] as int?,
+      size: list['size'] as int?,
       accounts: [
         for (final item in list['items'] as List)
           ServerAccount.fromJson(item as Map<String, dynamic>),
@@ -89,10 +100,7 @@ final accountsRepositoryProvider = Provider<AccountsRepository>(
 
 /// The server's name and accounts. Asked again each time the screen is
 /// opened.
-final serverAccountsProvider =
-    FutureProvider.autoDispose<
-      ({String serverName, List<ServerAccount> accounts})
-    >(
-      (ref) => ref.watch(accountsRepositoryProvider).load(),
-      retry: (_, _) => null,
-    );
+final serverAccountsProvider = FutureProvider.autoDispose<ServerAccounts>(
+  (ref) => ref.watch(accountsRepositoryProvider).load(),
+  retry: (_, _) => null,
+);
