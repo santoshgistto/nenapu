@@ -24,9 +24,8 @@ void addModelLicences() => LicenseRegistry.addLicense(
       'face_recognition_sface\n\n'
       'https://www.apache.org/licenses/LICENSE-2.0',
     ),
-    LicenseEntryWithLineBreaks(
-      ['Portrait in the test report'],
-      'A photo by NASA, in the public domain.',
-    ),
+    LicenseEntryWithLineBreaks([
+      'Portrait in the test report',
+    ], 'A photo by NASA, in the public domain.'),
   ]),
 );
