@@ -8,6 +8,8 @@ import (
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
 	"ganigeorgiev.com/pocketbase/pocketbase/tests"
 
+	"nenapu/server/internal/accounts"
+	"nenapu/server/internal/gate"
 	"nenapu/server/internal/spaces"
 	"nenapu/server/internal/testutil"
 )
@@ -57,7 +59,7 @@ func TestUserCannotCreateAnotherAccount(t *testing.T) {
 }
 
 func TestSuperuserCanCreateAccount(t *testing.T) {
-	app := testutil.NewTestApp(t)
+	app := testutil.NewTestAppWith(t, &accounts.Options{Gate: gate.Options{Dashboard: true}})
 	defer app.Cleanup()
 
 	superusers, err := app.FindCollectionByNameOrId(core.CollectionNameSuperusers)

@@ -3,7 +3,8 @@
 package app
 
 import (
-	"time"
+	"os"
+	"syscall"
 
 	"ganigeorgiev.com/pocketbase/pocketbase"
 	"ganigeorgiev.com/pocketbase/pocketbase/cmd"
@@ -14,6 +15,7 @@ import (
 	"nenapu/server/internal/backup"
 	"nenapu/server/internal/disk"
 	"nenapu/server/internal/embeddings"
+	"nenapu/server/internal/gate"
 	"nenapu/server/internal/memories"
 	"nenapu/server/internal/people"
 	"nenapu/server/internal/search"
@@ -27,14 +29,22 @@ import (
 // New returns a fully wired, not yet started, Nenapu server with its
 // commands. Start it with Execute.
 func New() *pocketbase.PocketBase {
+	keepWhole()
 	pb := pocketbase.New()
 	pb.RootCmd.Version = version.Version
 	opts := &accounts.Options{}
 
 	serve := cmd.NewServeCommand(pb, true)
 	serve.Short = "Starts Nenapu"
-	serve.Flags().BoolVar(&opts.Dashboard, "dashboard", false,
+	serve.Flags().BoolVar(&opts.Gate.Dashboard, "dashboard", false,
 		"also open PocketBase's dashboard at /_/, for maintenance")
+	serve.Flags().StringSliceVar(&opts.Gate.Proxies, "trusted-proxy", nil,
+		"address of a proxy on another machine, such as 192.168.1.5, that may say for whom it asks")
+	// The gallery is at the server's own address, and the apps need no
+	// permission. Other websites get none.
+	if err := serve.PersistentFlags().Set("origins", "https://none.invalid"); err != nil {
+		panic(err)
+	}
 	pb.RootCmd.AddCommand(serve, cmd.NewSuperuserCommand(pb))
 	pb.RootCmd.AddCommand(accounts.Commands(pb)...)
 	pb.RootCmd.AddCommand(memories.Commands(pb)...)
@@ -50,6 +60,7 @@ func New() *pocketbase.PocketBase {
 // Register attaches Nenapu's hooks and routes to app. It is shared by the
 // real server and by the test app so both behave the same.
 func Register(app core.App, opts *accounts.Options) {
+	gate.Register(app, &opts.Gate)
 	disk.Register(app)
 	accounts.Register(app, opts)
 	spaces.Register(app)
@@ -61,20 +72,14 @@ func Register(app core.App, opts *accounts.Options) {
 	memories.Register(app)
 	version.Register(app)
 	web.Register(app)
-	allowLargeFiles(app)
 }
 
-// allowLargeFiles gives a file as long as it needs. PocketBase ends every
-// request after five minutes, which cuts off a large video over Wi-Fi, in
-// either direction, and the phone then starts it anew each time.
-func allowLargeFiles(app core.App) {
-	app.OnServe().BindFunc(func(se *core.ServeEvent) error {
-		if se.Server != nil {
-			// A connection that carries nothing still ends as before.
-			se.Server.IdleTimeout = 5 * time.Minute
-			se.Server.ReadTimeout = 24 * time.Hour
-			se.Server.WriteTimeout = 24 * time.Hour
-		}
-		return se.Next()
-	})
+// keepWhole stops the one way a picture could take a small machine down: a
+// preview of many more pixels than any app makes.
+func keepWhole() {
+	// Files are for the account the server runs as.
+	syscall.Umask(0o077)
+	if os.Getenv("PB_THUMBS_MAX_SOURCE_PIXELS") == "" {
+		os.Setenv("PB_THUMBS_MAX_SOURCE_PIXELS", "16000000")
+	}
 }
