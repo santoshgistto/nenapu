@@ -11,6 +11,7 @@ import (
 
 	"nenapu/server/internal/accounts"
 	"nenapu/server/internal/assets"
+	"nenapu/server/internal/disk"
 	"nenapu/server/internal/embeddings"
 	"nenapu/server/internal/memories"
 	"nenapu/server/internal/people"
@@ -39,12 +40,14 @@ func New() *pocketbase.PocketBase {
 	pb.RootCmd.AddCommand(assets.Commands(pb)...)
 
 	Register(pb, opts)
+	disk.ArriveInDataFolder(pb)
 	return pb
 }
 
 // Register attaches Nenapu's hooks and routes to app. It is shared by the
 // real server and by the test app so both behave the same.
 func Register(app core.App, opts *accounts.Options) {
+	disk.Register(app)
 	accounts.Register(app, opts)
 	spaces.Register(app)
 	assets.Register(app)

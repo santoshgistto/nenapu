@@ -279,6 +279,22 @@ class _AccountsScreenState extends ConsumerState<AccountsScreen> {
               trailing: const Icon(Icons.edit_outlined),
               onTap: () => _rename(value.serverName),
             ),
+            if (value case (
+              :final free?,
+              :final size?,
+              serverName: _,
+              accounts: _,
+            ))
+              ListTile(
+                leading: const Icon(Icons.storage_outlined),
+                title: Text('${formatBytes(free)} free'),
+                subtitle: Text(
+                  free < 10000000000
+                      ? 'Of ${formatBytes(size)}. Make room soon: backup '
+                            'stops when the disk is full.'
+                      : 'Of ${formatBytes(size)} on the server',
+                ),
+              ),
             const Divider(height: 24),
             for (final account in value.accounts)
               _AccountTile(

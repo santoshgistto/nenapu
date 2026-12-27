@@ -38,6 +38,9 @@ class FakeServer {
   /// When set, every authenticated request is answered with 401.
   bool sessionExpired = false;
 
+  /// What is left on the server's disk, in bytes.
+  int freeRoom = 512300000000;
+
   /// Which apps the server fits; see Fitting.
   int serverFit = fit;
 
@@ -289,7 +292,13 @@ class FakeServer {
       return _json(200, {'name': serverName});
     }
     if (parts.length == 1) {
-      if (request.method == 'GET') return _json(200, {'items': accounts});
+      if (request.method == 'GET') {
+        return _json(200, {
+          'items': accounts,
+          'free': freeRoom,
+          'size': 2000000000000,
+        });
+      }
       if (accounts.any((a) => a['email'] == body['email'])) {
         return refuse(409, 'email_in_use');
       }

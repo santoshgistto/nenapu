@@ -6,6 +6,8 @@ import (
 
 	"ganigeorgiev.com/pocketbase/pocketbase/apis"
 	"ganigeorgiev.com/pocketbase/pocketbase/core"
+
+	"nenapu/server/internal/disk"
 )
 
 // ExistsPath is the route a client calls before uploading, to learn
@@ -29,6 +31,8 @@ type existsResponse struct {
 	TakenFrom string  `json:"taken_from"`
 	Lat       float64 `json:"lat"`
 	Lon       float64 `json:"lon"`
+	// Largest is how many bytes there is room for, when it is not there.
+	Largest int64 `json:"largest"`
 }
 
 func registerExists(app core.App) {
@@ -51,7 +55,7 @@ func handleExists(e *core.RequestEvent) error {
 		return e.InternalServerError("Could not check for the file.", err)
 	}
 	if asset == nil {
-		return e.JSON(http.StatusOK, existsResponse{})
+		return e.JSON(http.StatusOK, existsResponse{Largest: disk.Largest(e.App.DataDir())})
 	}
 	return e.JSON(http.StatusOK, existsResponse{
 		Exists:    true,

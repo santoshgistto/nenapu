@@ -2,6 +2,7 @@ import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
+import 'package:nenapu/src/accounts/accounts_repository.dart';
 import 'package:nenapu/src/accounts/server_account.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/router.dart';
@@ -64,6 +65,18 @@ void main() {
     expect(find.text('12.6 GB'), findsOneWidget);
     expect(find.text('Turned off'), findsOneWidget);
     expect(find.text('400 KB'), findsOneWidget);
+  });
+
+  testWidgets('says how much room is left, and when it gets tight', (t) async {
+    final server = _family();
+    final c = await _open(t, server);
+    expect(find.text('512.3 GB free'), findsOneWidget);
+    expect(find.textContaining('Make room soon'), findsNothing);
+    server.freeRoom = 9000000000;
+    c.invalidate(serverAccountsProvider);
+    await t.pumpAndSettle();
+    expect(find.text('9 GB free'), findsOneWidget);
+    expect(find.textContaining('Make room soon'), findsOneWidget);
   });
 
   testWidgets('adding someone shows their password once', (t) async {
