@@ -6,7 +6,7 @@
 </h1>
 
 > [!WARNING]
-> Nenapu is in beta. Use it with real photos, but **do not let it hold the only copy of anything**: [copy the server to another disk](docs/install.md#4-copy-it-to-another-disk). See [what works today](docs/status.md).
+> **Nenapu is a personal project, built for learning.** It is in beta and comes without any guarantee. You are welcome to try it, but **do not let it hold the only copy of anything**: [copy the server to another disk](docs/install.md#4-copy-it-to-another-disk). See [what works today](docs/status.md).
 
 Nenapu (ನೆನಪು, "memory") is a self-hosted photo and video library. The server is a single program with one database and one data folder, built to run on a Raspberry Pi or a small home PC.
 
