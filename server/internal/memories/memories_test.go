@@ -233,6 +233,12 @@ func TestSendingAway(t *testing.T) {
 	s.expect("2026-12-25", "day 2024-12-25..2024-12-25 3/3")
 	hide(s.a, "2024-12-20", "2024-12-31")
 	s.expect("2026-12-26", "")
+	if got := s.Must(s.a, "GET", "nenapu/memories/hidden", nil)["count"]; got != 1.0 {
+		t.Error("counted", got)
+	}
+	if got := s.Must(b, "GET", "nenapu/memories/hidden", nil)["count"]; got != 0.0 {
+		t.Error("counted for somebody else", got)
+	}
 	s.Must(s.a, "DELETE", "nenapu/memories/hidden", nil)
 	s.expect("2026-12-26", "day 2024-12-26..2024-12-26 3/3")
 

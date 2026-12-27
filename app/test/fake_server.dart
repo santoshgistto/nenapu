@@ -65,6 +65,9 @@ class FakeServer {
   /// What search answers with: asset ids, best first.
   List<String> searchResults = [];
 
+  /// How close each of them is, if that matters.
+  List<double>? searchScores;
+
   /// How many photos search says it covered.
   int searchIndexed = 0;
 
@@ -193,6 +196,9 @@ class FakeServer {
     const base = '/api/nenapu/memories';
     final path = request.url.path;
     if (!path.startsWith(base)) return null;
+    if (request.method == 'GET' && path.endsWith('/hidden')) {
+      return _json(200, {'count': hiddenMemories.length});
+    }
     if (request.method == 'GET') {
       return _json(200, {
         'items': [
@@ -211,6 +217,7 @@ class FakeServer {
     }
     if (refusesHiding) return _json(500, {'status': 500, 'message': ''});
     if (request.method == 'DELETE') {
+      if (path.endsWith('/hidden')) hiddenMemories.clear();
       hiddenMemories.remove(request.url.pathSegments.last);
       return http.Response('', 204);
     }
@@ -708,7 +715,7 @@ class FakeServer {
       return _json(200, {
         'items': [
           for (final (i, id) in searchResults.indexed)
-            {'asset': id, 'score': 0.3 - i * 0.01},
+            {'asset': id, 'score': searchScores?[i] ?? 0.3 - i * 0.01},
         ],
         'indexed': searchIndexed,
       });

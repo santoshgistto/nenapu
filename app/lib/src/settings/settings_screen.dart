@@ -9,6 +9,7 @@ import '../backup/backup_controller.dart';
 import '../backup/backup_screen.dart' show withThousands;
 import '../indexing/index_card.dart';
 import '../people/people_card.dart';
+import '../memories/hidden_memories.dart';
 import '../router.dart';
 import '../trash/trash.dart';
 import 'about_screen.dart';
@@ -74,6 +75,7 @@ class SettingsScreen extends ConsumerWidget {
           title: const Text('Password'),
           onTap: () => changeOwnPassword(context, ref),
         ),
+        const HiddenMemoriesTile(),
         // Beside this page in a wide window.
         if (!wide) ...[
           if (account.admin)

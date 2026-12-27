@@ -45,6 +45,17 @@ class MemoriesRepository {
     return body['id'] as String;
   });
 
+  /// How many days and people were sent away.
+  Future<int> hidden() => _client.guard(() async {
+    final body = await _client.pb.send<Map<String, dynamic>>('$_path/hidden');
+    return body['count'] as int;
+  });
+
+  /// Brings back everything that was sent away.
+  Future<void> showAll() => _client.guard(
+    () => _client.pb.send<void>('$_path/hidden', method: 'DELETE'),
+  );
+
   Future<void> show(String id) => _client.guard(
     () => _client.pb.send<void>('$_path/hidden/$id', method: 'DELETE'),
   );
