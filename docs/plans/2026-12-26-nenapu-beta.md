@@ -41,7 +41,7 @@ The issues of each step are listed in #266. A problem found on the way joins the
 
 ## 4. Found while planning
 
-All put right, but for the size of the history.
+Put right since, but for the size of the history. Publishing by tag is built and waits for the signing key to be tried.
 
 - **Background backup ends after a week** in which the app was not opened, without a word (#244). This is the most serious one.
 - **Nothing slows down guessing passwords** (#238).
