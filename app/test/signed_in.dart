@@ -60,6 +60,7 @@ ProviderContainer signedInContainer(
     overrides: [
       authControllerProvider.overrideWith(() => SignedInAuth(server)),
       sessionStoreProvider.overrideWithValue(MemorySessionStore()),
+      forgetImagesProvider.overrideWithValue(() async {}),
       // No disk cache in tests: load images directly.
       assetImageBuilderProvider.overrideWithValue(
         (client, asset, size, token) => AssetImageProvider(client, asset, size),

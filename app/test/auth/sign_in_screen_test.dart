@@ -101,6 +101,12 @@ void main() {
     expect(find.text('Sign in to Nenapu'), findsOneWidget);
   });
 
+  testWidgets('after too many wrong passwords it says to wait', (t) async {
+    await _pump(t, FakeServer()..refusesGuesses = true);
+    await _submit(t);
+    expect(find.textContaining('Too many wrong passwords'), findsOneWidget);
+  });
+
   testWidgets('unreachable server shows its message', (t) async {
     await _pump(t, FakeServer(reachable: false));
     await _submit(t);

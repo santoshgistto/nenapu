@@ -97,6 +97,8 @@ class _SignInScreenState extends ConsumerState<SignInScreen> {
       return null;
     } on ServerCheckFailure catch (failure) {
       return describeServerFailure(failure);
+    } on TooManyTries {
+      return 'Too many wrong passwords. Wait a few minutes, then try again.';
     } on InvalidCredentials {
       return 'Wrong email or password.';
     } on AccountTurnedOff {
