@@ -78,31 +78,20 @@ class FakeServer {
   /// Asset ids whose search-index rendition was requested, in order.
   final indexThumbRequests = <String>[];
 
-  /// Whether this server is new enough to group people.
-  bool knowsPeople = true;
-
   /// The routes about people, when a test needs them (see FakePeople).
   Future<http.Response?> Function(http.Request request)? peopleRoutes;
 
   /// What phones sent about faces, by asset id.
   final faces = <String, List<dynamic>>{};
 
-  /// The photos sent to be grouped for a test report, and whether this
-  /// server is new enough for that.
+  /// The faces of each photo that were sent to try grouping them.
   List<dynamic>? triedFaces;
-  bool knowsTrying = true;
 
   /// How often all face data was deleted, and whether that fails.
   int faceDeletions = 0;
   void Function()? onFacesDeleted;
   bool refusesFaceDeletion = false;
 
-  /// Whether this server is new enough to have favorites.
-  bool knowsFavorites = true;
-
-  /// Whether this server is new enough to have a trash, and what is in
-  /// it, last deleted first.
-  bool knowsTrash = true;
   final trash = <Map<String, dynamic>>[];
 
   /// When set, changes to the trash are answered with a server error once
@@ -122,7 +111,7 @@ class FakeServer {
   http.Response? _trashRoutes(http.Request request) {
     const base = '/api/nenapu/trash';
     final path = request.url.path;
-    if (!path.startsWith(base) || !knowsTrash) return null;
+    if (!path.startsWith(base)) return null;
     if (request.method == 'GET') {
       final query = request.url.queryParameters;
       final start = (int.parse(query['page'] ?? '1') - 1) * 200;
@@ -172,9 +161,6 @@ class FakeServer {
   static String _stamp(DateTime at) =>
       at.toUtc().toIso8601String().replaceFirst('T', ' ');
 
-  /// Whether this server is new enough for memories, the cards it would
-  /// answer with, and the days that were sent away, by id.
-  bool knowsMemories = true;
   final memories = <Map<String, dynamic>>[];
   final hiddenMemories = <String, String>{};
   bool refusesHiding = false;
@@ -200,7 +186,7 @@ class FakeServer {
   http.Response? _memoryRoutes(http.Request request) {
     const base = '/api/nenapu/memories';
     final path = request.url.path;
-    if (!path.startsWith(base) || !knowsMemories) return null;
+    if (!path.startsWith(base)) return null;
     if (request.method == 'GET') {
       return _json(200, {
         'items': [
@@ -234,10 +220,6 @@ class FakeServer {
   /// Whether nobody has set this server up yet, and the code for it.
   bool needsSetup = false;
   String setupCode = 'K7M4QX2P';
-
-  /// Whether this server is new enough to know about setting up. An older
-  /// one answers unknown addresses with the gallery's page.
-  bool knowsSetup = true;
 
   /// When set, setting up is refused with this code.
   (int, String)? refusesSetup;
@@ -599,13 +581,6 @@ class FakeServer {
       return _json(400, {'status': 400, 'message': 'Failed to authenticate.'});
     }
     if (path == '/api/nenapu/setup') {
-      if (!knowsSetup) {
-        return http.Response(
-          '<!DOCTYPE html><html></html>',
-          200,
-          headers: {'content-type': 'text/html'},
-        );
-      }
       if (request.method == 'GET') {
         return _json(200, {'needed': needsSetup, 'name': serverName});
       }
@@ -766,10 +741,8 @@ class FakeServer {
       }
       return _json(200, record);
     }
-    if (knowsPeople) {
-      if (await peopleRoutes?.call(request) case final answer?) return answer;
-    }
-    if (path == '/api/nenapu/faces/try' && knowsTrying) {
+    if (await peopleRoutes?.call(request) case final answer?) return answer;
+    if (path == '/api/nenapu/faces/try') {
       final body = jsonDecode(request.body) as Map<String, dynamic>;
       final photos = triedFaces = body['photos'] as List;
       final count = photos.fold(0, (sum, p) => sum + (p as List).length);
@@ -789,7 +762,7 @@ class FakeServer {
         ],
       });
     }
-    if (path == '/api/nenapu/faces' && knowsPeople) {
+    if (path == '/api/nenapu/faces') {
       if (request.method == 'DELETE') {
         if (refusesFaceDeletion) {
           return _json(500, {'status': 500, 'message': ''});
@@ -828,12 +801,6 @@ class FakeServer {
           m.group(1),
       ];
       final favorites = filter.contains('favorite = true');
-      if (favorites && !knowsFavorites) {
-        return _json(400, {'status': 400, 'message': 'Invalid filter.'});
-      }
-      if (filter.contains('face_state') && !knowsPeople) {
-        return _json(400, {'status': 400, 'message': 'Invalid filter.'});
-      }
       final before = RegExp('taken_at < ["\']([^"\']+)["\']')
           .firstMatch(filter)
           ?.group(1);
@@ -864,9 +831,7 @@ class FakeServer {
         'totalItems': matching.length,
         'totalPages': (matching.length / perPage).ceil(),
         'items': [
-          for (final item in items)
-            {...item}
-              ..removeWhere((key, _) => key == 'favorite' && !knowsFavorites),
+          for (final item in items) {...item},
         ],
       });
     }
@@ -883,7 +848,7 @@ class FakeServer {
       }
       if (request.method == 'DELETE') {
         final gone = assets.removeAt(index);
-        if (knowsTrash) trash.insert(0, {...gone, 'trashed_at': _stamp(now)});
+        trash.insert(0, {...gone, 'trashed_at': _stamp(now)});
         return http.Response('', 204);
       }
       if (request.method == 'PATCH') {

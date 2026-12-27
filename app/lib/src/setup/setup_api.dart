@@ -35,8 +35,7 @@ class NewServer {
 
 const _path = '/api/nenapu/setup';
 
-/// Whether nobody has set up this server yet. An older server does not
-/// know the question and answers with a page, which means no.
+/// Whether nobody has set up this server yet. No, when it cannot be asked.
 Future<bool> setupNeeded(NenapuClient client) async {
   try {
     final answer = await client.pb

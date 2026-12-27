@@ -29,27 +29,10 @@ class PeopleRepository {
       item as Map<String, dynamic>,
   ];
 
-  /// Everybody, hidden ones included. Null when the server is too old to
-  /// know about people.
-  Future<List<Person>?> list() async {
-    try {
-      final body = await _client.guard(
-        () => _client.pb.send<dynamic>(
-          '/api/nenapu/people',
-          query: {'hidden': '1'},
-        ),
-      );
-      // An older server answers unknown addresses with the gallery's page.
-      if (body is! Map<String, dynamic>) return null;
-      return [
-        for (final item in body['items'] as List)
-          Person.fromJson(item as Map<String, dynamic>),
-      ];
-    } on ClientException catch (e) {
-      if (e.statusCode == 404) return null;
-      rethrow;
-    }
-  }
+  /// Everybody, hidden ones included.
+  Future<List<Person>> list() async => [
+    for (final item in await _items('people?hidden=1')) Person.fromJson(item),
+  ];
 
   Future<Person> get(String id) async =>
       Person.fromJson(await _send('people/$id'));

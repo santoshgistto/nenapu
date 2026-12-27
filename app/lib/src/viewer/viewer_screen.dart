@@ -169,34 +169,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
     if (_deleting) return;
     _deleting = true;
     try {
-      final gone = ref.read(trashOfferedProvider)
-          ? await moveToTrash(context, ref, [asset])
-          : await _deleteForGood(asset);
+      final gone = await moveToTrash(context, ref, [asset]);
       if (gone && mounted) _close();
     } finally {
       _deleting = false;
     }
-  }
-
-  /// On a server without a trash, or while that is not known.
-  Future<bool> _deleteForGood(Asset asset) async {
-    final trash = ref.read(trashProvider.notifier);
-    final confirmed = await askToConfirm(
-      context,
-      message:
-          'Delete from Nenapu? This cannot be undone. '
-          '${ref.read(backupSupportedProvider) ? 'The copy on this phone is not affected.' : 'Copies on your phone are not affected.'}',
-      confirm: 'Delete',
-    );
-    if (!confirmed || !mounted) return false;
-    try {
-      await ref.read(assetRepositoryProvider).delete(asset.id);
-    } on Object {
-      if (mounted) showNotice(context, deleteFailed);
-      return false;
-    }
-    trash.removed({asset.id});
-    return true;
   }
 
   Future<void> _mark(Asset asset, bool favorite) async {
@@ -364,14 +341,11 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
 
   @override
   Widget build(BuildContext context) {
-    // Known by the time Delete is pressed.
-    ref.watch(trashOfferedProvider);
     final assets = _assets;
     final client = ref.watch(nenapuClientProvider);
     final current = assets == null ? null : assets[_index];
-    final favorite = current == null
-        ? null
-        : ref.watch(favoriteMarksProvider).of(current);
+    final favorite =
+        current != null && ref.watch(favoriteMarksProvider).of(current);
     final window = MediaQuery.sizeOf(context);
     // Two bars would leave little of the photo on a phone held sideways.
     final low = window.height < 500;
@@ -385,13 +359,12 @@ class _ViewerScreenState extends ConsumerState<ViewerScreen> {
         MediaQuery.accessibleNavigationOf(context);
     final actions = [
       if (current != null) ...[
-        if (favorite != null)
-          ViewerAction(
-            label: 'Favorite',
-            hint: favorite ? 'Remove from favorites' : 'Favorite',
-            icon: favorite ? Icons.favorite : Icons.favorite_border,
-            onPressed: () => _mark(current, !favorite),
-          ),
+        ViewerAction(
+          label: 'Favorite',
+          hint: favorite ? 'Remove from favorites' : 'Favorite',
+          icon: favorite ? Icons.favorite : Icons.favorite_border,
+          onPressed: () => _mark(current, !favorite),
+        ),
         // Phones only, like backup: a browser has no way to upload yet.
         if (current.kind == AssetKind.photo &&
             ref.watch(backupSupportedProvider))

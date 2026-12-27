@@ -45,28 +45,14 @@ class Repair {
   final RepairServer server;
   final DateTime Function() _now;
 
-  bool _supported = false;
   int _failures = 0;
 
-  /// Whether the server can do this at all. Throws when it cannot be
-  /// asked.
-  Future<bool> supported() async =>
-      _supported = _supported || (await server.look('0' * 64)).knowsDetails;
-
-  /// Prepares a pass. False when there is nothing it could do.
-  Future<bool> begin() async {
+  /// Prepares a pass.
+  Future<void> begin() async {
     _failures = 0;
-    try {
-      if (!await supported()) return false;
-    } on Unauthorized {
-      rethrow;
-    } on Object {
-      return false;
-    }
     if (await library.locationAllowed() ?? false) {
       await store.lookAgainForPlaces();
     }
-    return true;
   }
 
   /// Works on the next items. False when there are none to do now.

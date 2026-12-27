@@ -8,7 +8,6 @@ import 'package:nenapu/src/library/asset_picture.dart';
 import 'package:nenapu/src/auth/auth_controller.dart';
 import 'package:nenapu/src/library/asset.dart';
 import 'package:nenapu/src/people/face_picture.dart';
-import 'package:nenapu/src/people/person.dart' show wholePhoto;
 import 'package:nenapu/src/router.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:pocketbase/pocketbase.dart';
@@ -74,13 +73,6 @@ void main() {
   }
 
   testWidgets('not offered while there is nobody', (t) async {
-    await pumpSignedInApp(t, server);
-    expect(section(), findsNothing);
-  });
-
-  testWidgets('not offered on an older server', (t) async {
-    family();
-    server.knowsPeople = false;
     await pumpSignedInApp(t, server);
     expect(section(), findsNothing);
   });
@@ -203,24 +195,6 @@ void main() {
     expect(people.byId('p2')!.hidden, isTrue);
     await tap(t, find.byType(BackButton));
     expect(person('p2'), findsNothing);
-  });
-
-  testWidgets('an older server: the cover is chosen from whole photos', (
-    t,
-  ) async {
-    family();
-    people.sendsFaces = false;
-    await openPerson(t, 'p2');
-    await tap(t, find.text('Change cover'));
-    final picture = t.widget<FacePicture>(
-      find.descendant(
-        of: find.byKey(const ValueKey('choose-a1')),
-        matching: find.byType(FacePicture),
-      ),
-    );
-    expect(picture.box, wholePhoto);
-    await tap(t, find.byKey(const ValueKey('choose-a1')));
-    expect(people.byId('p2')!.cover, 'a1-p2');
   });
 
   testWidgets('deleting the last photo of somebody leads back', (t) async {

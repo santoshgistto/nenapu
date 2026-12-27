@@ -49,18 +49,12 @@ class TrashRepository {
   /// The most the server takes at once.
   static const mostAtOnce = 500;
 
-  Future<Map<String, dynamic>?> _get(Map<String, String> query) async {
-    try {
-      final body = await _client.guard(
-        () => _client.pb.send<dynamic>('/api/nenapu/trash', query: query),
-      );
-      // An older server answers unknown addresses with the gallery's page.
-      return body is Map<String, dynamic> ? body : null;
-    } on ClientException catch (e) {
-      if (e.statusCode == 404) return null;
-      rethrow;
-    }
-  }
+  Future<Map<String, dynamic>> _get(Map<String, String> query) => _client.guard(
+    () => _client.pb.send<Map<String, dynamic>>(
+      '/api/nenapu/trash',
+      query: query,
+    ),
+  );
 
   static TrashSummary _summary(Map<String, dynamic> body) => TrashSummary(
     total: body['total'] as int,
@@ -69,15 +63,11 @@ class TrashRepository {
     until: body['until'] as String,
   );
 
-  /// Null when the server is too old to have a trash.
-  Future<TrashSummary?> summary() async {
-    final body = await _get({'summary': '1'});
-    return body == null ? null : _summary(body);
-  }
+  Future<TrashSummary> summary() async =>
+      _summary(await _get({'summary': '1'}));
 
   Future<TrashPage> list({int page = 1}) async {
     final body = await _get({'page': '$page'});
-    if (body == null) throw StateError('This server has no trash.');
     return TrashPage(
       items: [
         for (final item in body['items'] as List)

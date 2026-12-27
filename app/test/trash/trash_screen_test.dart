@@ -250,16 +250,6 @@ void main() {
     expect(_shown(), hasLength(2));
   });
 
-  testWidgets('an older server has none', (t) async {
-    final server = _server(0)..knowsTrash = false;
-    final c = await pumpSignedInApp(t, server, window: const Size(400, 1200));
-    await _tap(t, find.byTooltip('Settings'));
-    expect(find.text('Trash'), findsNothing);
-    c.read(routerProvider).go(Routes.trash);
-    await t.pumpAndSettle();
-    expect(find.text('Your server has no trash yet'), findsOneWidget);
-  });
-
   testWidgets('a wide window lists it among the settings', (t) async {
     await _open(t, _server(3), window: const Size(1360, 800));
     expect(

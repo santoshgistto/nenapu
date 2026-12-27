@@ -208,42 +208,36 @@ class ReportController extends Notifier<ReportState> {
     state = const ReportGrouping();
   }
 
-  Future<List<TriedLevel>?> _group(List<List<FoundFace>> photos) async {
+  Future<List<TriedLevel>> _group(List<List<FoundFace>> photos) async {
     final client = ref.read(nenapuClientProvider);
     if (client == null) throw const Unauthorized();
-    try {
-      final body = await client.guard(
-        () => client.pb.send<dynamic>(
-          '/api/nenapu/faces/try',
-          method: 'POST',
-          body: {
-            'model_id': ModelCatalog.faceModelId,
-            'photos': [
-              for (final photo in photos)
-                [
-                  for (final face in photo)
-                    {
-                      'pixels': face.pixels,
-                      'score': face.score,
-                      'vector': encodeVector(
-                        face.vector,
-                        length: faceVectorLength,
-                      ),
-                    },
-                ],
-            ],
-          },
-        ),
-      );
-      if (body is! Map<String, dynamic>) return null;
-      return [
-        for (final level in body['levels'] as List)
-          TriedLevel.fromJson(level as Map<String, dynamic>),
-      ];
-    } on ClientException catch (e) {
-      if (e.statusCode == 404 || e.statusCode == 405) return null;
-      rethrow;
-    }
+    final body = await client.guard(
+      () => client.pb.send<Map<String, dynamic>>(
+        '/api/nenapu/faces/try',
+        method: 'POST',
+        body: {
+          'model_id': ModelCatalog.faceModelId,
+          'photos': [
+            for (final photo in photos)
+              [
+                for (final face in photo)
+                  {
+                    'pixels': face.pixels,
+                    'score': face.score,
+                    'vector': encodeVector(
+                      face.vector,
+                      length: faceVectorLength,
+                    ),
+                  },
+              ],
+          ],
+        },
+      ),
+    );
+    return [
+      for (final level in body['levels'] as List)
+        TriedLevel.fromJson(level as Map<String, dynamic>),
+    ];
   }
 
   /// Opens the share sheet with the report as a web page. False when that

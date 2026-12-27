@@ -1,7 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
-import 'package:nenapu/src/library/timeline_controller.dart';
 import 'package:nenapu/src/router.dart';
 import 'package:nenapu/src/viewer/viewer_screen.dart';
 
@@ -174,69 +173,6 @@ void main() {
     expect(find.text('4000 × 3000'), findsOneWidget);
     expect(find.text('Location'), findsNothing);
     expect(find.text('Length'), findsNothing);
-  });
-
-  testWidgets(
-    'without a trash, delete asks first; cancelling keeps the asset',
-    (t) async {
-      final server = _library()..knowsTrash = false;
-      final container = await _open(t, server, 'a1');
-
-      await t.tap(find.byTooltip('Delete'));
-      await t.pumpAndSettle();
-      expect(
-        find.text(
-          'Delete from Nenapu? This cannot be undone. '
-          'Copies on your phone are not affected.',
-        ),
-        findsOneWidget,
-      );
-
-      await t.tap(find.widgetWithText(TextButton, 'Cancel'));
-      await t.pumpAndSettle();
-      expect(server.assets, hasLength(3));
-      expect(_path(container), Routes.asset('a1'));
-    },
-  );
-
-  testWidgets('confirming it removes it from the server and the timeline', (
-    t,
-  ) async {
-    final server = _library()..knowsTrash = false;
-    final container = await _open(t, server, 'a1');
-
-    await t.tap(find.byTooltip('Delete'));
-    await t.pumpAndSettle();
-    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
-    await t.pumpAndSettle();
-
-    expect(server.assets.map((a) => a['id']), ['v2', 'a3']);
-    expect(
-      container
-          .read(timelineControllerProvider)
-          .requireValue
-          .assets
-          .map((a) => a.id),
-      ['v2', 'a3'],
-    );
-    expect(_path(container), Routes.timeline);
-  });
-
-  testWidgets('failing says so and keeps the asset', (t) async {
-    final server = _library()..knowsTrash = false;
-    final container = await _open(t, server, 'a1');
-
-    await t.tap(find.byTooltip('Delete'));
-    await t.pumpAndSettle();
-    server.reachable = false;
-    await t.tap(find.widgetWithText(FilledButton, 'Delete'));
-    await t.pumpAndSettle();
-
-    expect(find.text("Couldn't delete. Try again."), findsOneWidget);
-    expect(
-      container.read(timelineControllerProvider).requireValue.assets,
-      hasLength(3),
-    );
   });
 
   testWidgets('an asset outside the loaded timeline is fetched on its own', (

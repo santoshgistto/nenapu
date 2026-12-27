@@ -9,7 +9,7 @@ import 'trash.dart';
 const deleteFailed = "Couldn't delete. Try again.";
 
 /// Puts [assets] in the trash and offers to bring them back. Returns
-/// whether any went. Only for servers with a trash.
+/// whether any went.
 Future<bool> moveToTrash(
   BuildContext context,
   WidgetRef ref,
@@ -51,8 +51,7 @@ Future<bool> moveToTrash(
   return true;
 }
 
-/// Puts the ticked photos in the trash. Nothing on a server without one,
-/// where a slip would lose many photos at once.
+/// Puts the ticked photos in the trash.
 class DeleteButton extends ConsumerStatefulWidget {
   const DeleteButton({
     super.key,
@@ -82,11 +81,9 @@ class _DeleteButtonState extends ConsumerState<DeleteButton> {
   }
 
   @override
-  Widget build(BuildContext context) => ref.watch(trashOfferedProvider)
-      ? IconButton(
-          tooltip: 'Delete',
-          icon: const Icon(Icons.delete_outline),
-          onPressed: _busy ? null : _delete,
-        )
-      : const SizedBox.shrink();
+  Widget build(BuildContext context) => IconButton(
+    tooltip: 'Delete',
+    icon: const Icon(Icons.delete_outline),
+    onPressed: _busy ? null : _delete,
+  );
 }

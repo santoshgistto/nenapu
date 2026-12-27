@@ -116,13 +116,6 @@ void main() {
       expect(find.text("Couldn't add the photos. Try again."), findsOneWidget);
       expect(find.text('1 selected'), findsOneWidget);
     });
-
-    testWidgets('without a trash, several cannot be deleted', (t) async {
-      await pumpSignedInApp(t, _library(3)..knowsTrash = false);
-      await t.longPress(_tile('a0'));
-      await t.pumpAndSettle();
-      expect(find.byTooltip('Delete'), findsNothing);
-    });
   });
 
   group('in an album', () {

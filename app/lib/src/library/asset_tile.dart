@@ -63,7 +63,7 @@ class AssetTile extends ConsumerWidget {
           ? formatDuration(asset.duration)
           : null,
       favorite: ref.watch(
-        favoriteMarksProvider.select((marks) => marks.of(asset) ?? false),
+        favoriteMarksProvider.select((marks) => marks.of(asset)),
       ),
       chosen: choosing ? selection.contains(asset.id) : null,
       onTap: choosing ? choose : () => _open(context),

@@ -178,9 +178,6 @@ class FakeRepairServer implements RepairServer {
   final previews = <String, List<int>>{};
   final sent = <String, String>{};
 
-  /// An older server says nothing about dates and places.
-  bool knowsDetails = true;
-
   /// Ids whose stored file differs in more than what was blanked.
   final refuses = <String>{};
 
@@ -198,9 +195,7 @@ class FakeRepairServer implements RepairServer {
   @override
   Future<ExistsResult> look(String sha256) => _answer(
     'look $sha256',
-    () =>
-        photos[sha256] ??
-        ExistsResult(exists: false, id: '', knowsDetails: knowsDetails),
+    () => photos[sha256] ?? ExistsResult(exists: false, id: ''),
   );
 
   @override

@@ -18,7 +18,7 @@ class Asset {
     required this.originalFile,
     required this.previewFile,
     this.sha256 = '',
-    this.favorite,
+    this.favorite = false,
     this.trashedAt,
     this.takenFrom,
     DateTime? updated,
@@ -44,9 +44,7 @@ class Asset {
       originalFile: record.getStringValue('original'),
       previewFile: record.getStringValue('preview'),
       sha256: record.getStringValue('sha256'),
-      favorite: record.data.containsKey('favorite')
-          ? record.getBoolValue('favorite')
-          : null,
+      favorite: record.getBoolValue('favorite'),
       takenFrom: TakenFrom.values
           .asNameMap()[record.getStringValue('taken_from')],
       trashedAt: _date(record.getStringValue('trashed_at')),
@@ -60,8 +58,7 @@ class Asset {
   /// When the photo was taken, if the uploader knew.
   final DateTime? takenAt;
 
-  /// Where [takenAt] comes from; null when nobody has looked, or on an
-  /// older server.
+  /// Where [takenAt] comes from; null when nobody has looked.
   final TakenFrom? takenFrom;
 
   /// When it reached the server.
@@ -84,10 +81,9 @@ class Asset {
   /// Lowercase hex SHA-256 of the original file.
   final String sha256;
 
-  /// Whether it was marked as a favorite when it was loaded; null when
-  /// the server is too old to know. Screens ask [FavoriteMarks], which
-  /// also knows of later changes.
-  final bool? favorite;
+  /// Whether it was marked as a favorite when it was loaded. Screens ask
+  /// [FavoriteMarks], which knows of changes since.
+  final bool favorite;
 
   /// When it was put in the trash; null for all others.
   final DateTime? trashedAt;

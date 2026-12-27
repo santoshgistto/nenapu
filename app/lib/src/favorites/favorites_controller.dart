@@ -31,7 +31,7 @@ class FavoritesController extends AsyncNotifier<List<Asset>> {
       [
         for (final other in current)
           if (other.id != asset.id) other,
-        if (asset.favorite ?? false) asset,
+        if (asset.favorite) asset,
       ]..sort(newestFirst),
     );
   }

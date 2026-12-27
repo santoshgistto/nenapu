@@ -14,10 +14,8 @@ void main() {
     WidgetTester t, {
     Size window = const Size(1360, 800),
     bool phone = true,
-    bool knowsTrash = true,
   }) async {
     final server = FakeServer()
-      ..knowsTrash = knowsTrash
       ..assets.addAll([
         for (var i = 0; i < 3; i++)
           FakeServer.assetJson(
@@ -103,27 +101,12 @@ void main() {
   testWidgets('a phone has the actions at the bottom, details in a sheet', (
     t,
   ) async {
-    await open(t, window: const Size(400, 800), knowsTrash: false);
+    await open(t, window: const Size(400, 800));
     expect(t.getCenter(find.byTooltip('Details')).dy, greaterThan(700));
     await t.tap(find.byTooltip('Details'));
     await t.pumpAndSettle();
     expect(find.byType(BottomSheet), findsOneWidget);
     expect(panel, findsNothing);
-    await t.tapAt(const Offset(200, 100));
-    await t.pumpAndSettle();
-    await t.tap(find.byTooltip('Delete'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('copy on this phone'), findsOneWidget);
-  });
-
-  testWidgets('in a browser, deleting does not speak of "this phone"', (
-    t,
-  ) async {
-    await open(t, phone: false, knowsTrash: false);
-    await t.tap(find.byTooltip('Delete'));
-    await t.pumpAndSettle();
-    expect(find.textContaining('this phone'), findsNothing);
-    expect(find.textContaining('your phone'), findsOneWidget);
   });
 
   testWidgets('the panel holds at 200% text size in a low window', (t) async {

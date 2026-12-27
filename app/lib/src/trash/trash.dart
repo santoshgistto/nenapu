@@ -33,16 +33,10 @@ class DeletedPhotos extends Notifier<Set<String>> {
       state = {...state, ...gone}..removeAll(back);
 }
 
-/// How much is in the trash; null on a server that has none.
+/// How much is in the trash; null when signed out.
 final trashProvider = AsyncNotifierProvider<Trash, TrashSummary?>(
   Trash.new,
   retry: (_, _) => null,
-);
-
-/// Whether deleted photos can be brought back. Not until it is certain,
-/// because the answer decides whether to ask first.
-final trashOfferedProvider = Provider<bool>(
-  (ref) => ref.watch(trashProvider).value != null,
 );
 
 /// What came of moving photos to the trash: how many were, and how to

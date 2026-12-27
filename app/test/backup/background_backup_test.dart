@@ -79,7 +79,6 @@ void main() {
       exists: true,
       id: 'r-a',
       sha256: 'a' * 64,
-      knowsDetails: true,
     );
     // The app's own code is not there to ask.
     library.location = null;

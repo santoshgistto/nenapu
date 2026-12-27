@@ -181,7 +181,7 @@ class BackupEngine {
         await library.releaseAll();
       }
       await store.resetInterrupted();
-      bool? repairing;
+      var repairing = false;
       while (!_paused && !lost && _serverTrouble == null) {
         if (deadline != null && !_now().isBefore(deadline)) break;
         final batch = await store.due(_now(), limit: concurrency);
@@ -191,8 +191,9 @@ class BackupEngine {
           final repair = this.repair;
           if (repair == null || _interrupted) break;
           try {
-            repairing ??= await repair.begin();
-            if (!repairing || !await repair.step()) break;
+            if (!repairing) await repair.begin();
+            repairing = true;
+            if (!await repair.step()) break;
           } on Unauthorized {
             _paused = true;
             break;
@@ -331,7 +332,7 @@ class BackupEngine {
     );
     switch (result) {
       case UploadCreated(:final remoteId):
-        await _done(item, remoteId, looked: known.knowsDetails ? sent : 0);
+        await _done(item, remoteId, looked: sent);
       case UploadDuplicate():
         await _done(item, item.remoteId, looked: 0);
       case UploadUnauthorized():

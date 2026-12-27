@@ -390,14 +390,6 @@ void main() {
     expect(server.faces, hasLength(3));
   });
 
-  testWidgets('an older server is told apart from a failure', (t) async {
-    seed(1);
-    server.knowsPeople = false;
-    await open(t, settings: on);
-    expect(find.text('Update your server to use this'), findsOneWidget);
-    expect(models.loads, 0);
-  });
-
   testWidgets('absent where photos cannot be looked at', (t) async {
     await open(t, supported: false, settings: on);
     expect(find.text('Group people'), findsNothing);

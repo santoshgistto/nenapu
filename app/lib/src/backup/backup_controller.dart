@@ -133,7 +133,6 @@ class BackupStatus {
     this.total = 0,
     this.done = 0,
     this.failed = const [],
-    this.canComplete = false,
     this.repair = const RepairCounts(),
     this.lastGood,
   });
@@ -152,9 +151,6 @@ class BackupStatus {
 
   /// Items given up on, with their reasons.
   final List<BackupItem> failed;
-
-  /// Whether the server can complete what was backed up earlier.
-  final bool canComplete;
 
   /// How far that has come.
   final RepairCounts repair;
@@ -178,7 +174,6 @@ class BackupStatus {
     int? total,
     int? done,
     List<BackupItem>? failed,
-    bool? canComplete,
     RepairCounts? repair,
     DateTime? lastGood,
   }) {
@@ -189,7 +184,6 @@ class BackupStatus {
       total: total ?? this.total,
       done: done ?? this.done,
       failed: failed ?? this.failed,
-      canComplete: canComplete ?? this.canComplete,
       repair: repair ?? this.repair,
       lastGood: lastGood ?? this.lastGood,
     );
@@ -374,17 +368,6 @@ class BackupController extends Notifier<BackupStatus> {
 
     final repair = _repair!;
     engine.repair = settings.completing ? repair : null;
-    if (state.repair.toCheck > 0) {
-      var can = false;
-      try {
-        can = await repair.supported();
-      } on Object {
-        // Asked again next time.
-      }
-      if (!ref.mounted) return;
-      state = state.copyWith(canComplete: can);
-    }
-
     if (settings.wifiOnly && !ref.read(networkControllerProvider)) {
       engine.pause();
       state = state.copyWith(
