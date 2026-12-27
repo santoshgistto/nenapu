@@ -1,3 +1,5 @@
+import 'dart:math';
+
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:nenapu_ai/nenapu_ai.dart';
 import 'package:pocketbase/pocketbase.dart';
@@ -51,10 +53,40 @@ class SearchBusy extends SearchState {
 }
 
 class SearchResults extends SearchState {
-  const SearchResults(this.assets);
+  const SearchResults(this.assets, {this.weaker = const []});
 
-  /// Best match first.
-  final List<Asset> assets;
+  /// Best match first. May be empty when nothing matches well.
+  final List<Found> assets;
+
+  /// What the server found as well, but probably is something else.
+  final List<Found> weaker;
+}
+
+/// A photo and how well it matches: about 0.1 and more for a good match.
+typedef Found = ({Asset asset, double score});
+
+/// What a score has to be to count as a match: this much, and not much less
+/// than the best one.
+///
+/// Set from sample pictures, on which right answers had 0.11 to 0.14 and
+/// most wrong ones less than 0.08. A real library may say otherwise, so the
+/// others are only put aside.
+const _leastScore = 0.08;
+const _belowBest = 0.05;
+
+SearchState _sorted(List<Found> found) {
+  if (found.isEmpty) return const SearchNoMatches();
+  final least = max(_leastScore, found.first.score - _belowBest);
+  return SearchResults(
+    [
+      for (final f in found)
+        if (f.score >= least) f,
+    ],
+    weaker: [
+      for (final f in found)
+        if (f.score < least) f,
+    ],
+  );
 }
 
 /// The account has no indexed photos, so there is nothing to search.
@@ -92,16 +124,15 @@ class SearchController extends Notifier<SearchState> {
   int _latest = 0;
 
   /// What the search on screen found, and what was deleted before it.
-  List<Asset>? _found;
+  List<Found>? _found;
   Set<String> _deletedBefore = const {};
 
-  SearchState _shown(List<Asset> found) {
+  SearchState _shown(List<Found> found) {
     final deleted = ref.read(deletedPhotosProvider).difference(_deletedBefore);
-    final left = [
-      for (final asset in found)
-        if (!deleted.contains(asset.id)) asset,
-    ];
-    return left.isEmpty ? const SearchNoMatches() : SearchResults(left);
+    return _sorted([
+      for (final f in found)
+        if (!deleted.contains(f.asset.id)) f,
+    ]);
   }
 
   @override
@@ -148,14 +179,10 @@ class SearchController extends Notifier<SearchState> {
       if (embedder == null || !current()) return;
       show(const SearchBusy());
       _deletedBefore = ref.read(deletedPhotosProvider);
-      final result = await _search(embedder);
+      final found = await _search(embedder);
       if (!current()) return;
-      if (result is SearchResults) {
-        _found = result.assets;
-        show(_shown(result.assets));
-      } else {
-        show(result);
-      }
+      _found = found;
+      show(found == null ? const SearchNothingIndexed() : _shown(found));
     } on Unauthorized {
       show(const SearchFailed('Sign in again to search.'));
     } on ModelCheckFailed {
@@ -219,7 +246,8 @@ class SearchController extends Notifier<SearchState> {
     return _embedder = embedder;
   }
 
-  Future<SearchState> _search(Embedder embedder) async {
+  /// Null when there is nothing to search in.
+  Future<List<Found>?> _search(Embedder embedder) async {
     final client = ref.read(nenapuClientProvider);
     if (client == null) throw const Unauthorized();
 
@@ -235,13 +263,14 @@ class SearchController extends Notifier<SearchState> {
       ),
     );
     if ((answer['indexed'] as num? ?? 0) == 0) {
-      return const SearchNothingIndexed();
+      return null;
     }
-    final ids = [
-      for (final item in answer['items'] as List? ?? const [])
-        (item as Map)['asset'] as String,
-    ];
-    if (ids.isEmpty) return const SearchNoMatches();
+    final scores = {
+      for (final item in (answer['items'] as List).cast<Map<String, dynamic>>())
+        item['asset'] as String: (item['score'] as num).toDouble(),
+    };
+    final ids = [...scores.keys];
+    if (ids.isEmpty) return const [];
 
     // The server answers with ids; fetch the photos they stand for.
     final records = await client.guard(
@@ -257,7 +286,9 @@ class SearchController extends Notifier<SearchState> {
     );
     final byId = {for (final r in records.items) r.id: Asset.fromRecord(r)};
     // Server order, leaving out any deleted since they were indexed.
-    final assets = [for (final id in ids) ?byId[id]];
-    return assets.isEmpty ? const SearchNoMatches() : SearchResults(assets);
+    return [
+      for (final id in ids)
+        if (byId[id] case final asset?) (asset: asset, score: scores[id]!),
+    ];
   }
 }

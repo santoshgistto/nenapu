@@ -120,6 +120,16 @@ func show(e *core.RequestEvent) error {
 	return e.NoContent(http.StatusNoContent)
 }
 
+// countHidden tells how much was sent away.
+func countHidden(e *core.RequestEvent) error {
+	n, err := e.App.CountRecords(hiddenCollection, dbx.HashExp{"owner": e.Auth.Id})
+	if err != nil {
+		return e.InternalServerError("Could not count what was sent away.", err)
+	}
+	return e.JSON(http.StatusOK, map[string]any{"count": n})
+}
+
+// showAll brings back everything that was sent away.
 func showAll(e *core.RequestEvent) error {
 	_, err := e.App.DB().Delete(hiddenCollection, dbx.HashExp{"owner": e.Auth.Id}).Execute()
 	if err != nil {

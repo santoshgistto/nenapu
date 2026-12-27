@@ -52,6 +52,7 @@ func Register(app core.App) {
 		api := se.Router.Group(Path).Bind(apis.RequireAuth("users"))
 		api.GET("", list)
 		api.POST("/hidden", hide)
+		api.GET("/hidden", countHidden)
 		api.DELETE("/hidden", showAll)
 		api.DELETE("/hidden/{id}", show)
 		return se.Next()

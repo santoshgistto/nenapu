@@ -4,6 +4,7 @@ import 'package:flutter_test/flutter_test.dart';
 import 'package:material_ui/material_ui.dart';
 import 'package:nenapu/src/memories/memories.dart';
 import 'package:nenapu/src/memories/memory.dart';
+import 'package:nenapu/src/router.dart';
 import 'package:nenapu/src/viewer/viewer_screen.dart';
 import 'package:nenapu_ui/nenapu_ui.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -168,6 +169,20 @@ void main() {
       server.release();
       await t.pumpWidget(const SizedBox());
     }
+  });
+
+  testWidgets('what was sent away comes back from the settings', (t) async {
+    final server = _server()..hiddenMemories['h1'] = '2024-12-25';
+    final c = await _open(t, server);
+    expect(_day, findsNothing);
+    c.read(routerProvider).go(Routes.settings);
+    await t.pumpAndSettle();
+    await _tap(t, find.text('Show again'));
+    await _tap(t, find.widgetWithText(FilledButton, 'Show again'));
+    expect(find.text('Memories sent away'), findsNothing);
+    c.read(routerProvider).go(Routes.timeline);
+    await t.pumpAndSettle();
+    expect(_day, findsOneWidget);
   });
 
   testWidgets('only among the days', (t) async {

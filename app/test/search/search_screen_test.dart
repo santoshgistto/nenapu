@@ -183,6 +183,36 @@ void main() {
     );
   });
 
+  testWidgets('weak matches are put aside, not thrown away', (t) async {
+    server
+      ..searchResults = ['a0', 'a1', 'a2', 'a3']
+      ..searchScores = [0.14, 0.12, 0.07, 0.02];
+    await open(t);
+    await openSearch(t);
+    await type(t, 'cat');
+    expect(find.byKey(const ValueKey('tile-a1')), findsOneWidget);
+    expect(find.byKey(const ValueKey('tile-a2')), findsNothing);
+
+    await t.tap(find.text('Show 2 weaker matches'));
+    await settle(t);
+    expect(find.byKey(const ValueKey('tile-a2')), findsOneWidget);
+    // To choose the limit from real photos.
+    for (final score in ['14', '12', '7', '2']) {
+      expect(find.text(score), findsOneWidget);
+    }
+  });
+
+  testWidgets('with weak ones only it says so', (t) async {
+    server
+      ..searchResults = ['a0']
+      ..searchScores = [0.04];
+    await open(t);
+    await openSearch(t);
+    await type(t, 'cat');
+    expect(find.text('No good matches.'), findsOneWidget);
+    expect(find.text('Show 1 weaker match'), findsOneWidget);
+  });
+
   testWidgets('nothing comes back: No matches', (t) async {
     server.searchResults = [];
     await open(t);
