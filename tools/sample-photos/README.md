@@ -10,7 +10,7 @@ One web page to pick photos that a public demo of Nenapu may show, and to downlo
 
 ## What it does
 
-- It searches [Wikimedia Commons](https://commons.wikimedia.org) for JPEG photos of at least 1920 pixels across whose licence is CC0 or public domain, and shows nothing else. Look at a photo's page (the line under it) when in doubt: the licence there is what counts.
+- It searches [Wikimedia Commons](https://commons.wikimedia.org) for JPEG photos of at least 1920 pixels across whose licence is CC0 or public domain, taken in 2000 or later, and shows nothing else. Scans of paintings and maps are left out as well as words can do that. Look at a photo's page (the line under it) when in doubt: the licence there is what counts.
 - A downloaded photo is at most 1920 pixels wide.
 - Each file gets a made-up date between 2023 and 2026, always the same one for the same photo, so that the timeline and memories have something to show. It is also in the file's name.
 - When Commons knows where a photo was taken, that place is written into the file. No place is made up.

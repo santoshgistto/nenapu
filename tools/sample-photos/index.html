@@ -34,6 +34,7 @@
   #message { min-height: 1.5em; }
   #message.bad { color: var(--warn); }
   #more { display: block; margin: 16px auto; }
+  #more[hidden] { display: none; }
   footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
   footer div { max-width: 1100px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
   #download { flex: 1; border: 0; border-radius: 10px; padding: 12px; background: var(--go); color: var(--go-ink); font-weight: 600; }
@@ -69,14 +70,18 @@ import { withDateAndPlace } from './exif.js';
 
 const api = 'https://commons.wikimedia.org/w/api.php';
 // JPEG photos of at least 1920 pixels across that anybody may pass on.
-const only = 'filemime:image/jpeg haslicense:unrestricted filew:>1919';
+// Commons also keeps scans of paintings, drawings and maps, which are left out.
+const only = 'filemime:image/jpeg haslicense:unrestricted filew:>1919 ' +
+  '-painting -drawing -engraving -sketchbook -museum -map -"art project"';
 // What Commons calls a licence that allows it. Checked again for each
 // photo, because the search word above is Commons' own sorting.
 const free = /^(cc0|cc-zero|public domain|pd\b|pd-|no restrictions)/i;
 // The width that is downloaded. Larger files fill the demo's small disk.
 const width = 1920;
 const tile = 330;
-const perPage = 24;
+const perPage = 40;
+// A photo says when it was taken. Older ones are mostly scans.
+const since = 2000;
 // Made-up dates fall in these years, so that "this day in earlier years"
 // has something to find.
 const years = [2023, 2024, 2025, 2026];
@@ -121,7 +126,7 @@ async function find(words, offset) {
     generator: 'search', gsrnamespace: '6', gsrlimit: String(perPage), gsroffset: String(offset),
     gsrsearch: `${only} ${words}`,
     prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: String(tile),
-    iiextmetadatafilter: 'LicenseShortName|Artist|GPSLatitude|GPSLongitude',
+    iiextmetadatafilter: 'LicenseShortName|Artist|DateTimeOriginal|GPSLatitude|GPSLongitude',
   });
   const answer = await fetch(`${api}?${ask}`);
   if (!answer.ok) throw new Error(answer.status === 429 ? 'Commons says: too many searches. Wait a minute.' : `Commons answered ${answer.status}.`);
@@ -133,7 +138,8 @@ async function find(words, offset) {
     const info = page.imageinfo?.[0];
     const about = info?.extmetadata ?? {};
     const licence = plain(about.LicenseShortName?.value);
-    if (!info?.thumburl || info.mime !== 'image/jpeg' || !free.test(licence)) continue;
+    const taken = Number(plain(about.DateTimeOriginal?.value).match(/\b\d{4}\b/)?.[0]);
+    if (!info?.thumburl || info.mime !== 'image/jpeg' || !free.test(licence) || !(taken >= since)) continue;
     const lat = Number(about.GPSLatitude?.value), lon = Number(about.GPSLongitude?.value);
     const place = Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon);
     photos.push({
