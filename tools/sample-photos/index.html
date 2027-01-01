@@ -16,6 +16,7 @@
   h1 { font-size: 1.25rem; margin: 16px 0 4px; }
   p { margin: 4px 0 12px; color: var(--soft); }
   a { color: inherit; }
+  .care { color: var(--ink); border-left: 3px solid var(--warn); padding-left: 10px; }
   .groups { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; }
   .groups button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; }
   .groups button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
@@ -46,6 +47,7 @@
 <header>
   <h1>Sample photos for the Nenapu demo</h1>
   <p>Photos from Wikimedia Commons that are in the public domain or CC0. Tap to tick, then download them to this phone and let Nenapu back them up. Each file gets a made-up date, and its real place when Commons knows it.</p>
+  <p class="care"><strong>Leave out photos in which somebody can be recognised, children above all.</strong> The licence is the photographer's; the people in a photo were not asked. For People, use photos of people who said yes.</p>
   <nav class="groups" id="groups" aria-label="Groups"></nav>
   <form id="search">
     <input id="words" type="search" placeholder="Or search: tea garden, lighthouse…" aria-label="Search words">
@@ -72,7 +74,9 @@ const api = 'https://commons.wikimedia.org/w/api.php';
 // JPEG photos of at least 1920 pixels across that anybody may pass on.
 // Commons also keeps scans of paintings, drawings and maps, which are left out.
 const only = 'filemime:image/jpeg haslicense:unrestricted filew:>1919 ' +
-  '-painting -drawing -engraving -sketchbook -museum -map -"art project"';
+  '-painting -drawing -engraving -sketchbook -museum -map -"art project" ' +
+  // The demo is open to everybody. Nobody in these photos was asked.
+  '-children -child -kids -boy -girl -baby -students -portrait';
 // What Commons calls a licence that allows it. Checked again for each
 // photo, because the search word above is Commons' own sorting.
 const free = /^(cc0|cc-zero|public domain|pd\b|pd-|no restrictions)/i;
@@ -90,9 +94,9 @@ const groups = [
   { name: 'Nature', words: ['mountain lake landscape', 'forest path autumn', 'waterfall', 'sea coast sunset', 'wildflowers meadow', 'snow mountains winter'] },
   { name: 'Trips', words: ['old town street', 'beach palm trees', 'temple architecture', 'lighthouse', 'harbour boats', 'bridge river city'] },
   { name: 'Food', words: ['breakfast table', 'street food', 'fruit market', 'coffee cup', 'homemade cake', 'vegetables dish'] },
-  { name: 'Animals', words: ['dog portrait', 'cat sleeping', 'birds garden', 'horse field', 'butterfly flower', 'cow pasture'] },
+  { name: 'Animals', words: ['dog', 'cat sleeping', 'birds garden', 'horse field', 'butterfly flower', 'cow pasture'] },
   { name: 'Everyday', words: ['garden flowers', 'bicycle street', 'market stall', 'living room interior', 'playground park', 'rain window'] },
-  { name: 'People from afar', words: ['hikers trail', 'silhouette sunset people', 'festival crowd', 'cyclists road', 'fishermen boat', 'children playing beach'] },
+  { name: 'People from afar', words: ['hikers trail', 'silhouette sunset people', 'festival crowd', 'cyclists road', 'fishermen boat', 'kayak lake'] },
 ];
 
 const $ = (id) => document.getElementById(id);

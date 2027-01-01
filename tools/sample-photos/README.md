@@ -18,7 +18,7 @@ One web page to pick photos that a public demo of Nenapu may show, and to downlo
 
 ## People
 
-Photos with faces that can be recognised are not looked for: a licence for the picture says nothing about what the person in it agreed to. For People, use photos of people who said yes.
+Leave out photos in which somebody can be recognised, children above all: a licence for the picture says nothing about what the person in it agreed to. The page leaves out results that say they show children or are portraits, but it cannot see what is in a picture, so whoever ticks decides. For People, use photos of people who said yes.
 
 ## Run it
 
