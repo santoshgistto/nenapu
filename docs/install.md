@@ -52,6 +52,18 @@ sleep 3; cat ~/nenapu/nenapu.log
 
 The last command shows the link. macOS may ask whether Nenapu may accept connections: allow it. The Mac must not sleep, or phones cannot reach it: System Settings > Energy.
 
+### On Railway, or another host that runs containers
+
+Nenapu is made for a machine at home. To try it on a host such as [Railway](https://railway.com) instead, the repository has a [Dockerfile](../Dockerfile) that builds the server with the web gallery inside.
+
+On Railway: create a service from a fork of this repository, add a **volume at `/data`**, set the health check to `/api/health`, and give the service a public address. Without the volume every update deletes all photos.
+
+The link to set it up is in the service's logs. It names an address inside Railway: use your service's public address with the same ending, such as `https://nenapu.up.railway.app/#/setup?code=K7M4-QX2P`.
+
+- Nenapu keeps 500 MB of the disk free, so the volume has to be a good deal larger than that. A volume of Railway's trial plan is not.
+- Railway gives an upload 5 minutes. A long video on a slow connection does not make it.
+- The photos are on somebody else's machine, and the server can read them.
+
 ## 2. Your account
 
 Open the link in a browser at home. Give the server a name and create your account; you are its admin. The code in the link changes with each start and works only until this is done.

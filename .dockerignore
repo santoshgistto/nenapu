@@ -1,0 +1,15 @@
+# What the Dockerfile does not need.
+.git
+.github
+docs
+deploy
+scripts
+dist
+**/pb_data
+app/build
+app/.dart_tool
+app/**/.dart_tool
+server/nenapu
+# The web gallery is built inside the container.
+server/internal/web/dist/*
+!server/internal/web/dist/.gitkeep
