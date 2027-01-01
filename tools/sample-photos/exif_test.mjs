@@ -1,4 +1,4 @@
-// node --test tools/sample-photos/
+// cd tools/sample-photos && node --test
 import assert from 'node:assert/strict';
 import test from 'node:test';
 

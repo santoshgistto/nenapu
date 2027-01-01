@@ -28,4 +28,4 @@ It is three files and needs no build. Any web server will do, for example:
 cd tools/sample-photos && python3 -m http.server 8000
 ```
 
-The tests of the part that writes the date: `node --test tools/sample-photos/`.
+The tests of the part that writes the date: `cd tools/sample-photos && node --test`.
