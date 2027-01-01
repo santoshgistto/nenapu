@@ -1,0 +1,341 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>Sample photos for the Nenapu demo</title>
+<style>
+  :root { --ink: #1c1b1a; --soft: #6b6762; --line: #e4dfd8; --paper: #faf8f5; --card: #fff; --go: #1f6f5c; --go-ink: #fff; --warn: #9a3412; }
+  @media (prefers-color-scheme: dark) {
+    :root { --ink: #f1ede7; --soft: #a8a29a; --line: #3a3733; --paper: #171615; --card: #22201e; --go: #5cc2a8; --go-ink: #10201c; --warn: #fdba74; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; font: 16px/1.45 system-ui, sans-serif; color: var(--ink); background: var(--paper); padding-bottom: 96px; }
+  header, main { max-width: 1100px; margin: 0 auto; padding: 0 12px; }
+  h1 { font-size: 1.25rem; margin: 16px 0 4px; }
+  p { margin: 4px 0 12px; color: var(--soft); }
+  a { color: inherit; }
+  .groups { display: flex; gap: 8px; overflow-x: auto; padding: 4px 0 10px; }
+  .groups button { flex: none; border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 999px; padding: 8px 14px; font: inherit; }
+  .groups button[aria-pressed="true"] { background: var(--ink); color: var(--paper); border-color: var(--ink); }
+  form { display: flex; gap: 8px; margin-bottom: 12px; }
+  input { flex: 1; min-width: 0; font: inherit; padding: 10px 12px; border: 1px solid var(--line); border-radius: 10px; background: var(--card); color: var(--ink); }
+  button { font: inherit; cursor: pointer; }
+  .plain { border: 1px solid var(--line); background: var(--card); color: var(--ink); border-radius: 10px; padding: 10px 14px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(150px, 1fr)); gap: 8px; }
+  @media (max-width: 520px) { .grid { grid-template-columns: repeat(2, 1fr); } }
+  figure { margin: 0; background: var(--card); border: 1px solid var(--line); border-radius: 10px; overflow: hidden; }
+  figure button { display: block; width: 100%; padding: 0; border: 0; background: #0002; position: relative; aspect-ratio: 1; }
+  figure img { width: 100%; height: 100%; object-fit: cover; display: block; }
+  figure button[aria-pressed="true"] img { opacity: .55; }
+  figure button[aria-pressed="true"]::after { content: "✓"; position: absolute; right: 8px; top: 8px; width: 30px; height: 30px; border-radius: 50%; background: var(--go); color: var(--go-ink); font-weight: 700; line-height: 30px; }
+  figcaption { font-size: .75rem; color: var(--soft); padding: 6px 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+  #message { min-height: 1.5em; }
+  #message.bad { color: var(--warn); }
+  #more { display: block; margin: 16px auto; }
+  #more[hidden] { display: none; }
+  footer { position: fixed; left: 0; right: 0; bottom: 0; background: var(--card); border-top: 1px solid var(--line); padding: 10px 12px calc(10px + env(safe-area-inset-bottom)); }
+  footer div { max-width: 1100px; margin: 0 auto; display: flex; gap: 8px; align-items: center; }
+  #download { flex: 1; border: 0; border-radius: 10px; padding: 12px; background: var(--go); color: var(--go-ink); font-weight: 600; }
+  #download:disabled { opacity: .5; }
+  #progress { font-size: .8rem; color: var(--soft); max-width: 1100px; margin: 6px auto 0; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Sample photos for the Nenapu demo</h1>
+  <p>Photos from Wikimedia Commons that are in the public domain or CC0. Tap to tick, then download them to this phone and let Nenapu back them up. Each file gets a made-up date, and its real place when Commons knows it.</p>
+  <nav class="groups" id="groups" aria-label="Groups"></nav>
+  <form id="search">
+    <input id="words" type="search" placeholder="Or search: tea garden, lighthouse…" aria-label="Search words">
+    <button class="plain">Search</button>
+  </form>
+  <p id="message" role="status"></p>
+</header>
+<main>
+  <div class="grid" id="grid"></div>
+  <button class="plain" id="more" hidden>More</button>
+</main>
+<footer>
+  <div>
+    <button id="download" disabled>Download</button>
+    <button class="plain" id="credits">Credits</button>
+  </div>
+  <p id="progress" role="status"></p>
+</footer>
+
+<script type="module">
+import { withDateAndPlace } from './exif.js';
+
+const api = 'https://commons.wikimedia.org/w/api.php';
+// JPEG photos of at least 1920 pixels across that anybody may pass on.
+// Commons also keeps scans of paintings, drawings and maps, which are left out.
+const only = 'filemime:image/jpeg haslicense:unrestricted filew:>1919 ' +
+  '-painting -drawing -engraving -sketchbook -museum -map -"art project"';
+// What Commons calls a licence that allows it. Checked again for each
+// photo, because the search word above is Commons' own sorting.
+const free = /^(cc0|cc-zero|public domain|pd\b|pd-|no restrictions)/i;
+// The width that is downloaded. Larger files fill the demo's small disk.
+const width = 1920;
+const tile = 330;
+const perPage = 40;
+// A photo says when it was taken. Older ones are mostly scans.
+const since = 2000;
+// Made-up dates fall in these years, so that "this day in earlier years"
+// has something to find.
+const years = [2023, 2024, 2025, 2026];
+
+const groups = [
+  { name: 'Nature', words: ['mountain lake landscape', 'forest path autumn', 'waterfall', 'sea coast sunset', 'wildflowers meadow', 'snow mountains winter'] },
+  { name: 'Trips', words: ['old town street', 'beach palm trees', 'temple architecture', 'lighthouse', 'harbour boats', 'bridge river city'] },
+  { name: 'Food', words: ['breakfast table', 'street food', 'fruit market', 'coffee cup', 'homemade cake', 'vegetables dish'] },
+  { name: 'Animals', words: ['dog portrait', 'cat sleeping', 'birds garden', 'horse field', 'butterfly flower', 'cow pasture'] },
+  { name: 'Everyday', words: ['garden flowers', 'bicycle street', 'market stall', 'living room interior', 'playground park', 'rain window'] },
+  { name: 'People from afar', words: ['hikers trail', 'silhouette sunset people', 'festival crowd', 'cyclists road', 'fishermen boat', 'children playing beach'] },
+];
+
+const $ = (id) => document.getElementById(id);
+const picked = load();
+// What is on screen: a group with the place in its list of words, or a search.
+let showing = { kind: 'group', group: 0, word: 0, offset: 0 };
+let busy = false;
+
+function load() {
+  try { return new Map(JSON.parse(localStorage.getItem('nenapu-sample-picked') || '[]')); }
+  catch { return new Map(); }
+}
+function save() {
+  try { localStorage.setItem('nenapu-sample-picked', JSON.stringify([...picked])); } catch {}
+  $('download').textContent = picked.size ? `Download ${picked.size} ticked` : 'Download';
+  $('download').disabled = !picked.size || busy;
+  const ticked = document.querySelector('#groups [data-ticked]');
+  if (ticked) ticked.textContent = `Ticked (${picked.size})`;
+}
+
+function say(text, bad = false) {
+  $('message').textContent = text;
+  $('message').className = bad ? 'bad' : '';
+}
+
+const plain = (html) => new DOMParser().parseFromString(html || '', 'text/html').body.textContent.trim();
+
+async function find(words, offset) {
+  const ask = new URLSearchParams({
+    action: 'query', format: 'json', origin: '*',
+    generator: 'search', gsrnamespace: '6', gsrlimit: String(perPage), gsroffset: String(offset),
+    gsrsearch: `${only} ${words}`,
+    prop: 'imageinfo', iiprop: 'url|size|mime|extmetadata', iiurlwidth: String(tile),
+    iiextmetadatafilter: 'LicenseShortName|Artist|DateTimeOriginal|GPSLatitude|GPSLongitude',
+  });
+  const answer = await fetch(`${api}?${ask}`);
+  if (!answer.ok) throw new Error(answer.status === 429 ? 'Commons says: too many searches. Wait a minute.' : `Commons answered ${answer.status}.`);
+  const data = await answer.json();
+  if (data.error) throw new Error(data.error.info || 'Commons could not search.');
+  const pages = Object.values(data.query?.pages ?? {}).sort((a, b) => a.index - b.index);
+  const photos = [];
+  for (const page of pages) {
+    const info = page.imageinfo?.[0];
+    const about = info?.extmetadata ?? {};
+    const licence = plain(about.LicenseShortName?.value);
+    const taken = Number(plain(about.DateTimeOriginal?.value).match(/\b\d{4}\b/)?.[0]);
+    if (!info?.thumburl || info.mime !== 'image/jpeg' || !free.test(licence) || !(taken >= since)) continue;
+    const lat = Number(about.GPSLatitude?.value), lon = Number(about.GPSLongitude?.value);
+    const place = Number.isFinite(lat) && Number.isFinite(lon) && (lat || lon);
+    photos.push({
+      id: page.pageid,
+      title: page.title.replace(/^File:/, '').replace(/\.jpe?g$/i, ''),
+      author: plain(about.Artist?.value).slice(0, 120) || 'Unknown',
+      licence,
+      source: info.descriptionurl,
+      thumb: info.thumburl,
+      // A smaller copy from Commons, or the file itself when it is no larger.
+      file: info.width > width ? info.thumburl.replace(`/${tile}px-`, `/${width}px-`) : info.url,
+      original: info.url,
+      ...(place ? { lat, lon } : {}),
+    });
+  }
+  return { photos, next: data.continue?.gsroffset };
+}
+
+function draw(photos, fresh) {
+  const grid = $('grid');
+  if (fresh) grid.replaceChildren();
+  for (const photo of photos) {
+    const figure = document.createElement('figure');
+    const button = document.createElement('button');
+    button.type = 'button';
+    button.setAttribute('aria-pressed', String(picked.has(photo.id)));
+    button.setAttribute('aria-label', photo.title);
+    const img = document.createElement('img');
+    img.src = photo.thumb;
+    img.alt = '';
+    img.loading = 'lazy';
+    button.append(img);
+    button.addEventListener('click', () => {
+      if (picked.has(photo.id)) picked.delete(photo.id); else picked.set(photo.id, photo);
+      button.setAttribute('aria-pressed', String(picked.has(photo.id)));
+      save();
+    });
+    const caption = document.createElement('figcaption');
+    const link = document.createElement('a');
+    link.href = photo.source;
+    link.target = '_blank';
+    link.rel = 'noopener';
+    link.textContent = `${photo.licence} · ${photo.author}`;
+    caption.append(link);
+    figure.append(button, caption);
+    grid.append(figure);
+  }
+}
+
+async function show(fresh) {
+  if (showing.kind === 'ticked') {
+    draw([...picked.values()], true);
+    $('more').hidden = true;
+    say(picked.size ? '' : 'Nothing is ticked yet.');
+    return;
+  }
+  const words = showing.kind === 'group' ? groups[showing.group].words[showing.word] : showing.words;
+  say(`Looking for “${words}”…`);
+  $('more').hidden = true;
+  try {
+    const { photos, next } = await find(words, showing.offset);
+    draw(photos, fresh);
+    showing.next = next;
+    const last = showing.kind !== 'group' || showing.word === groups[showing.group].words.length - 1;
+    $('more').hidden = next === undefined && last;
+    say(photos.length || !fresh ? '' : 'Nothing free to pass on was found for these words.');
+  } catch (error) {
+    say(error.message || 'The search did not work.', true);
+    $('more').hidden = false;
+  }
+}
+
+$('more').addEventListener('click', () => {
+  if (showing.next !== undefined) showing.offset = showing.next;
+  else if (showing.kind === 'group') { showing.word += 1; showing.offset = 0; }
+  show(false);
+});
+
+$('search').addEventListener('submit', (event) => {
+  event.preventDefault();
+  const words = $('words').value.trim();
+  if (!words) return;
+  showing = { kind: 'search', words, offset: 0 };
+  press(null);
+  show(true);
+});
+
+function press(button) {
+  for (const other of $('groups').children) other.setAttribute('aria-pressed', String(other === button));
+}
+
+groups.forEach((group, index) => {
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.textContent = group.name;
+  button.addEventListener('click', () => {
+    showing = { kind: 'group', group: index, word: 0, offset: 0 };
+    press(button);
+    show(true);
+  });
+  $('groups').append(button);
+});
+{
+  const button = document.createElement('button');
+  button.type = 'button';
+  button.dataset.ticked = '';
+  button.addEventListener('click', () => { showing = { kind: 'ticked' }; press(button); show(true); });
+  $('groups').append(button);
+}
+
+/** The same made-up moment for the same photo, every time. */
+function dateFor(id) {
+  let n = Math.imul(id, 2654435761) >>> 0;
+  const part = (size) => {
+    n = Math.imul(n ^ (n >>> 15), 2246822519) >>> 0;
+    n = (n ^ (n >>> 13)) >>> 0;
+    return n % size;
+  };
+  const year = years[part(years.length)];
+  return new Date(year, 0, 1 + part(365), 8 + part(11), part(60), part(60));
+}
+
+const two = (n) => String(n).padStart(2, '0');
+const nameFor = (date) =>
+  `IMG_${date.getFullYear()}${two(date.getMonth() + 1)}${two(date.getDate())}_${two(date.getHours())}${two(date.getMinutes())}${two(date.getSeconds())}.jpg`;
+
+async function bytesOf(photo) {
+  for (const address of new Set([photo.file, photo.original])) {
+    try {
+      const answer = await fetch(address);
+      if (answer.ok) return new Uint8Array(await answer.arrayBuffer());
+    } catch {}
+  }
+  throw new Error('could not be fetched');
+}
+
+function hand(blob, name) {
+  const link = document.createElement('a');
+  link.href = URL.createObjectURL(blob);
+  link.download = name;
+  document.body.append(link);
+  link.click();
+  link.remove();
+  setTimeout(() => URL.revokeObjectURL(link.href), 60_000);
+}
+
+const pause = (ms) => new Promise((done) => setTimeout(done, ms));
+
+$('download').addEventListener('click', async () => {
+  busy = true;
+  save();
+  const failed = [];
+  let done = 0;
+  for (const photo of picked.values()) {
+    $('progress').textContent = `Downloading ${done + 1} of ${picked.size}…`;
+    try {
+      const date = dateFor(photo.id);
+      const place = photo.lat !== undefined ? { lat: photo.lat, lon: photo.lon } : undefined;
+      hand(new Blob([withDateAndPlace(await bytesOf(photo), date, place)], { type: 'image/jpeg' }), nameFor(date));
+    } catch (error) {
+      failed.push(`${photo.title} (${error.message})`);
+    }
+    done += 1;
+    // Browsers drop downloads that come too fast, and Commons asks for manners.
+    await pause(700);
+  }
+  busy = false;
+  save();
+  $('progress').textContent = failed.length
+    ? `Done, but ${failed.length} did not download: ${failed.join('; ')}`
+    : `Done: ${done} photos. If the browser asked, allow it to download several files. Now open Nenapu and back up.`;
+});
+
+function credits() {
+  const cell = (text) => `"${String(text).replaceAll('"', '""')}"`;
+  const lines = [['file', 'title', 'author', 'licence', 'source'].join(',')];
+  for (const photo of picked.values()) {
+    lines.push([nameFor(dateFor(photo.id)), photo.title, photo.author, photo.licence, photo.source].map(cell).join(','));
+  }
+  return lines.join('\n') + '\n';
+}
+
+$('credits').addEventListener('click', async () => {
+  if (!picked.size) { $('progress').textContent = 'Nothing is ticked yet.'; return; }
+  const text = credits();
+  hand(new Blob([text], { type: 'text/csv' }), 'nenapu-sample-credits.csv');
+  try {
+    await navigator.clipboard.writeText(text);
+    $('progress').textContent = 'The credits are downloaded as nenapu-sample-credits.csv and copied.';
+  } catch {
+    $('progress').textContent = 'The credits are downloaded as nenapu-sample-credits.csv.';
+  }
+});
+
+save();
+$('groups').firstElementChild.click();
+</script>
+</body>
+</html>
