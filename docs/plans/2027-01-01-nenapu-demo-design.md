@@ -1,6 +1,6 @@
 # Nenapu: public demo
 
-Date: 2027-01-01 · Status: proposed, waiting for Santosh · Issue #288 · Builds on [design.md](../design.md)
+Date: 2027-01-01 · Status: approved by Santosh, 2027-01-01 · Issue #288 · Builds on [design.md](../design.md)
 
 ## 1. What and why
 
@@ -115,13 +115,27 @@ The demo is a Nenapu server like any other, on Railway (#282), started with one 
 
 ## 7. Decisions for Santosh
 
-| Question | Proposal | Why |
+Approved as proposed, with the design.
+
+| Question | Decision | Why |
 |---|---|---|
 | Is the demo's address built into the app? | Yes, set when the app is built; a build without it has no "Try the demo" | One tap for visitors. The app contacts it only after that tap. People who build Nenapu themselves get no link to your server unless they set one |
 | Memories on the demo | Leave as they are: "this day in earlier years" | With about 150 photos over four years, roughly one day in three has a card. A wider window only on the demo would show something the product does not do |
 | Names under People | Visitors see the names you give | You choose them knowing they are public. First names or made-up ones |
 
-## 8. Calls made by Claude, to check while reading
+## 8. Build order, behind the switch
+
+Santosh asked for the demo to be built behind a feature flag. The two switches of this design are that flag: the server's `--demo` option, and the app acting on a demo only when its server says it is one. Nothing shows on a server started without `--demo`, so each step is merged to main when it is done.
+
+1. Server: the rule for visitors, "Look around", and the test that tries every route as a visitor.
+2. Web gallery: the demo sign-in and the line "Nothing is saved". A change a visitor tries is answered with "This is a demo. Nothing can be changed."
+3. Hiding what a visitor cannot use.
+4. Phone app: "Try the demo", and the question before the search model is downloaded.
+5. Credits.
+
+The server on Railway is started with `--demo` after step 2, once the sample photos are in. Steps 3 to 5 improve it while it is public.
+
+## 9. Calls made by Claude, to check while reading
 
 - "Look around" has no password (section 2).
 - A visitor's session lasts one day.
@@ -131,7 +145,7 @@ The demo is a Nenapu server like any other, on Railway (#282), started with one 
 - `--demo` names the owner by email, rather than taking the first admin.
 - Report a problem is hidden for visitors: it describes the phone and the server, and there is nobody for them to send it to.
 
-## 9. Left to the builder
+## 10. Left to the builder
 
 - Names of the route, the field in the versions answer, and the mark on the account.
 - How many visitor sessions a minute.
